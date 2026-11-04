@@ -5,6 +5,8 @@
 ansible-core==2.22.0
 ansible-lint==26.11.1
 check-jsonschema==0.40.0
+# Strict documentation-site build checked by the governance job (catalog#50, mkdocs.yml).
+mkdocs==1.6.1
 pytest==9.2.0
 pyyaml==6.0.4
 # Licence scan of the built collection (catalog#48, scripts/check-third-party.sh).

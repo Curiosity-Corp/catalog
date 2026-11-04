@@ -58,6 +58,10 @@ build_ignore:
   - tests
   - scripts
   - Makefile
+  # Documentation-site source and build output (catalog#50); docs/ itself ships.
+  - mkdocs.yml
+  - site
+  - .ci-site
   - "*.tar.gz"
   - collection.cdx.json
   - ci/schemas

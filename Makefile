@@ -18,12 +18,18 @@ lint:
 
 governance:
 	$(PYTHON) -m pytest -q tests/test_governance_docs.py tests/test_telemetry_policy.py
+	$(PYTHON) -m pytest -q tests/test_community_docs.py tests/test_contributor_cohort.py tests/test_docs_site.py
 
 quickstarts:
 	$(PYTHON) -m pytest -q tests/test_quickstarts.py tests/test_restricted_network.py
 
 accessibility-summary:
 	$(PYTHON) -m pytest -q tests/test_accessibility_defaults.py tests/test_update_summary.py
+
+# Build the documentation site into ./site (mkdocs comes from ci/requirements.txt).
+# Set DOCS_REF to the release tag to make links to repository files match that version.
+docs-site:
+	$(PYTHON) -m mkdocs build --strict
 
 test:
 	$(PYTHON) tests/test_update_policy.py
