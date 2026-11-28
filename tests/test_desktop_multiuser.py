@@ -100,7 +100,7 @@ def test_primary_account_must_be_listed_in_dev_users() -> None:
 
 def test_linger_is_opt_in_and_idempotent() -> None:
     main = _named(_tasks("main.yml"), "Enable systemd lingering")
-    assert main["when"] == "workstation_user_linger | length > 0"
+    assert main["when"] == ["'system' in _workstation_capabilities_active", "workstation_user_linger | length > 0"]
     tasks = _tasks("user-linger.yml")
     enable = _named(tasks, "Enable lingering")
     assert enable["when"] == "not item.stat.exists"

@@ -172,7 +172,10 @@ def test_derived_variables_follow_the_profile_and_default_off() -> None:
 def test_the_i915_tasks_are_included_for_hardware_workstations() -> None:
     include = _named(_tasks("main.yml"), "Include the patched i915 module")
     assert include["ansible.builtin.include_tasks"]["file"] == "i915-pcon-frl-444.yml"
-    assert include["when"] == "workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']"
+    assert include["when"] == [
+        "'hardware' in _workstation_capabilities_active",
+        "workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']",
+    ]
 
 
 # --- build script, hooks and Ansible tasks ------------------------------------

@@ -752,7 +752,7 @@
       tags: [keyboard, system]
   tags: [keyboard, system]
   when:
-    - "'desktop' in _workstation_capabilities_active"
+    - "'system' in _workstation_capabilities_active"
     - keyboard_manage | bool
 
 - name: Include system locale management (opt-in)
@@ -762,7 +762,7 @@
       tags: [locale, system]
   tags: [locale, system]
   when:
-    - "'desktop' in _workstation_capabilities_active"
+    - "'system' in _workstation_capabilities_active"
     - locale_manage | bool
 
 - name: Include free Ubuntu-Pro equivalents (origins, ssh, MOTD, kernel, display)

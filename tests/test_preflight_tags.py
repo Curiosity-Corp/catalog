@@ -120,6 +120,12 @@ def test_always_is_reserved_for_the_preflight_and_its_inputs() -> None:
         # catalog#31: the configuration check reads variables only and must
         # stop an invalid run under any --tags, before anything changes.
         "Validate the public configuration",
+        # catalog#32: the deprecation warnings read variables only and must
+        # show under any --tags.
+        "Report deprecated variable names",
+        # catalog#26: every capability gate reads the resolved list, so the
+        # resolution must run under any --tags.
+        "Resolve the selected capabilities",
     }
     tagged = {task["name"] for task in _load(MAIN) if "always" in _tags(task)}
     assert tagged == allowed

@@ -90,11 +90,11 @@ In `tasks/main.yml`: APT repository setup (desktop); APT repository setup (works
 
 ### system
 
-The host itself: systemd lingering and user policy, the time zone, declared retirements and timers, log rotation, swap and sysctl tuning, /tmp hygiene, the shell and dotfiles bootstrap, and the maintenance and self-healing stack.
+The host itself: systemd lingering and user policy, the time zone, keyboard layout and locale, declared retirements and timers, log rotation, swap and sysctl tuning, /tmp hygiene, the shell and dotfiles bootstrap, and the maintenance and self-healing stack.
 
 Needs: nothing. Thin role: `workstation_system`.
 
-In `tasks/main.yml`: Enable systemd lingering for the configured users; Set the system time zone; Enforce declarative user systemd policy; Retire declared system services and remove declared paths; Run declared user timers from pinned git checkouts; log rotation hardening; system tuning (swap, earlyoom, sysctl); Detect an existing chezmoi source for dev_user; user environment (system-level setup); /tmp hygiene (age-based cleanup and pressure relief); shell RC fallback; chezmoi dotfiles bootstrap; profile cleanup timer.
+In `tasks/main.yml`: Enable systemd lingering for the configured users; Set the system time zone; keyboard layout enforcement (US unless keyboard_layout says otherwise); system locale management (opt-in); Enforce declarative user systemd policy; Retire declared system services and remove declared paths; Run declared user timers from pinned git checkouts; log rotation hardening; system tuning (swap, earlyoom, sysctl); Detect an existing chezmoi source for dev_user; user environment (system-level setup); /tmp hygiene (age-based cleanup and pressure relief); shell RC fallback; chezmoi dotfiles bootstrap; profile cleanup timer.
 
 In the update transaction (`tasks/managed-updates.yml`): catalog-tools diagnostics; free/open-source maintenance stack; self-healing tasks.
 
@@ -142,7 +142,7 @@ Everything a person sees: display and session, the minimal desktop, kiosk, deskt
 
 Needs: packages, system. Thin role: `workstation_desktop`.
 
-In `tasks/main.yml`: Inspect FocusPass ownership state before optional package cleanup; Inspect FocusPass digest state before optional package cleanup; Remove FocusPass lock package outside its enabled minimal-desktop profiles; Remove stale FocusPass artifact digest when integration is inactive; Remove stale FocusPass ownership marker when integration is inactive; Restore saved workstation state when leaving the kiosk profile; display configuration (GDM, VNC, GNOME); minimal desktop (Openbox, LightDM, Firefox); the Media folder (media server launchers); keyboard layout enforcement (US unless keyboard_layout says otherwise); system locale management (opt-in); kiosk session lockdown (Chromium kiosk, no shell, no idle lock); Sunshine remote streaming; hypersystem-desktop (suite web apps, launchers, suite browser profile); Configure the StreamStack call and stream studio; Tune the StreamStack host for low latency; Install the StreamStack auto-framing dependencies; Install the StreamStack DeepFilterNet noise remover library; fonts.
+In `tasks/main.yml`: Inspect FocusPass ownership state before optional package cleanup; Inspect FocusPass digest state before optional package cleanup; Remove FocusPass lock package outside its enabled minimal-desktop profiles; Remove stale FocusPass artifact digest when integration is inactive; Remove stale FocusPass ownership marker when integration is inactive; Restore saved workstation state when leaving the kiosk profile; display configuration (GDM, VNC, GNOME); minimal desktop (Openbox, LightDM, Firefox); the Media folder (media server launchers); kiosk session lockdown (Chromium kiosk, no shell, no idle lock); Sunshine remote streaming; hypersystem-desktop (suite web apps, launchers, suite browser profile); Configure the StreamStack call and stream studio; Tune the StreamStack host for low latency; Install the StreamStack auto-framing dependencies; Install the StreamStack DeepFilterNet noise remover library; fonts.
 
 In the update transaction (`tasks/managed-updates.yml`): collaboration tools; Bitwarden desktop app; Slack desktop app; Jellyfin desktop app; Remove the Jellyfin (web) menu entry when Jellyfin is not enabled; fonts; Sunshine remote streaming.
 
@@ -184,12 +184,12 @@ capabilities share a few files, so the rows add up to more than the role):
 | whole role, every run before catalog#26 | 87 in main.yml, 27 components | 2077 |
 | always runs | 13 | 158 |
 | packages | 9 | 137 |
-| system | 16 | 252 |
+| system | 18 | 262 |
 | security | 10 | 234 |
 | updates | 3 | 57 |
 | developer | 20 | 407 |
 | science | 1 | 13 |
-| desktop | 26 | 613 |
+| desktop | 24 | 603 |
 | hardware | 17 | 235 |
 
 A host that takes only `updates` runs the always part plus packages and

@@ -167,7 +167,8 @@ def test_main_reaches_system_retirement_when_either_list_is_set() -> None:
     tasks = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
     include = next(t for t in tasks if t.get("name") == "Retire declared system services and remove declared paths")
     assert include["ansible.builtin.include_tasks"]["file"] == "system-retirement.yml"
-    condition = include["when"]
+    assert include["when"][0] == "'system' in _workstation_capabilities_active"
+    condition = " ".join(include["when"])
     assert "workstation_system_masked_units" in condition
     assert "workstation_removed_paths" in condition
 

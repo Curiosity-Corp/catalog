@@ -78,7 +78,7 @@ def test_main_includes_fleetd_only_when_enabled() -> None:
     main = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
     include = next(t for t in main if t["name"] == "Include the Fleet agent (fleetd)")
     assert include["ansible.builtin.include_tasks"]["file"] == "fleetd.yml"
-    assert include["when"] == "fleetd_enabled | bool"
+    assert include["when"] == ["'updates' in _workstation_capabilities_active", "fleetd_enabled | bool"]
     assert include["tags"] == ["fleetd"]
 
 

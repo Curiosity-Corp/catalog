@@ -22,7 +22,7 @@ def test_main_sets_the_zone_only_when_declared() -> None:
     tasks = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
     task = next(t for t in tasks if t["name"] == "Set the system time zone")
     assert task["ansible.builtin.include_tasks"]["file"] == "timezone.yml"
-    assert task["when"] == "workstation_timezone | length > 0"
+    assert task["when"] == ["'system' in _workstation_capabilities_active", "workstation_timezone | length > 0"]
     assert task["tags"] == ["timezone"]
 
 

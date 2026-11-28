@@ -109,6 +109,7 @@ def test_include_is_gated_like_the_other_desktop_apps() -> None:
     include = _task(MANAGED, "Include Jellyfin desktop app")
     assert include["ansible.builtin.include_tasks"]["file"] == "jellyfin-desktop.yml"
     assert include["when"] == [
+        "'desktop' in _workstation_capabilities_active",
         "workstation_profile == 'desktop'",
         "jellyfin_desktop_enabled | default(false) | bool",
         "ansible_architecture == 'x86_64'",
@@ -187,12 +188,14 @@ def test_web_entry_only_opens_the_ziti_url() -> None:
 def test_web_entry_is_removed_when_jellyfin_is_off() -> None:
     task = _task(MANAGED, "Remove the Jellyfin (web) menu entry when Jellyfin is not enabled")
     assert task["ansible.builtin.file"] == {"path": "{{ jellyfin_web_desktop_entry }}", "state": "absent"}
+    assert task["when"][0] == "'desktop' in _workstation_capabilities_active"
     env = _environment()
 
     def removes(enabled: bool, arch: str = "x86_64", profile: str = "desktop") -> bool:
-        cond = "{{ " + " ".join(task["when"].split()) + " }}"
+        cond = "{{ " + " and ".join("(" + " ".join(c.split()) + ")" for c in task["when"]) + " }}"
         rendered = env.from_string(cond).render(
-            jellyfin_desktop_enabled=enabled, ansible_architecture=arch, workstation_profile=profile
+            jellyfin_desktop_enabled=enabled, ansible_architecture=arch, workstation_profile=profile,
+            _workstation_capabilities_active=["desktop"],
         )
         return rendered == "True"
 

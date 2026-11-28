@@ -94,6 +94,7 @@ def _include_runs(*, ziti_enabled: bool, unit_files: str | None, health: bool = 
         "workstation_profile": "desktop",
         "ziti_enabled": ziti_enabled,
         "ziti_health_check_enabled": health,
+        "_workstation_capabilities_active": ["security"],
     }
     if unit_files is not None:  # None: the lookup was skipped and registered no stdout
         context["_ziti_unit_files"] = {"stdout": unit_files}

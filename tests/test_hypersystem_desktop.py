@@ -407,7 +407,9 @@ def test_include_follows_the_ziti_task_group_and_applies_its_tag() -> None:
     include = next(task for task in main if task["name"].startswith("Include hypersystem-desktop"))
     assert include["ansible.builtin.include_tasks"] == {"file": "hypersystem-desktop.yml", "apply": {"tags": ["hypersystem-desktop"]}}
     assert include["tags"] == ["hypersystem-desktop"]
-    assert "when" not in include  # always included, so turning it off retires the files
+    # Only the desktop capability gates it: within that capability it is always
+    # included, so turning hypersystem-desktop off retires the files.
+    assert include["when"] == ["'desktop' in _workstation_capabilities_active"]
     position = names.index(include["name"])
     for ziti in ("Include Ziti edge tunnel + OIDC session hooks", "Include Ziti tunnel health check", "Include Ziti split-DNS configuration (dual-stack resolver)"):
         assert names.index(ziti) < position
