@@ -56,8 +56,9 @@ CONF="$ROOT/etc/aide/aide.conf"
 # dpkg-deb -x runs no maintainer script, so do that copy here.
 SHIPPED="$ROOT/usr/share/aide/config/aide"
 if [ ! -r "$CONF" ] && [ -r "$SHIPPED/aide.conf" ]; then
-  mkdir -p "$ROOT/etc"
-  cp -a "$SHIPPED" "$ROOT/etc/aide"
+  # The package already creates an empty /etc/aide/aide.conf.d: merge into it.
+  mkdir -p "$ROOT/etc/aide"
+  cp -a "$SHIPPED/." "$ROOT/etc/aide/"
 fi
 if [ ! -r "$CONF" ]; then
   echo "Unpacked packages: ${debs[*]##*/}" >&2
