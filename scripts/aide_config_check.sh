@@ -59,7 +59,12 @@ if [ ! -r "$CONF" ] && [ -r "$SHIPPED/aide.conf" ]; then
   mkdir -p "$ROOT/etc"
   cp -a "$SHIPPED" "$ROOT/etc/aide"
 fi
-[ -r "$CONF" ] || die "aide-common ships neither /etc/aide/aide.conf nor /usr/share/aide/config/aide/aide.conf"
+if [ ! -r "$CONF" ]; then
+  echo "Unpacked packages: ${debs[*]##*/}" >&2
+  echo "aide.conf candidates:" >&2
+  find "$ROOT" -name 'aide.conf*' -o -path '*aide/config*' -maxdepth 6 2>/dev/null | head -n 40 >&2 || true
+  die "aide-common ships neither /etc/aide/aide.conf nor /usr/share/aide/config/aide/aide.conf"
+fi
 ls "$ROOT/etc/aide/aide.conf.d" >"$OUT/aide.conf.d.txt"
 grep -q '/etc/aide/aide.conf.d' "$CONF" || die "aide.conf does not include /etc/aide/aide.conf.d"
 # x_include runs executable snippets only from a directory owned by the
