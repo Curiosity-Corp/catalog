@@ -29,9 +29,11 @@
     workstation_deprecated_variables_in_use: >-
       {%- set ns = namespace(found=[]) -%}
       {%- for rename in _variable_renames -%}
-      {%- set old = lookup('ansible.builtin.vars', rename.old, default=none) -%}
-      {%- if old is not none -%}
-      {%- set new = lookup('ansible.builtin.vars', rename.new, default=none) -%}
+      {#- varnames, not vars with a default: vars treats default=none as no
+          default and fails on a name no host set. -#}
+      {%- if lookup('ansible.builtin.varnames', '^' ~ rename.old ~ '$') -%}
+      {%- set old = lookup('ansible.builtin.vars', rename.old) -%}
+      {%- set new = lookup('ansible.builtin.vars', rename.new) -%}
       {%- set ns.found = ns.found + [rename | combine({'conflict': (new | string) != (old | string)})] -%}
       {%- endif -%}
       {%- endfor -%}
