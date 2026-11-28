@@ -27,13 +27,21 @@ ROLES = ROOT / "roles"
 SHIPPED_PLAYBOOKS = sorted(
     [*(ROOT / "playbooks").glob("*.yml"), *(ROOT / "examples").glob("*.yml")]
 )
+
+
+class _Loader(yaml.SafeLoader):
+    """Safe loader that reads Ansible's `!unsafe` scalars as plain strings."""
+
+
+_Loader.add_constructor("!unsafe", lambda loader, node: loader.construct_scalar(node))
+
 # Memory-backed or per-user-quota mounts on a stock Ubuntu/Debian workstation.
 TMPFS_PREFIXES = ("/tmp", "/dev/shm", "/run")
 
 
 def _plays(path: Path) -> list[dict]:
     """The plays of a playbook; an empty list for a vars file."""
-    document = yaml.safe_load(path.read_text())
+    document = yaml.load(path.read_text(), Loader=_Loader)
     if not isinstance(document, list):
         return []
     return [play for play in document if isinstance(play, dict) and "hosts" in play]
@@ -101,7 +109,7 @@ def test_role_runs_modules_as_unprivileged_users() -> None:
     become_users = {
         str(task["become_user"])
         for path in ROLES.glob("*/tasks/*.yml")
-        for task in _tasks(yaml.safe_load(path.read_text()))
+        for task in _tasks(yaml.load(path.read_text(), Loader=_Loader))
         if task.get("become_user")
     }
     assert become_users - {"root"}, "no become_user task left; this check can go"
@@ -110,7 +118,7 @@ def test_role_runs_modules_as_unprivileged_users() -> None:
 def test_no_task_points_tmpdir_back_at_tmpfs() -> None:
     offenders = []
     for path in sorted(ROLES.glob("*/tasks/*.yml")):
-        for task in _tasks(yaml.safe_load(path.read_text())):
+        for task in _tasks(yaml.load(path.read_text(), Loader=_Loader)):
             environment = task.get("environment")
             entries = environment if isinstance(environment, list) else [environment]
             for entry in entries:
