@@ -93,9 +93,11 @@ else
 fi
 STUB
 chmod 0755 "$STUBS/systemd-id128"
-grep -q '^@@x_include_setenv PATH ' "$CONF" || die "aide.conf sets no PATH for executable snippets"
-sed -i "s#^@@x_include_setenv PATH \(.*\)#@@x_include_setenv PATH $STUBS:\1#" "$CONF"
-snippet_path="$(sed -n 's/^@@x_include_setenv PATH //p' "$CONF")"
+# aide.conf's "@@x_include_setenv PATH" does not replace a PATH the caller
+# already has (the first job run proved it), so the stand-in reaches the
+# snippets through the PATH aide is started with.
+snippet_path="$STUBS:/bin:/usr/bin"
+export PATH="$STUBS:$PATH"
 settingsd="$(sed -n 's/^@@x_include_setenv UPAC_settingsd //p' "$CONF")"
 # Run each executable snippet once the way aide will, so one job names every
 # snippet this container cannot run, not only the first aide stops at.
