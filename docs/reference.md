@@ -61,7 +61,7 @@ Select tags with `--tags` or exclude them with `--skip-tags`. A task carries a t
 | `accessibility` | supported | 1 | `main.yml` | `desktop`, `thin-client`, `byod-kiosk` | Opt-in assistive technology packages (accessibility_packages); packages only, see accessibility-and-localization.md. |
 | `agent-cpu-policy` | supported | 1 | `main.yml` | `desktop`, `thin-client`, `byod-kiosk` |  |
 | `ai` | supported | 14 | `ai-assistants.yml`, `main.yml` | `desktop`, `workspace` |  |
-| `always` | supported | 13 | `main.yml`, `update-transaction.yml` |  | Runs on every invocation, even with --tags. Skip it only with --skip-tags always. |
+| `always` | supported | 14 | `main.yml`, `update-transaction.yml` |  | Runs on every invocation, even with --tags. Skip it only with --skip-tags always. |
 | `ansible-pull` | supported | 1 | `main.yml` | `desktop`, `thin-client`, `byod-kiosk` |  |
 | `bitwarden` | supported | 9 | `main.yml`, `managed-updates.yml` | `desktop`, `workspace` |  |
 | `boot` | supported | 3 | `main.yml` | `desktop`, `thin-client`, `byod-kiosk` |  |
@@ -170,7 +170,7 @@ Select tags with `--tags` or exclude them with `--skip-tags`. A task carries a t
 | `user` | supported | 4 | `main.yml` | `thin-client` |  |
 | `user-git-timers` | supported | 1 | `main.yml` |  |  |
 | `user-systemd` | supported | 2 | `main.yml` |  |  |
-| `validate` | supported | 1 | `main.yml` |  | The public configuration check (validate-config.yml). Always runs, before any change; see configuration.md#validation. |
+| `validate` | supported | 2 | `main.yml` |  | The public configuration check (validate-config.yml). Always runs, before any change; see configuration.md#validation. |
 | `vscode` | supported | 9 | `main.yml`, `managed-updates.yml` | `desktop`, `workspace` |  |
 | `weechat` | supported | 9 | `main.yml`, `managed-updates.yml` | `desktop`, `workspace`, `thin-client` |  |
 | `wifi` | supported | 1 | `main.yml` | `desktop`, `thin-client`, `byod-kiosk` |  |
