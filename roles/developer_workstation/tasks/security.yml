@@ -266,10 +266,11 @@
 # peaked at 7.9GB RAM, and still didn't finish.
 #
 # AIDE's actual value is protecting *system* integrity (binaries, configs) —
-# so we prune all of /home from the catch-all and re-add a small set of
-# genuinely security-relevant paths within it. AIDE uses a deepest-match
-# algorithm (see aide.conf(5)), so a more specific rule below still applies
-# even though a shorter prefix was pruned above it.
+# so we prune everything in each home directory except a small set of
+# genuinely security-relevant dotfiles (~/.ssh/authorized_keys, ~/.ssh/config,
+# shell profiles). A non-recursive prune stops AIDE from descending, so no
+# more specific rule below a pruned directory can bring a path back: the keep
+# list is a PCRE2 lookahead in the prune itself (aide-config-check proves it).
 #
 # Important AIDE syntax notes, verified via `aide --config-check`, not
 # assumed from generic docs:

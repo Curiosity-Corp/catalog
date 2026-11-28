@@ -3,7 +3,13 @@
 # Every rule here is proved by the aide-config-check CI job
 # (scripts/aide_config_check.sh): aide --config-check against the
 # distribution's own aide.conf, then --path-check on each pruned tree.
--/home/[^/]+$ d
+# Home directories: prune every entry except the security-relevant dotfiles
+# re-included below. A non-recursive prune of /home/<user> itself would stop
+# AIDE from descending at all, so those re-includes would never apply (the
+# aide-config-check job showed exactly that, catalog#185). PCRE2 lookahead
+# keeps the listed names; everything else under /home/<user> is pruned.
+-/home/[^/]+/(?!(\.ssh|\.bashrc|\.bash_profile|\.profile|\.zshrc)$)[^/]+$ 0
+-/home/[^/]+/\.ssh/(?!(authorized_keys|config)$)[^/]+$ 0
 -/var/lib/docker$ d
 -/var/lib/containers$ d
 -/var/lib/snapd$ d
@@ -25,8 +31,8 @@
 -/dev/shm$ d
 -/run/user$ d
 
-# Re-include specific security-relevant files despite the /home prune
-# above — AIDE's deepest-match means these more specific rules win.
+# The security-relevant files the /home prunes above leave in scope, with
+# the R (read-only file) attribute group instead of the catch-all Full.
 /home/[^/]+/\.ssh$ d R
 /home/[^/]+/\.ssh/authorized_keys$ f R
 /home/[^/]+/\.ssh/config$ f R

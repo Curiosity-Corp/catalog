@@ -152,6 +152,9 @@ done
 expect skipped "f:/run/user/1000/bus.log"
 # The earlier prunes.
 expect skipped "f:/home/someone/projects/node_modules/x/index.js"
+expect skipped "d:/home/someone/.cache"
+expect skipped "f:/home/someone/.ssh/id_ed25519"
+expect skipped "f:/home/someone/.bashrc.bak"
 expect skipped "f:/var/lib/docker/overlay2/layer/file"
 expect skipped "f:/swap.img"
 # System integrity is still monitored, and so are the re-included home files.
@@ -160,6 +163,8 @@ expect added "f:/etc/ssh/sshd_config"
 expect added "f:/usr/bin/sudo"
 expect added "f:/home/someone/.ssh/authorized_keys"
 expect added "f:/home/someone/.bashrc"
+expect added "f:/home/someone/.ssh/config"
+expect added "f:/home/someone/.profile"
 # Only the exact volatile directories are pruned, not look-alikes.
 expect added "f:/var/tmpfiles-not-volatile/config"
 expect added "f:/usr/lib/tmpfiles.d/tmp.conf"

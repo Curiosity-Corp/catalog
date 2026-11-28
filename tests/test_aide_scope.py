@@ -66,7 +66,6 @@ def test_excludes_prune_every_volatile_tree_non_recursively() -> None:
 def test_excludes_keep_the_earlier_prunes_and_re_includes() -> None:
     rules = _rules(_rendered_excludes())
     for rule in (
-        "-/home/[^/]+$ d",
         "-/var/lib/docker$ d",
         "-/var/lib/containers$ d",
         "-/var/lib/snapd$ d",
@@ -77,6 +76,16 @@ def test_excludes_keep_the_earlier_prunes_and_re_includes() -> None:
         assert rule in rules, f"zz_workstation_excludes lost {rule!r}"
 
 
+def test_home_prunes_keep_the_security_relevant_dotfiles() -> None:
+    """No prune of /home/<user> itself: AIDE would never descend to the keep list."""
+    rules = _rules(_rendered_excludes())
+    assert not any(re.fullmatch(r"-/home/\[\^/\]\+\$ \S+", rule) for rule in rules), (
+        "a non-recursive prune of /home/<user> hides every re-included dotfile"
+    )
+    for kept in (".ssh/authorized_keys", ".ssh/config", ".bashrc", ".profile"):
+        assert any(rule.startswith("/home/[^/]+/" + re.escape(kept)) for rule in rules), kept
+
+
 def test_excludes_follow_the_syntax_aide_accepts() -> None:
     """security.yml's verified syntax notes: "-" prunes, "/" first, a type letter."""
     for rule in _rules(_rendered_excludes()):
@@ -84,7 +93,7 @@ def test_excludes_follow_the_syntax_aide_accepts() -> None:
         regex = rule[1:] if rule.startswith("-") else rule
         assert regex.startswith("/"), f"an AIDE rule must start with a literal '/': {rule}"
         if rule.startswith("-"):
-            assert re.fullmatch(r"-\S+ [fdlcbps](,[fdlcbps])*", rule), f"negative rule needs a type letter: {rule}"
+            assert re.fullmatch(r"-\S+ (0|[fdlcbps](,[fdlcbps])*)", rule), f"negative rule needs a type restriction: {rule}"
 
 
 def test_daily_check_drop_in_is_rendered_with_its_bounds() -> None:
