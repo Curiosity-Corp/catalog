@@ -265,7 +265,7 @@ def test_openbox_uses_pam_aware_locker_and_keeps_tty_locking() -> None:
         "ansible.builtin.blockinfile"
     ]["block"]
     assert "// 60" in config and "% 60" in config
-    assert "lock: True" in config and "mode: blank" in config
+    assert "lock: {{ _minimal_desktop_screen_lock | bool }}" in config and "mode: blank" in config
     pam = _named(lock_tasks, "host login authentication prompts")[
         "ansible.builtin.copy"
     ]["content"]
