@@ -899,6 +899,20 @@ XScreenSaver 6.08 implementation does not reliably enforce PAM account-expiry
 or account-disable checks for an already-running desktop session; terminate
 the user session to revoke an existing session immediately.
 
+A host can turn the automatic lock off for one account while keeping blanking
+and DPMS, for example a display whose signed-in browser sessions agents use.
+Set `screen_lock: false` on that account's `dev_users` item, or
+`minimal_desktop_screen_lock: false` for every listed account (default
+`true`). The managed block in `~/.xscreensaver` then writes `lock: False`
+and the unlockable-password check is skipped for that account; Light Locker
+and `xfce4-screensaver` stay hidden, so no other locker starts. A running
+XScreenSaver applies the new file when it re-reads it or restarts.
+
+```yaml
+dev_users:
+  - { name: user-a, home: /home/user-a, screen_lock: false }
+```
+
 To lock a text console, log in on that TTY and run `vlock`. It locks the
 current virtual console; other VTs remain available. Do not use `vlock --all`
 unless you intentionally want to disable VT switching. The role checks that
