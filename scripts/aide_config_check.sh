@@ -75,6 +75,43 @@ install -m 0644 "$EXCLUDES" "$ROOT/etc/aide/aide.conf.d/zz_workstation_excludes"
 # Read the unpacked tree instead of the container's (absent) /etc/aide.
 sed -i "s#/etc/aide/#$ROOT/etc/aide/#g" "$CONF"
 
+# Executable snippets in aide.conf.d (x_include) print host facts as
+# @@define lines, with the PATH aide.conf sets. This container has no systemd,
+# so systemd-id128 (10_aide_bootid, 10_aide_machineid) gets a stand-in that
+# prints fixed ids in the real tool's formats; every other tool is the
+# image's own. The rules under test do not use these defines.
+STUBS="$WORK/stubs"
+mkdir -p "$STUBS"
+cat >"$STUBS/systemd-id128" <<'STUB'
+#!/bin/sh
+# Stand-in for systemd-id128 in the aide-config-check job (no systemd here).
+id=0123456789abcdef0123456789abcdef
+if [ "$1" = "--uuid" ]; then
+  echo "01234567-89ab-cdef-0123-456789abcdef"
+else
+  echo "$id"
+fi
+STUB
+chmod 0755 "$STUBS/systemd-id128"
+grep -q '^@@x_include_setenv PATH ' "$CONF" || die "aide.conf sets no PATH for executable snippets"
+sed -i "s#^@@x_include_setenv PATH \(.*\)#@@x_include_setenv PATH $STUBS:\1#" "$CONF"
+snippet_path="$(sed -n 's/^@@x_include_setenv PATH //p' "$CONF")"
+settingsd="$(sed -n 's/^@@x_include_setenv UPAC_settingsd //p' "$CONF")"
+# Run each executable snippet once the way aide will, so one job names every
+# snippet this container cannot run, not only the first aide stops at.
+: >"$OUT/snippets.log"
+for snippet in "$ROOT"/etc/aide/aide.conf.d/*; do
+  [ -f "$snippet" ] && [ -x "$snippet" ] || continue
+  if ! env -i PATH="$snippet_path" UPAC_settingsd="$settingsd" "$snippet" >/dev/null 2>"$WORK/snippet.err" \
+     || [ -s "$WORK/snippet.err" ]; then
+    { echo "--- ${snippet##*/}"; cat "$WORK/snippet.err"; } >>"$OUT/snippets.log"
+  fi
+done
+if [ -s "$OUT/snippets.log" ]; then
+  echo "Executable aide.conf.d snippets that fail in this container:" >&2
+  cat "$OUT/snippets.log" >&2
+fi
+
 if ! "$AIDE" --config "$CONF" --config-check >"$OUT/config-check.log" 2>&1; then
   cat "$OUT/config-check.log" >&2
   die "aide --config-check rejected the configuration"
