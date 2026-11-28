@@ -1,0 +1,18 @@
+---
+# Capabilities and the capabilities each one needs (catalog#26, decision 0009).
+# The keys are every capability, in the order the role runs them; a host
+# selects some with workstation_capabilities (defaults/main.yml) and
+# tasks/main.yml adds what they need. Each list is already complete: a
+# capability lists everything it needs, directly or not
+# (tests/test_capabilities.py), so one lookup resolves a selection.
+# docs/capabilities.md says what each capability holds and why it needs the
+# others.
+_workstation_capability_requires:
+  packages: []
+  system: []
+  security: [packages]
+  updates: [packages]
+  developer: [packages, system]
+  science: [packages]
+  desktop: [packages, system]
+  hardware: [packages]

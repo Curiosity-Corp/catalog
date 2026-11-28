@@ -112,6 +112,11 @@ workstation_system_unit_dir: /etc/systemd/system
 #   thin-client = access appliance for Coder + Ziti + browser
 workstation_profile: desktop
 
+# Capabilities this host takes from the role (catalog#26, docs/capabilities.md):
+# packages, system, security, updates, developer, science, desktop, hardware.
+# Each brings the ones it needs; the default is every capability.
+workstation_capabilities: [packages, system, security, updates, developer, science, desktop, hardware]
+
 # Default editor command written to shell rc files.
 # Workspace/thin-client profiles should override this to terminal-friendly editors.
 preferred_editor: "code --wait"

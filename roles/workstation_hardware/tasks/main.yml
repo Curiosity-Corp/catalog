@@ -1,0 +1,14 @@
+---
+# The hardware capability of the workstation collection (catalog#26, decision
+# 0009): console and boot settings, hardware drivers, input devices, thermal guard, crash diagnostics and WiFi.
+# developer_workstation holds the tasks; this role runs it with
+# workstation_capabilities: [hardware], plus the capabilities hardware needs
+# (docs/capabilities.md). Every variable of developer_workstation applies.
+# To take several capabilities in one run, use developer_workstation with
+# workstation_capabilities instead of listing several of these roles: each
+# one runs the role's checks and update control plane again.
+- name: Apply the workstation role with the hardware capability
+  ansible.builtin.include_role:
+    name: developer_workstation
+  vars:
+    workstation_capabilities: [hardware]

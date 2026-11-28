@@ -25,6 +25,8 @@
 #   5. tests/variable_names/play-fixture.yml resolves each renamed variable
 #      (new name, then old name, then default) and checks the deprecation
 #      warnings (catalog#32).
+#   6. tests/capabilities/play-fixture.yml resolves capability selections,
+#      each with the capabilities it needs, in dependency order (catalog#26).
 # A report of every case goes to $OUT/report.md, with each run's output.
 set -euo pipefail
 
@@ -190,6 +192,17 @@ if ansible-playbook -i localhost, -c local "$ROOT/tests/variable_names/play-fixt
   record "tests/variable_names/play-fixture.yml" "resolves renamed variables and warns" "ok"
 else
   record "tests/variable_names/play-fixture.yml" "resolves renamed variables and warns" "the run failed, see runs/variable-names.log"
+fi
+
+# 6. Capabilities (catalog#26, docs/capabilities.md): a selection resolves to
+#    the capabilities it needs, in dependency order, and a thin capability
+#    role's selection wins over the host's. Nothing is written.
+capabilities_log="$OUT/runs/capabilities.log"
+if ansible-playbook -i localhost, -c local "$ROOT/tests/capabilities/play-fixture.yml" \
+    > "$capabilities_log" 2>&1; then
+  record "tests/capabilities/play-fixture.yml" "resolves capability selections" "ok"
+else
+  record "tests/capabilities/play-fixture.yml" "resolves capability selections" "the run failed, see runs/capabilities.log"
 fi
 
 echo

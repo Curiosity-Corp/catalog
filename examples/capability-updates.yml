@@ -1,0 +1,8 @@
+---
+# Take only the updates capability (catalog#26, docs/capabilities.md): daily
+# system package updates, the fleet agent and the ansible-pull timer, plus
+# the packages capability they need. Nothing else of the role runs: no
+# desktop, developer tools, security integrations or hardware settings.
+# Pass it with -e @capability-updates.yml or put it in the host's variables.
+# It names no host, registry, or service.
+workstation_capabilities: [updates]

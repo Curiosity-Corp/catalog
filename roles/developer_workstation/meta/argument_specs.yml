@@ -67,6 +67,10 @@ argument_specs:
       workstation_user_timer_drift_check: {type: str}
       workstation_system_unit_dir: {type: str}
       workstation_profile: {type: str, choices: ["desktop", "workspace", "thin-client", "byod-kiosk"]}
+      workstation_capabilities:
+        type: list
+        elements: str
+        choices: ["packages", "system", "security", "updates", "developer", "science", "desktop", "hardware"]
       preferred_editor: {type: str}
       coder_cli_enabled: {type: bool}
       cloud_clis_enabled: {type: bool}

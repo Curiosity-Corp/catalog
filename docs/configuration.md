@@ -23,6 +23,16 @@ family moves: the new name wins where it is set, an old name still set prints a
 `workstation_logrotate_ziti_maxsize`, `workstation_rsyslog_ratelimit_interval`
 and `workstation_rsyslog_ratelimit_burst`.
 
+## Capabilities
+
+A host takes every part of the role by default. `workstation_capabilities`
+selects only some of them: packages, system, security, updates, developer,
+science, desktop and hardware. Each capability brings those it needs, and the
+role runs them in dependency order. A thin role per capability
+(`workstation_updates`, `workstation_science`, ...) selects one from a
+playbook. What each capability holds, what always runs and how to add a task:
+[capabilities.md](capabilities.md), decision 0009.
+
 ## Validation
 
 Every run of the `developer_workstation` role checks the public configuration

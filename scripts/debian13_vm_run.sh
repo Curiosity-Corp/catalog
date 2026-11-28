@@ -35,6 +35,9 @@ set -uo pipefail
 OUT="${OUT:-$PWD/debian13-vm}"
 WORK="${WORK:-${CI_DISK_TMP:-$PWD}/debian13-vm-work}"
 TAGS="${TAGS:-repos,packages,python,science,data-science,git}"
+# Comma-separated workstation_capabilities for the run (catalog#26); empty
+# keeps the default, every capability.
+VM_CAPABILITIES="${VM_CAPABILITIES:-}"
 IMAGE_DIR_URL="${IMAGE_DIR_URL:-https://cloud.debian.org/images/cloud/trixie/latest}"
 IMAGE_NAME="${IMAGE_NAME:-debian-13-generic-amd64.qcow2}"
 VM_CPUS="${VM_CPUS:-4}"
@@ -82,6 +85,7 @@ trap cleanup EXIT
   echo "- Job kernel: $(uname -r), uid $(id -u), CapEff $(awk '/^CapEff/ { print $2 }' /proc/self/status)"
   echo "- Job CPUs: $(nproc), memory: $(awk '/^MemTotal/ { printf "%d MiB", $2/1024 }' /proc/meminfo)"
   echo "- Tags: $TAGS"
+  echo "- Capabilities: ${VM_CAPABILITIES:-every capability (default)}"
 } >"$REPORT"
 
 # --- QEMU from Debian packages, without root --------------------------------
@@ -281,6 +285,9 @@ echo "- ansible-core in the guest: $("${SSH[@]}" '"$HOME"/catalog/.venv/bin/ansi
 
 # Step 2.
 step 2-vars "cp examples/laptop.yml ~/laptop-vars.yml"
+if [ -n "$VM_CAPABILITIES" ]; then
+  step 2-capabilities "printf 'workstation_capabilities: [%s]\n' '$VM_CAPABILITIES' >> ~/laptop-vars.yml && tail -n 1 ~/laptop-vars.yml"
+fi
 
 # Steps 3 and 4. The guide adds --ask-become-pass; the VM account has
 # passwordless sudo, so the prompt is left out and nothing else changes.

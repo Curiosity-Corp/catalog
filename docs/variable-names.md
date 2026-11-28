@@ -111,6 +111,7 @@ names work now, the old one is deprecated since 0.2.0 and removed in 1.0.0;
 | `workstation_user_timer_drift_check` | `workstation_user_timer_drift_check` | supported | scoped |
 | `workstation_system_unit_dir` | `workstation_system_unit_dir` | supported | scoped |
 | `workstation_profile` | `workstation_profile` | supported | scoped |
+| `workstation_capabilities` | `workstation_capabilities` | supported | scoped |
 | `preferred_editor` | `workstation_preferred_editor` | supported | planned |
 | `coder_cli_enabled` | `workstation_coder_cli_enabled` | supported | planned |
 | `cloud_clis_enabled` | `workstation_cloud_clis_enabled` | supported | planned |

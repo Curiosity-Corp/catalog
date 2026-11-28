@@ -1,0 +1,14 @@
+---
+# The security capability of the workstation collection (catalog#26, decision
+# 0009): internal CA trust, firewall, Keycloak SSO, Ziti, the PIA tunnel, free Ubuntu Pro equivalents and the security tools.
+# developer_workstation holds the tasks; this role runs it with
+# workstation_capabilities: [security], plus the capabilities security needs
+# (docs/capabilities.md). Every variable of developer_workstation applies.
+# To take several capabilities in one run, use developer_workstation with
+# workstation_capabilities instead of listing several of these roles: each
+# one runs the role's checks and update control plane again.
+- name: Apply the workstation role with the security capability
+  ansible.builtin.include_role:
+    name: developer_workstation
+  vars:
+    workstation_capabilities: [security]
