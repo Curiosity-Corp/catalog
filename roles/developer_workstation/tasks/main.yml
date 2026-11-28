@@ -38,6 +38,20 @@
   tags: [always]
 
 # =============================================================================
+# Deprecated Variable Names
+# =============================================================================
+# Variables that moved to their collection-scoped name (catalog#32,
+# docs/variable-names.md) still work under the old name, with a warning. Runs
+# before the validation below, whatever --tags are given, so the warning shows
+# even when the validation stops the run.
+- name: Report deprecated variable names
+  ansible.builtin.include_tasks:
+    file: deprecated-variables.yml
+    apply:
+      tags: [always, validate]
+  tags: [always, validate]
+
+# =============================================================================
 # Public Configuration Validation
 # =============================================================================
 # Types, enumerations, URLs, paths, checksums and option combinations of the

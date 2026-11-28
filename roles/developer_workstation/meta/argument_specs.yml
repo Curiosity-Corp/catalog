@@ -175,11 +175,11 @@ argument_specs:
       workstation_ansible_pull_memory_high: {type: str}
       authd_archive_key_fingerprint: {type: str}
       authd_archive_repo_url: {type: str}
-      logrotate_maxsize: {type: str}
-      logrotate_rotate_count: {type: int}
-      logrotate_ziti_maxsize: {type: str}
-      rsyslog_ratelimit_interval: {type: int}
-      rsyslog_ratelimit_burst: {type: int}
+      workstation_logrotate_maxsize: {type: str}
+      workstation_logrotate_rotate_count: {type: int}
+      workstation_logrotate_ziti_maxsize: {type: str}
+      workstation_rsyslog_ratelimit_interval: {type: int}
+      workstation_rsyslog_ratelimit_burst: {type: int}
       weechat_enabled: {type: bool}
       weechat_teams_enabled: {type: bool}
       weechat_teams_client_id: {type: str}

@@ -482,11 +482,11 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `authd_archive_key_asc_path` | string | `"/etc/apt/keyrings/ubuntu-enterprise-desktop-authd.asc"` |  | internal |  | (undocumented) |
 | `authd_archive_keyring_path` | string | `"/etc/apt/keyrings/ubuntu-enterprise-desktop-authd.gpg"` |  | internal |  | (undocumented) |
 | `authd_archive_repo_url` | string | string, 71 characters |  | supported |  | (undocumented) |
-| `logrotate_maxsize` | string | `"100M"` |  | supported |  | Log rotation hardening |
-| `logrotate_rotate_count` | int | `7` |  | supported |  | (undocumented) |
-| `logrotate_ziti_maxsize` | string | `"50M"` |  | supported |  | (undocumented) |
-| `rsyslog_ratelimit_interval` | int | `5` |  | supported |  | (undocumented) |
-| `rsyslog_ratelimit_burst` | int | `1000` |  | supported |  | (undocumented) |
+| `workstation_logrotate_maxsize` | string (template) | `"{{ logrotate_maxsize \| default('100M') }}"` |  | supported |  | Largest a log the role rotates (rsyslog's files) may grow before logrotate rotates it. |
+| `workstation_logrotate_rotate_count` | string (template) | `"{{ logrotate_rotate_count \| default(7) }}"` |  | supported |  | Rotated logs kept per file. |
+| `workstation_logrotate_ziti_maxsize` | string (template) | `"{{ logrotate_ziti_maxsize \| default('50M') }}"` |  | supported |  | Largest the Ziti tunnel log may grow before logrotate rotates it. |
+| `workstation_rsyslog_ratelimit_interval` | string (template) | `"{{ rsyslog_ratelimit_interval \| default(5) }}"` |  | supported |  | rsyslog local-socket rate limit window in seconds (SysSock.RateLimit.Interval). |
+| `workstation_rsyslog_ratelimit_burst` | string (template) | `"{{ rsyslog_ratelimit_burst \| default(1000) }}"` |  | supported |  | Messages accepted per window before rsyslog drops them (SysSock.RateLimit.Burst). |
 | `weechat_enabled` | bool | `false` |  | supported |  | WeeChat TUI chat client (wee-slack + wee-most plugins) |
 | `weechat_teams_enabled` | bool | `false` |  | supported |  | (undocumented) |
 | `weechat_teams_client_id` | string | `""` |  | private-hook |  | (undocumented) |

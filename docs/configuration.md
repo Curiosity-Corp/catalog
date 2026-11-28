@@ -11,6 +11,18 @@ default, valid values, stability (supported, experimental, internal or
 private hook) and safety impact. It is generated from the role defaults and
 tasks, and CI fails when it is out of date.
 
+## Variable names
+
+Public variables are moving to collection-scoped names, `workstation_` followed
+by the current name, one family at a time
+([variable-names.md](variable-names.md), decision 0008). Both names work while a
+family moves: the new name wins where it is set, an old name still set prints a
+`DEPRECATED:` warning, and old names are removed only at a major release
+(`1.0.0` at the earliest). The first family moved is log rotation:
+`workstation_logrotate_maxsize`, `workstation_logrotate_rotate_count`,
+`workstation_logrotate_ziti_maxsize`, `workstation_rsyslog_ratelimit_interval`
+and `workstation_rsyslog_ratelimit_burst`.
+
 ## Validation
 
 Every run of the `developer_workstation` role checks the public configuration

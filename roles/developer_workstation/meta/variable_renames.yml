@@ -1,0 +1,21 @@
+---
+# Variables renamed to their collection-scoped name (catalog#32, decision 0008,
+# docs/variable-names.md). Every public variable of the collection is named
+# workstation_<old name> (developer_workstation_<x> becomes workstation_<x>);
+# a family is listed here once it has moved.
+#
+# For each entry:
+# - defaults/main.yml defines only `new`, as "{{ old | default(<value>) }}", so
+#   the new name wins wherever it is set, then the old name, then the default;
+# - tasks/deprecated-variables.yml warns while a host still sets `old`, and
+#   says so when both are set to different values (the new one is used);
+# - `old` keeps working until `removed_in`, a major release at least two minor
+#   releases and 90 days after `deprecated_in` (docs/stable-contract-1.0-draft.md).
+# tests/test_variable_names.py holds this file to the defaults, the argument
+# spec, the tasks and templates, and docs/variable-names.md.
+renames:
+  - {old: logrotate_maxsize, new: workstation_logrotate_maxsize, family: logging, deprecated_in: "0.2.0", removed_in: "1.0.0"}
+  - {old: logrotate_rotate_count, new: workstation_logrotate_rotate_count, family: logging, deprecated_in: "0.2.0", removed_in: "1.0.0"}
+  - {old: logrotate_ziti_maxsize, new: workstation_logrotate_ziti_maxsize, family: logging, deprecated_in: "0.2.0", removed_in: "1.0.0"}
+  - {old: rsyslog_ratelimit_interval, new: workstation_rsyslog_ratelimit_interval, family: logging, deprecated_in: "0.2.0", removed_in: "1.0.0"}
+  - {old: rsyslog_ratelimit_burst, new: workstation_rsyslog_ratelimit_burst, family: logging, deprecated_in: "0.2.0", removed_in: "1.0.0"}
