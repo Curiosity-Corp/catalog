@@ -61,7 +61,7 @@ Select tags with `--tags` or exclude them with `--skip-tags`. A task carries a t
 | `accessibility` | supported | 1 | `main.yml` | `desktop`, `thin-client`, `byod-kiosk` | Opt-in assistive technology packages (accessibility_packages); packages only, see accessibility-and-localization.md. |
 | `agent-cpu-policy` | supported | 1 | `main.yml` | `desktop`, `thin-client`, `byod-kiosk` |  |
 | `ai` | supported | 14 | `ai-assistants.yml`, `main.yml` | `desktop`, `workspace` |  |
-| `always` | supported | 14 | `main.yml`, `update-transaction.yml` |  | Runs on every invocation, even with --tags. Skip it only with --skip-tags always. |
+| `always` | supported | 15 | `main.yml`, `update-transaction.yml` |  | Runs on every invocation, even with --tags. Skip it only with --skip-tags always. |
 | `ansible-pull` | supported | 1 | `main.yml` | `desktop`, `thin-client`, `byod-kiosk` |  |
 | `bitwarden` | supported | 9 | `main.yml`, `managed-updates.yml` | `desktop`, `workspace` |  |
 | `boot` | supported | 3 | `main.yml` | `desktop`, `thin-client`, `byod-kiosk` |  |
@@ -313,7 +313,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 
 ### Role `developer_workstation`
 
-568 variables, from `roles/developer_workstation/defaults/main.yml`.
+569 variables, from `roles/developer_workstation/defaults/main.yml`.
 
 | Variable | Type | Default | Valid values | Status | Safety impact | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -345,6 +345,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_user_timer_drift_check` | string | `"/usr/local/libexec/curiosity/curiosity-user-timer-drift"` |  | supported |  | (undocumented) |
 | `workstation_system_unit_dir` | string | `"/etc/systemd/system"` |  | supported |  | Directory holding system unit files and *.wants links. |
 | `workstation_profile` | string | `"desktop"` | `"desktop"`, `"workspace"`, `"thin-client"`, `"byod-kiosk"` | supported |  | Role profile: desktop   = full workstation (physical/VM desktop host) workspace = container-safe Coder workspace profile thin-client = access appliance for Coder + Ziti + browser |
+| `workstation_capabilities` | list | list, 8 items |  | supported |  | Capabilities this host takes from the role (catalog#26, docs/capabilities.md): packages, system, security, updates, developer, science, desktop, hardware. Each brings the ones it needs; the default is every capability. |
 | `preferred_editor` | string | `"code --wait"` |  | supported |  | Default editor command written to shell rc files. Workspace/thin-client profiles should override this to terminal-friendly editors. |
 | `coder_cli_enabled` | bool | `false` |  | supported |  | Tool group toggles. Integrations that require an organization's service or identity provider remain opt-in; installable CLI baselines do not imply a login or credential session. |
 | `cloud_clis_enabled` | bool | `true` |  | supported |  | Full desktop/workspace profiles include the cloud control-plane CLIs used by the managed workstation baseline (Azure, AWS, and GitLab). Credentials and account sessions remain host-local. |
