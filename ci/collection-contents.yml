@@ -1,0 +1,79 @@
+---
+# What the built curiosity.workstation artifact may contain (catalog#6,
+# docs/collection-artifact.md). `catalog-tools collection verify` (the
+# collection-verify CI job) fails on a file outside `allowed`, on any path
+# with a component matching `denied`, on a missing `required` file, on a
+# link or special file, and on a file that holds a PEM private key.
+#
+# galaxy.yml build_ignore decides what the build leaves out; this list is the
+# check that it did. A new top-level file or directory ships only once it is
+# added here on purpose.
+
+# Exact paths, or directory prefixes ending in "/".
+allowed:
+  # Written by ansible-galaxy collection build.
+  - MANIFEST.json
+  - FILES.json
+  # What a user and a redistributor need beside the roles.
+  - README.md
+  - CHANGELOG.md
+  - LICENSE
+  - LICENSES/
+  - NOTICE
+  - REUSE.toml
+  - THIRD_PARTY.md
+  - CODE_OF_CONDUCT.md
+  - CONTRIBUTING.md
+  - GOVERNANCE.md
+  - SECURITY.md
+  - SUPPORT.md
+  - requirements.yml
+  # The collection itself.
+  - meta/
+  - roles/
+  - playbooks/
+  - examples/
+  - docs/
+
+# Name patterns ("*" matches any run of characters) that no path component may
+# match: build output, caches, local state and private material.
+denied:
+  - "*.tar.gz"
+  - "*.retry"
+  - "*.pyc"
+  - __pycache__
+  - .pytest_cache
+  - .mypy_cache
+  - .git
+  - .ansible
+  - .ansible_async
+  - .ci-venv
+  - .venv
+  - .ci-collections
+  - .ci-collections-floor
+  - .ci-collections-user
+  - local-vars.yml
+  - "*.vault.yml"
+  - "*.vault.yaml"
+  - .env
+  - id_rsa
+  - id_ecdsa
+  - id_ed25519
+  - "*.p12"
+  - "*.pfx"
+  - .DS_Store
+  - collection.cdx.json
+  - report.md
+
+# Files a user or redistributor cannot do without.
+required:
+  - MANIFEST.json
+  - FILES.json
+  - README.md
+  - CHANGELOG.md
+  - LICENSE
+  - NOTICE
+  - REUSE.toml
+  - THIRD_PARTY.md
+  - requirements.yml
+  - meta/runtime.yml

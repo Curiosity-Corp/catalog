@@ -13,8 +13,13 @@ Use this checklist for every public collection release.
       the run-time licences are re-read, `needs-review` entries and
       `build_ignore` exclusions still have an open follow-up issue, and the
       pipeline's `third_party` job (licence scan of the built tarball) is green.
-- [ ] Build the collection with `ansible-galaxy collection build`.
-- [ ] Inspect the tarball contents and compare its checksum with the CI job.
+- [ ] The tag pipeline's `collection` job built the artifact twice to one
+      SHA-256 (`collection-artifact.sha256`), `collection-verify` passed with
+      the tag (`collection-report.md`, contents in `collection-contents.txt`)
+      and `collection-install` installed and ran it on a clean controller
+      (`docs/collection-artifact.md`).
+- [ ] Rebuild with `scripts/build-collection.sh` from the tagged commit and
+      compare its SHA-256 with the CI job's.
 - [ ] Sign the Git tag and collection artifact when the release key is
       available; publish provenance/attestation metadata.
 - [ ] Publish the GitHub/GitLab release notes and registry artifact.

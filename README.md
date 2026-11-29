@@ -84,9 +84,12 @@ feature variables explicitly for a smaller machine.
 Build the collection artifact locally:
 
 ```bash
-ansible-galaxy collection build --force
+scripts/build-collection.sh
 ansible-galaxy collection install curiosity-workstation-0.1.0.tar.gz
 ```
+
+The build is reproducible and CI checks what is in it; see
+[docs/collection-artifact.md](docs/collection-artifact.md).
 
 Then use the role from a playbook:
 

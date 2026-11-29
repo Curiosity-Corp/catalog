@@ -3,6 +3,7 @@
 //! The collection itself stays Ansible; this crate holds the tooling around it,
 //! one subcommand per tool (docs/decisions/0005-rust-tool-crate.md).
 
+pub mod collection;
 pub mod diagnostics;
 pub mod gpu;
 pub mod packages;

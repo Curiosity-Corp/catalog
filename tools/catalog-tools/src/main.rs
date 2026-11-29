@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use anyhow::{Context, Result, bail};
 use catalog_tools::diagnostics::{self, redact::Redactor};
 use catalog_tools::packages::{self, Evidence, PlatformResult};
-use catalog_tools::{find_root, gpu, reference, register, sbom};
+use catalog_tools::{collection, find_root, gpu, reference, register, sbom};
 use clap::{Args, Parser, Subcommand};
 
 #[derive(Parser)]
@@ -40,6 +40,36 @@ enum Command {
     /// Which GPU or accelerator this machine has and whether its driver and
     /// tools are present. Read-only; read docs/gpu-accelerators.md.
     GpuStatus(GpuStatusArgs),
+    /// Check a built collection artifact: contents, manifests, collection and
+    /// role metadata, dependency ranges and changelog (docs/collection-artifact.md).
+    #[command(subcommand)]
+    Collection(CollectionCommand),
+}
+
+#[derive(Subcommand)]
+enum CollectionCommand {
+    /// Exit 1 when the artifact holds a file it should not, misses one it
+    /// should, or its metadata, dependency ranges or changelog are wrong.
+    Verify(CollectionVerifyArgs),
+}
+
+#[derive(Args)]
+struct CollectionVerifyArgs {
+    #[command(flatten)]
+    root: RootArg,
+    /// The collection artifact built by `ansible-galaxy collection build`.
+    #[arg(long)]
+    archive: PathBuf,
+    /// The Git tag of a release pipeline: it must name the collection version,
+    /// and the changelog section of that version must be dated.
+    #[arg(long)]
+    release_tag: Option<String>,
+    /// Write the report (Markdown) here as well.
+    #[arg(long)]
+    report: Option<PathBuf>,
+    /// Write the artifact's file list (SHA-256, size, mode, path) here.
+    #[arg(long)]
+    listing: Option<PathBuf>,
 }
 
 #[derive(Args)]
@@ -208,6 +238,7 @@ fn main() -> ExitCode {
         Command::Sbom(args) => run_sbom(&args),
         Command::Register(command) => run_register(command),
         Command::GpuStatus(args) => run_gpu_status(&args),
+        Command::Collection(CollectionCommand::Verify(args)) => run_collection_verify(&args),
     };
     match outcome {
         Ok(code) => code,
@@ -433,6 +464,30 @@ fn run_packages(command: PackagesCommand) -> Result<ExitCode> {
             Ok(ExitCode::from(1))
         }
     }
+}
+
+fn run_collection_verify(args: &CollectionVerifyArgs) -> Result<ExitCode> {
+    let root = resolve_root(&args.root)?;
+    let release_tag = args.release_tag.as_deref().filter(|tag| !tag.is_empty());
+    let report = collection::verify(&root, &args.archive, release_tag)?;
+    let text = collection::render(&report);
+    if let Some(path) = &args.report {
+        write_file(path, &text)?;
+    }
+    if let Some(path) = &args.listing {
+        write_file(path, &collection::listing(&report.artifact))?;
+    }
+    print!("{text}");
+    Ok(if report.passed() {
+        ExitCode::SUCCESS
+    } else {
+        eprintln!(
+            "{}: {} problems; read docs/collection-artifact.md",
+            report.artifact.name,
+            report.problem_count()
+        );
+        ExitCode::from(1)
+    })
 }
 
 fn run_gpu_status(args: &GpuStatusArgs) -> Result<ExitCode> {

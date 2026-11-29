@@ -1,0 +1,6 @@
+---
+# The ansible-core versions this collection supports: from the roles'
+# min_ansible_version (roles/*/meta/main.yml) upward. CI runs ansible-core from
+# ci/requirements.txt; catalog-tools collection verify keeps this floor equal
+# to the roles' (docs/collection-artifact.md).
+requires_ansible: ">=2.15.0"
