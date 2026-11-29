@@ -1,31 +1,91 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": [
+    "config:recommended"
+  ],
   "dependencyDashboard": true,
-  "labels": ["dependencies"],
+  "labels": [
+    "dependencies"
+  ],
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
   "pip-compile": {
-    "managerFilePatterns": ["/(^|/)ci/requirements\\.txt$/"]
+    "managerFilePatterns": [
+      "/(^|/)ci/requirements\\.txt$/"
+    ]
   },
   "lockFileMaintenance": {
-    "enabled": true
+    "enabled": true,
+    "automerge": true,
+    "description": "The bot runs once a day around 11:15 UTC; the default 'before 4am on monday' window (UTC) never opened for it, so lock maintenance waited forever.",
+    "schedule": [
+      "on monday"
+    ]
   },
   "packageRules": [
     {
-      "matchUpdateTypes": ["digest", "pinDigest"],
+      "description": "Landing policy: Renovate merges minor, patch, digest and pin updates itself, only when the branch pipeline it reads is green (platformAutomerge false: no pipeline or a skipped one never counts as green). Majors are never automerged.",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "automerge": true,
+      "platformAutomerge": false
+    },
+    {
+      "description": "0.x minor bumps are breaking by semver convention: reviewed, no automerge.",
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "matchCurrentVersion": "/^v?0\\./",
+      "automerge": false
+    },
+    {
+      "description": "Digest and pin updates carry no release date worth waiting for.",
+      "matchUpdateTypes": [
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "minimumReleaseAge": null
+    },
+    {
+      "matchUpdateTypes": [
+        "digest",
+        "pinDigest"
+      ],
       "groupName": "container image digests"
     },
     {
       "description": "ci/requirements.txt is a lock generated from ci/requirements.in by the pip-compile manager; plain pip_requirements must not bump its transitive pins one by one.",
-      "matchManagers": ["pip_requirements"],
-      "matchFileNames": ["ci/requirements.txt"],
+      "matchManagers": [
+        "pip_requirements"
+      ],
+      "matchFileNames": [
+        "ci/requirements.txt"
+      ],
       "enabled": false
     },
     {
-      "description": "-trixie images model a Debian 13 laptop: stay on its system Python 3.13 (trixie python3-apt is built for 3.13 only, catalog#184). Digests still move. Guard: test_debian13_laptop_jobs_use_debian13_python.",
-      "matchDatasources": ["docker"],
-      "matchPackageNames": ["public.ecr.aws/docker/library/python"],
+      "description": "-trixie images model a Debian 13 laptop: stay on its system Python 3.13 (trixie python3-apt is built for 3.13 only, catalog#184). Digests still move. Guard: test_debian13_laptop_jobs_use_debian13_python. Expires 2028-08-09 (end of Debian 13 full support, ci/dependency-register.yml) or when the laptop images move to Debian 14, whichever comes first.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "public.ecr.aws/docker/library/python"
+      ],
       "matchCurrentValue": "/-trixie$/",
       "allowedVersions": "/^3\\.13(\\.\\d+)?-/"
+    },
+    {
+      "description": "roles/developer_workstation/files/streamstack is a squashed git subtree of a StreamStack release tag (docs/streamstack.md). Its pins move upstream and arrive with the next `git subtree pull`; a bump here would be overwritten. StreamStack runs its own Renovate.",
+      "matchFileNames": [
+        "roles/developer_workstation/files/streamstack/**"
+      ],
+      "enabled": false
     }
   ]
 }
