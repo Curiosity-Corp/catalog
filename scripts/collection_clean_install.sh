@@ -108,7 +108,7 @@ step "ansible-doc lists the roles" sh -c '
   listing="$(ansible-doc -t role -l curiosity.workstation)"
   echo "$listing"
   for role in $1; do
-    echo "$listing" | grep -q "^curiosity\.workstation\.$role " || { echo "missing: $role"; exit 1; }
+    echo "$listing" | grep -qE "^curiosity\.workstation\.$role(:| |\$)" || { echo "missing: $role"; exit 1; }
   done' _ "$roles"
 
 # 4. Playbooks.
