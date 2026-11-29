@@ -227,6 +227,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_t460_fbcon_video_args` | `developer_workstation` | experimental |
 | `workstation_ai_assistant_command_links` | `developer_workstation` | internal |
 | `workstation_ansible_pull_state_dir` | `developer_workstation` | internal |
+| `workstation_application_contracts` | `developer_workstation` | internal |
 | `workstation_apt_keyring_staging_dir` | `developer_workstation` | internal |
 | `workstation_authd_archive_key_asc_path` | `developer_workstation` | internal |
 | `workstation_authd_archive_keyring_path` | `developer_workstation` | internal |
@@ -254,11 +255,6 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_streamstack_seat_guest_dropin_content` | `developer_workstation` | internal |
 | `workstation_t460_console_status_path` | `developer_workstation` | internal |
 | `workstation_tmp_hygiene_short_age_config_path` | `developer_workstation` | internal |
-| `workstation_workspace_git_auth_helper_script_path` | `developer_workstation` | internal |
-| `workstation_workspace_legacy_git_auth_helper_script_path` | `developer_workstation` | internal |
-| `workstation_workspace_legacy_login_env_config_path` | `developer_workstation` | internal |
-| `workstation_workspace_login_env_config_path` | `developer_workstation` | internal |
-| `workstation_application_contracts` | `developer_workstation` | internal |
 | `workstation_update_artifact_cache_dir` | `developer_workstation` | internal |
 | `workstation_update_manifest_path` | `developer_workstation` | internal |
 | `workstation_update_non_removable_paths` | `developer_workstation` | internal |
@@ -266,6 +262,10 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_update_sbom_path` | `developer_workstation` | internal |
 | `workstation_update_state_dir` | `developer_workstation` | internal |
 | `workstation_update_transaction_tags` | `developer_workstation` | internal |
+| `workstation_workspace_git_auth_helper_script_path` | `developer_workstation` | internal |
+| `workstation_workspace_legacy_git_auth_helper_script_path` | `developer_workstation` | internal |
+| `workstation_workspace_legacy_login_env_config_path` | `developer_workstation` | internal |
+| `workstation_workspace_login_env_config_path` | `developer_workstation` | internal |
 | `workstation_ziti_health_check_script_path` | `developer_workstation` | internal |
 | `workstation_ziti_pin_env_path` | `developer_workstation` | internal |
 | `workstation_ziti_pin_script_path` | `developer_workstation` | internal |
@@ -319,7 +319,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | --- | --- | --- | --- | --- | --- | --- |
 | `workstation_dev_user` | string | `"curiosity"` |  | supported | account | (undocumented) |
 | `workstation_dev_user_home` | string | `"/home/curiosity"` |  | supported |  | (undocumented) |
-| `workstation_dev_users` | list | `[{"name": "{{ workstation_dev_user }}", "home": "{{ workstation_dev_user_home }}"}]` |  | supported | account | Interactive accounts that receive per-user desktop and systemd convergence. `workstation_dev_user` stays the primary account for every other user-scoped task and must be listed here. (...) |
+| `workstation_dev_users` | list | list, 1 item |  | supported | account | Interactive accounts that receive per-user desktop and systemd convergence. `workstation_dev_user` stays the primary account for every other user-scoped task and must be listed here. (...) |
 | `workstation_user_linger` | list | `[]` |  | supported |  | Accounts whose systemd user manager must keep running without a login session (`loginctl enable-linger`). Empty leaves lingering untouched. |
 | `workstation_earlyoom_mem_percent` | string | `"8,4"` | percent 1 to 100, or a SIGTERM,SIGKILL pair such as 8,4 (KILL not above TERM), written as a string | supported |  | earlyoom thresholds (percent of available memory / free swap), each "TERM" or "TERM,KILL": SIGTERM at the first level, SIGKILL at the second (earlyoom uses half of TERM when KILL is left out). earlyoom acts only when BOTH memory and swap are below their levels. (...) |
 | `workstation_earlyoom_swap_percent` | string | `"15,8"` | percent 1 to 100, or a SIGTERM,SIGKILL pair such as 15,8 (KILL not above TERM), written as a string | supported |  | (undocumented) |
@@ -382,9 +382,9 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_jellyfin_desktop_flatpak_ref` | string | `"app/org.jellyfin.JellyfinDesktop/x86_64/stable"` |  | supported |  | (undocumented) |
 | `workstation_jellyfin_web_url` | string | `""` |  | supported |  | (undocumented) |
 | `workstation_jellyfin_web_desktop_entry` | string | string, 60 characters |  | supported |  | (undocumented) |
-| `workstation_media_folder_enabled` | bool | `false` |  | supported |  | One "Media" folder in the desktop's app list that holds only the media server entries (tasks/media-folder.yml, Curiosity-Corp/catalog#158): Jellyfin Desktop when workstation_jellyfin_desktop_enabled is on, plus one launcher per entry of workstation_media_folder_web_entries that opens its address with xdg-open in the (...) |
+| `workstation_media_folder_enabled` | bool | `false` |  | supported |  | One "Media" folder in the desktop's app list that holds only the media server entries (tasks/media-folder.yml, Curiosity-Corp/catalog#158): Jellyfin Desktop when workstation_jellyfin_desktop_enabled is on, plus one launcher per entry of workstation_media_folder_web_entries that opens its address (...) |
 | `workstation_media_folder_name` | string | `"Media"` |  | supported |  | (undocumented) |
-| `workstation_media_folder_web_domain` | string | `""` |  | supported |  | Site domain of the media server's web apps: example.org gives https://watch.example.org and so on. Site configuration, so it has no public default; while it is empty the entry addresses are invalid and the run fails. An overlay may instead replace workstation_media_folder_web_entries with literal URLs. |
+| `workstation_media_folder_web_domain` | string | `""` |  | supported |  | Site domain of the media server's web apps: example.org gives https://watch.example.org and so on. Site configuration, so it has no public default; while it is empty the entry addresses are invalid and the run fails. (...) |
 | `workstation_media_folder_web_entries` | list | list, 4 items |  | supported |  | Names follow the media server's viewer guide; ids name the launcher files (curiosity-media-&lt;id&gt;.desktop in workstation_media_folder_desktop_dir). |
 | `workstation_media_folder_desktop_dir` | string | `"/usr/local/share/applications"` |  | supported |  | (undocumented) |
 | `workstation_media_folder_flatpak_exports` | string | `"/var/lib/flatpak/exports/share/applications"` |  | supported |  | (undocumented) |
@@ -442,7 +442,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_claude_native_channel` | string | `"latest"` | `"latest"`, `"stable"` | supported |  | Decided 2026-10-23 (decision log D910, instarlab/connections): workstations follow the "latest" channel under the standing rule of always running the latest versions. tests/test_update_policy.py fails on any other value. |
 | `workstation_claude_retired_user_launchers` | list | `[".npm-global/bin/claude", ".claude/local"]` |  | internal |  | Launchers left by earlier install methods, relative to each workstation_dev_users home: the npm global shim and the retired ~/.claude/local "local" install. Root-prefix npm copies are removed by node-packages.yml. |
 | `workstation_claude_retired_system_launchers` | list | `["/usr/local/bin/claude"]` |  | internal |  | (undocumented) |
-| `workstation_m365_cli_packages` | list | `["@pnp/cli-microsoft365"]` |  | supported |  | Microsoft 365 CLI is kept in its own user-scoped package list (installed by tasks/m365-cli.yml, tag: m365) rather than folded into workstation_npm_global_packages, so a capability-gated consumer can opt it in on the `m365` Ansible tag instead of getting it unconditionally with every other npm global. |
+| `workstation_m365_cli_packages` | list | `["@pnp/cli-microsoft365"]` |  | supported |  | Microsoft 365 CLI is kept in its own user-scoped package list (installed by tasks/m365-cli.yml, tag: m365) rather than folded into workstation_npm_global_packages, so a capability-gated consumer can opt it in on the `m365` Ansible tag instead of getting it unconditionally with every other npm (...) |
 | `workstation_m365_cli_command_links` | list | list, 4 items |  | internal |  | The published tarball ships these entry points as 0644 and npm 12.2 installs them unchanged, so the role restores the execute bit (see m365-cli.yml). |
 | `workstation_update_rollback_excluded_paths` | list | list, 17 items |  | internal |  | User-scoped npm applications are refreshed before binary installers. If a later binary installer fails, rollback must not restore an older npm CLI over the successful registry refresh. |
 | `workstation_qwen_provider_enabled` | bool | `false` |  | private-hook |  | Optional provider configuration. The role never embeds a lab's secret-store name or API key lookup. Set the command in protected host/group variables if a local provider should be configured. |
@@ -471,7 +471,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_ansible_pull_dir` | string | `"/opt/curiosity-catalog"` |  | supported |  | (undocumented) |
 | `workstation_ansible_pull_extra_vars` | string | `""` |  | supported |  | (undocumented) |
 | `workstation_ansible_pull_force_on_update_failure` | bool | `false` |  | supported | supply-chain | Some managed hosts carry a reviewed local compatibility commit while the public catalog catches up. Those hosts may still run that known-good checkout when ansible-pull cannot update it; leave this disabled by default. (...) |
-| `workstation_ansible_pull_credentials_file` | string | `""` |  | supported | security | A private workstation_ansible_pull_repo: path of a root-only (0600/0400) git-credential-store file that the site's bootstrap writes from its secret manager. The wrapper reads it through a get-only helper scoped to the repo URL, so a 401 can never erase it. The role checks it, never reads or writes it. (...) A root-only credential-store file the site bootstrap writes; the role checks its mode and never reads or writes it. |
+| `workstation_ansible_pull_credentials_file` | string | `""` |  | supported | security | A private workstation_ansible_pull_repo: path of a root-only (0600/0400) git-credential-store file that the site's bootstrap writes from its secret manager. The wrapper reads it through a get-only helper scoped to the repo URL, so a 401 can never erase it. (...) A root-only credential-store file the site bootstrap writes; the role checks its mode and never reads or writes it. |
 | `workstation_ansible_pull_verify_commit` | string (template) | `"{{ workstation_catalog_integrity_mode == 'enforce' }}"` |  | supported | supply-chain | (undocumented) |
 | `workstation_ansible_pull_memory_high` | string | `"8G"` |  | supported |  | Soft memory limit for ansible-pull.service. Above it the kernel reclaims the run's page cache (update snapshots, downloads) instead of letting it press on the rest of the host; there is deliberately no MemoryMax, so a run is never OOM-killed by its own cgroup. Any systemd size value, or "infinity". |
 | `workstation_ansible_pull_poll_enabled` | bool | `true` |  | supported |  | Poll (catalog#159): ansible-pull-poll.timer runs `curiosity-ansible-pull --if-behind` on this schedule. (...) |
@@ -483,11 +483,11 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_authd_archive_key_asc_path` | string | `"/etc/apt/keyrings/ubuntu-enterprise-desktop-authd.asc"` |  | internal |  | (undocumented) |
 | `workstation_authd_archive_keyring_path` | string | `"/etc/apt/keyrings/ubuntu-enterprise-desktop-authd.gpg"` |  | internal |  | (undocumented) |
 | `workstation_authd_archive_repo_url` | string | string, 71 characters |  | supported |  | (undocumented) |
-| `workstation_logrotate_maxsize` | string (template) | `"{{ workstation_logrotate_maxsize \| default('100M') }}"` |  | supported |  | Largest a log the role rotates (rsyslog's files) may grow before logrotate rotates it. |
-| `workstation_logrotate_rotate_count` | string (template) | `"{{ workstation_logrotate_rotate_count \| default(7) }}"` |  | supported |  | Rotated logs kept per file. |
-| `workstation_logrotate_ziti_maxsize` | string (template) | `"{{ workstation_logrotate_ziti_maxsize \| default('50M') }}"` |  | supported |  | Largest the Ziti tunnel log may grow before logrotate rotates it. |
-| `workstation_rsyslog_ratelimit_interval` | string (template) | `"{{ workstation_rsyslog_ratelimit_interval \| default(5) }}"` |  | supported |  | rsyslog local-socket rate limit window in seconds (SysSock.RateLimit.Interval). |
-| `workstation_rsyslog_ratelimit_burst` | string (template) | `"{{ workstation_rsyslog_ratelimit_burst \| default(1000) }}"` |  | supported |  | Messages accepted per window before rsyslog drops them (SysSock.RateLimit.Burst). |
+| `workstation_logrotate_maxsize` | string | `"100M"` |  | supported |  | Largest a log the role rotates (rsyslog's files) may grow before logrotate rotates it. |
+| `workstation_logrotate_rotate_count` | int | `7` |  | supported |  | Rotated logs kept per file. |
+| `workstation_logrotate_ziti_maxsize` | string | `"50M"` |  | supported |  | Largest the Ziti tunnel log may grow before logrotate rotates it. |
+| `workstation_rsyslog_ratelimit_interval` | int | `5` |  | supported |  | rsyslog local-socket rate limit window in seconds (SysSock.RateLimit.Interval). |
+| `workstation_rsyslog_ratelimit_burst` | int | `1000` |  | supported |  | Messages accepted per window before rsyslog drops them (SysSock.RateLimit.Burst). |
 | `workstation_weechat_enabled` | bool | `false` |  | supported |  | WeeChat TUI chat client (wee-slack + wee-most plugins) |
 | `workstation_weechat_teams_enabled` | bool | `false` |  | supported |  | (undocumented) |
 | `workstation_weechat_teams_client_id` | string | `""` |  | private-hook |  | (undocumented) |
@@ -547,7 +547,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_hypersystem_desktop_ziti_identity_dir` | string | `"/opt/openziti/etc/identities"` |  | supported |  | Where ziti-edge-tunnel loads identities from (the ziti task group's directory). |
 | `workstation_hypersystem_desktop_ziti_group` | string | `"ziti"` |  | supported |  | Group that owns an enrolled identity file (root:&lt;group&gt; 0660), as the tunnel expects. |
 | `workstation_hypersystem_desktop_ziti_tunnel_command` | string | `"ziti-edge-tunnel"` |  | supported |  | The tunnel's command, a name on PATH or an absolute path; used for enroll and tunnel_status. |
-| `workstation_hypersystem_desktop_ziti_services` | list | `[]` |  | private-hook | network | Ziti service names the identity must offer (the suite catalog's ziti_services of the selected apps). The run asks the running tunnel and fails when one is missing, unless workstation_hypersystem_desktop_ziti_require_services is false; `hypersystem-desktop doctor` checks them on the laptop either way. |
+| `workstation_hypersystem_desktop_ziti_services` | list | `[]` |  | private-hook | network | Ziti service names the identity must offer (the suite catalog's ziti_services of the selected apps). (...) |
 | `workstation_hypersystem_desktop_ziti_require_services` | bool | `true` |  | supported |  | Fail the run when the tunnel does not offer a listed service; false only warns. |
 | `workstation_hypersystem_desktop_ziti_service_wait` | int | `30` |  | supported |  | Seconds to wait for the tunnel to offer the services (it may still be loading). |
 | `workstation_hypersystem_desktop_browser` | string | `"auto"` |  | supported |  | Browser: auto picks chromium (Debian's .deb) on Debian and chromium-snap on Ubuntu, where Chromium ships only as a snap. google-chrome uses an existing Chrome install. |
@@ -666,9 +666,9 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_vscode_extensions` | list | list, 18 items |  | supported |  | VS Code extensions (pre-installed baseline matching installed runtimes/tools) Override in extra-vars to customize per-machine |
 | `workstation_kiosk_target_url` | string | `"https://example.org"` |  | private-hook |  | Kiosk session (byod-kiosk profile) Target URL for the full-screen kiosk browser session. |
 | `workstation_firewall_enabled` | bool | `false` |  | supported | security, network | UFW firewall (default deny inbound, VNC restricted to ziti0). A hardware profile can turn it on with `firewall: true`. |
-| `workstation_firewall_ssh_interfaces` | list | `[]` |  | supported | security, network | Interfaces SSH is allowed on; empty means every interface. A non-empty hardware profile workstation_firewall_ssh_interfaces applies when this is empty. |
+| `workstation_firewall_ssh_interfaces` | list | `[]` |  | supported | security, network | Interfaces SSH is allowed on; empty means every interface. A non-empty hardware profile firewall_ssh_interfaces applies when this is empty. |
 | `workstation_firewall_mosh` | bool | `false` |  | supported | security, network | Also allow mosh (UDP 60000-61000) on the SSH interfaces. |
-| `workstation_dns_over_tls_interfaces` | list | `[]` |  | supported | network | Links that resolve only over TLS on an untrusted LAN; empty means the hardware profile's workstation_dns_over_tls_interfaces. Set it per host when the Wi-Fi interface name differs from the profile's (PCIe slot order varies by board). |
+| `workstation_dns_over_tls_interfaces` | list | `[]` |  | supported | network | Links that resolve only over TLS on an untrusted LAN; empty means the hardware profile's dns_over_tls_interfaces. Set it per host when the Wi-Fi interface name differs from the profile's (PCIe slot order varies by board). |
 | `workstation_dns_over_tls_servers` | list | `["1.1.1.1#cloudflare-dns.com", "1.0.0.1#cloudflare-dns.com"]` |  | supported | network | DNS-over-TLS resolvers (IP#SNI) for a hardware profile's workstation_dns_over_tls_interfaces on an untrusted LAN. |
 | `workstation_profile_cleanup_enabled` | bool | `false` |  | supported | destructive | Profile cleanup (Shared PC mode equivalent) |
 | `workstation_profile_cleanup_days` | int | `60` |  | supported |  | (undocumented) |
@@ -689,7 +689,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_hhtest_user` | string | `"hhtest"` |  | supported |  | (undocumented) |
 | `workstation_hhtest_uid` | int | `1500` |  | supported |  | Fixed uid so the user-&lt;uid&gt;.slice drop-in can be written before the account has ever logged in. Must be unused; the task asserts that. |
 | `workstation_hhtest_home` | string | `"/home/hhtest"` |  | supported |  | (undocumented) |
-| `workstation_hhtest_authorized_keys` | string (template) | template expression |  | private-hook | account | Public SSH keys (full authorized_keys lines) allowed to log in. Public keys only; never private keys. Profiles may set `workstation_hhtest_authorized_keys`. |
+| `workstation_hhtest_authorized_keys` | string (template) | template expression |  | private-hook | account | Public SSH keys (full authorized_keys lines) allowed to log in. Public keys only; never private keys. Profiles may set `hhtest_authorized_keys`. |
 | `workstation_hhtest_memory_max` | string | `"16G"` |  | supported |  | user-&lt;uid&gt;.slice resource caps, so a runaway test shard cannot pressure the production sessions that share the machine. |
 | `workstation_hhtest_memory_high` | string | `"14G"` |  | supported |  | (undocumented) |
 | `workstation_hhtest_cpu_quota` | string | `"1200%"` |  | supported |  | (undocumented) |
@@ -731,13 +731,13 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_mouse_debounce_devices` | string (template) | template expression |  | supported |  | Mice to filter: udev matches each entry's exact input device `name` (the name in /proc/bus/input/devices) and, when given, its hex USB `vendor` id. The G604 on its Logitech receiver registers as "Logitech G604". Profile key `mouse_debounce_devices`. |
 | `workstation_crash_diagnostics` | string (template) | template expression |  | supported |  | Crash diagnostics (tasks/crash-diagnostics.yml): turn a silent hard freeze into a logged panic and an automatic reboot. Empty (the default) installs nothing and removes what an earlier run installed. Keys, all optional: panic_reboot_seconds (default 30: kernel.panic), watchdog_module (e.g. (...) |
 | `workstation_retired_modprobe_options` | list | `["curiosity-i915-pcon-frl-444"]` |  | internal |  | Retired /etc/modprobe.d/&lt;name&gt;.conf files that tasks/hardware-drivers.yml removes from every host (state: absent), so a file an earlier role version wrote does not outlive the profile entry that created it. (...) |
-| `workstation_console_video` | string (template) | template expression |  | experimental | boot | Kernel video= argument that makes every VT (fbcon, boot console, X) come up at the display's own EDID/CTA mode so switching VTs causes no modeset. Derived from the hardware profile's optional `workstation_console_video`; empty (the default) installs nothing and removes a previously installed drop-in. (...) |
+| `workstation_console_video` | string (template) | template expression |  | experimental | boot | Kernel video= argument that makes every VT (fbcon, boot console, X) come up at the display's own EDID/CTA mode so switching VTs causes no modeset. Derived from the hardware profile's optional `console_video`; empty (the default) installs nothing and removes a previously installed drop-in. (...) |
 | `workstation_console_video_dropin_path` | string | `"/etc/default/grub.d/92-curiosity-console-video.cfg"` |  | internal |  | (undocumented) |
 | `workstation_monitor_sleep_minutes` | string (template) | template expression |  | supported |  | Monitor sleep (tasks/monitor-sleep.yml and minimal-desktop-locking-user.yml), from the hardware profile's optional `monitor_off_minutes` (default 0: no change). (...) |
 | `workstation_monitor_sleep_console_dropin_path` | string | `"/etc/default/grub.d/93-curiosity-console-blank.cfg"` |  | internal |  | (undocumented) |
 | `workstation_minimal_desktop_compositor_enabled` | string (template) | template expression |  | supported |  | Whether the Openbox session starts the picom compositor, from the hardware profile's optional `compositor_enabled` (default true, so every other machine is unchanged). (...) |
-| `workstation_logitech_g604_accel_speed` | string (template) | template expression |  | supported |  | libinput pointer speed (`Accel Speed`, -1 to 1) for the Logitech G604, from the hardware profile's optional `pointer_accel_speed`. Empty (profile key unset) leaves the device alone. curiosity-g604 applies it with xinput each time the mouse appears on the X display (requires workstation_logitech_g604_enabled). |
-| `workstation_pointer_accel_products` | string (template) | template expression |  | supported |  | Other mice that get the same pointer_accel_speed (tasks/pointer-accel.yml), from the hardware profile's optional `workstation_pointer_accel_products` (default empty): Xorg product names as `xinput list` shows them. |
+| `workstation_logitech_g604_accel_speed` | string (template) | template expression |  | supported |  | libinput pointer speed (`Accel Speed`, -1 to 1) for the Logitech G604, from the hardware profile's optional `pointer_accel_speed`. Empty (profile key unset) leaves the device alone. (...) |
+| `workstation_pointer_accel_products` | string (template) | template expression |  | supported |  | Other mice that get the same pointer_accel_speed (tasks/pointer-accel.yml), from the hardware profile's optional `pointer_accel_products` (default empty): Xorg product names as `xinput list` shows them. |
 | `workstation_pointer_accel_conf_path` | string | `"/etc/X11/xorg.conf.d/40-curiosity-pointer-accel.conf"` |  | supported |  | (undocumented) |
 | `workstation_minimal_desktop_display_scale` | string (template) | template expression | number from 1 to 4 in steps of 0.25 | supported | boot | Desktop scale of the minimal desktop, from the hardware profile's `display_scale`: a number from 1 to 4 in steps of 0.25 (1, 1.25, 1.5, ...), validated by tasks/minimal-desktop-display-scale.yml. 1 leaves every user's X resources and tint2 panel alone. (...) |
 | `workstation_minimal_desktop_display_broadcast_rgb` | string (template) | template expression | `""`, `"Full"`, `"Limited 16:235"`, `"Automatic"` | supported | boot | xrandr `Broadcast RGB` value that curiosity-display-setup applies to its output when the output has that property (Intel i915). Empty leaves the driver's automatic choice, which is limited range for HDMI/CEA modes. Derived from the hardware profile's `broadcast_rgb`. |
@@ -755,7 +755,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_streamstack_camera_video_nr` | int | `42` |  | supported |  | (undocumented) |
 | `workstation_streamstack_camera_label` | string | `"Canon EOS 50D"` |  | supported |  | (undocumented) |
 | `workstation_streamstack_camera_card_label` | string | `"StreamStack RAW - not for calls"` |  | supported |  | What call apps (Firefox, Chromium, Teams, Zoom) show for the raw camera node (StreamStack #198): written to the module options only. (...) |
-| `workstation_streamstack_camera_external` | bool | `false` |  | supported |  | Adopt a camera node another tool on the host already owns and feeds (its own v4l2loopback options and service): set workstation_streamstack_camera_video_nr/_label to that node. StreamStack then writes no module options, runs no bridge, and only adds its program node next to it at run time and at boot. |
+| `workstation_streamstack_camera_external` | bool | `false` |  | supported |  | Adopt a camera node another tool on the host already owns and feeds (its own v4l2loopback options and service): set workstation_streamstack_camera_video_nr/_label to that node. (...) |
 | `workstation_streamstack_program_video_nr` | int | `43` |  | supported |  | (undocumented) |
 | `workstation_streamstack_program_label` | string | `"StreamStack Camera"` |  | supported |  | (undocumented) |
 | `workstation_streamstack_width` | int | `1920` |  | supported |  | Program camera size and rate (the native engine's canvas) and Canon bridge frame. Teams sends at most 1080p30 and Zoom at most 1080p30 (HD on), so higher rates only cost CPU. |
@@ -767,7 +767,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_streamstack_console_users` | list | `["mrh"]` |  | supported |  | Run the StreamStack Console headless (`streamstack console --no-window`) in the graphical session of these accounts. (...) |
 | `workstation_streamstack_voice_preset` | string | `"StreamStack Voice"` |  | supported |  | (undocumented) |
 | `workstation_streamstack_microphone` | string | `""` |  | supported |  | Part of the call microphone's PipeWire name or description (auto mode levels it, mic-check records it). Empty picks an Elgato Wave, then the default input; a configured microphone that is unplugged is never replaced by a guess. |
-| `workstation_streamstack_auto_backend` | string | `"claude-cli"` | `"claude-cli"`, `"api"`, `"local"` | supported |  | Auto mode (`streamstack auto on\|off`, or the panel menu): local loops keep exposure and microphone gain right every workstation_streamstack_auto_interval seconds, and every workstation_streamstack_auto_ai_interval seconds one camera still (never audio) and the measured statistics go to Claude, whose bounded changes (...) |
+| `workstation_streamstack_auto_backend` | string | `"claude-cli"` | `"claude-cli"`, `"api"`, `"local"` | supported |  | Auto mode (`streamstack auto on\|off`, or the panel menu): local loops keep exposure and microphone gain right every workstation_streamstack_auto_interval seconds, and every workstation_streamstack_auto_ai_interval seconds one camera still (never audio) and the measured statistics go to Claude, (...) |
 | `workstation_streamstack_auto_model` | string | `""` |  | supported |  | (undocumented) |
 | `workstation_streamstack_auto_interval` | int | `15` |  | supported |  | (undocumented) |
 | `workstation_streamstack_auto_ai_interval` | int | `300` |  | supported |  | (undocumented) |
