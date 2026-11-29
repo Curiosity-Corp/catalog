@@ -880,7 +880,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `fleetd_notation_policy_name` | string | `"fleetd"` |  | supported |  | (undocumented) |
 | `fleetd_notation_dir` | string | `"/usr/local/lib/curiosity/notation"` |  | supported |  | (undocumented) |
 | `fleetd_notation_config_dir` | string | `"/etc/curiosity/fleetd-notation"` |  | supported |  | (undocumented) |
-| `fleetd_notation_release` | string | `"2.0.0-alpha.1"` |  | supported |  | Notation v2.0.0-alpha.1 is the first release with `notation blob verify`. Deliberate prerelease pin: the newest stable line (1.3.x) cannot verify a blob signature. Expires 2027-02-28 or at the first stable 2.x release, whichever comes first; Renovate proposes it. Named *_release because the update policy reserves *_version; bump the release and both checksums together. |
+| `fleetd_notation_release` | string | `"2.0.0-alpha.1"` |  | supported |  | Notation v2.0.0-alpha.1 is the first release with `notation blob verify`. Deliberate prerelease pin: the newest stable line (1.3.x) cannot verify a blob signature. Expires 2027-02-28 or at the first stable 2.x release, whichever comes first; Renovate proposes it. (...) |
 | `fleetd_notation_url` | string (template) | template expression |  | supported |  | (undocumented) |
 | `fleetd_notation_sha256` | dict | mapping, 2 keys |  | supported | supply-chain | (undocumented) |
 | `fleetd_architecture_map` | dict | mapping, 2 keys |  | supported |  | (undocumented) |
