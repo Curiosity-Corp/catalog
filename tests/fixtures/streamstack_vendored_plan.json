@@ -882,7 +882,7 @@
    },
    {
     "ansible.builtin.stat": {
-     "path": "/usr/local/lib/streamstack/openvino_telemetry-2025.2.0.dist-info"
+     "path": "/usr/local/lib/streamstack/openvino_telemetry-2026.5.0.dist-info"
     }
    }
   ],
@@ -924,13 +924,13 @@
    },
    {
     "ansible.builtin.get_url": {
-     "checksum": "sha256:bcb667e83a44f202ecf4cfa49281715c6d7e21499daec04ff853b7f964833599",
-     "dest": "/var/cache/curiosity/artifacts/openvino_telemetry-2025.2.0-py3-none-any.whl",
+     "checksum": "sha256:0ab3dcd8de32652cd909c0ce42ae0a9d2cf946deaf72e2f56b3d38e7f25f7507",
+     "dest": "/var/cache/curiosity/artifacts/openvino_telemetry-2026.5.0-py3-none-any.whl",
      "force": false,
      "group": "root",
      "mode": "0644",
      "owner": "root",
-     "url": "https://files.pythonhosted.org/packages/3b/ac/5ab0ca0aa269ad3c73f7bfc3801b10e5f56f75a31bf68c1ae8bd51cf70a4/openvino_telemetry-2025.2.0-py3-none-any.whl"
+     "url": "https://files.pythonhosted.org/packages/19/83/9dd7c8921db98a542d70cbb47dd85c3111773bc5f6866e66005b76534e35/openvino_telemetry-2026.5.0-py3-none-any.whl"
     }
    }
   ],
@@ -993,7 +993,7 @@
      "--target",
      "/usr/local/lib/streamstack",
      "/var/cache/curiosity/artifacts/openvino-2026.4.1-22982-cp314-cp314-manylinux_2_28_x86_64.whl",
-     "/var/cache/curiosity/artifacts/openvino_telemetry-2025.2.0-py3-none-any.whl"
+     "/var/cache/curiosity/artifacts/openvino_telemetry-2026.5.0-py3-none-any.whl"
     ]
    },
    "environment": {
