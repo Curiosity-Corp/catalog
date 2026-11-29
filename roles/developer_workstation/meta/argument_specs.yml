@@ -561,6 +561,7 @@ argument_specs:
       minimal_desktop_display_scale: {type: raw}
       minimal_desktop_double_click_ms: {type: int}
       minimal_desktop_idle_lock_minutes: {type: int}
+      minimal_desktop_screen_lock: {type: bool}
       minimal_desktop_xorg_accel_method: {type: str}
       minimal_desktop_xorg_auto_add_gpu: {type: raw}
       minimal_desktop_xorg_gdb_trace: {type: bool}

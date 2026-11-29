@@ -133,6 +133,7 @@ variables:
   sunshine_enabled: {safety: [security, network]}
   sunshine_default_user: {safety: account}
   minimal_desktop_autologin: {safety: [security, account]}
+  minimal_desktop_screen_lock: {safety: security}
   minimal_desktop_enabled: {safety: boot}
   display_manager_mode: {safety: boot}
   display_config_enabled: {safety: [boot, network]}

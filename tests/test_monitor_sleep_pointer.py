@@ -102,6 +102,7 @@ def _xscreensaver(minutes: str) -> list[str]:
         block["ansible.builtin.blockinfile"]["block"],
         minimal_desktop_idle_lock_minutes="60",
         monitor_sleep_minutes=minutes,
+        _minimal_desktop_screen_lock=True,
     )
     return [line for line in rendered.splitlines() if line.strip()]
 
