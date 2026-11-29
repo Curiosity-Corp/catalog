@@ -82,6 +82,53 @@ If Galaxy outages still cost pipelines after this, the next step is a
 cluster-served mirror or pull-through proxy, decided with the infrastructure
 unit; that is not built here.
 
+## Draft merge requests run the fast lane
+
+A Draft merge request runs a short pipeline; the whole job set runs once the
+merge request is ready (catalog#189). This is tier T1 of CI policy v2, the
+shape of `workflow/policy-v2.yml` in DroidOpsInc/launch-sequence, written into
+this file's own `workflow:` because catalog does not include the shared
+pipeline templates. Every pipeline gets `LS_TIER` from `workflow:rules`:
+
+| Tier | Pipeline | Jobs |
+| --- | --- | --- |
+| T1 | Draft merge request (`CI_MERGE_REQUEST_DRAFT` is `true`, or a `Draft:` title), never a merge train | the fast lane below, 13 jobs |
+| T2 | ready merge request, merge train | every job, as before T1 existed |
+| T3 | default branch, tags | every job, as before |
+
+The fast lane is what a broken push most often fails, picked from the eight
+red pipelines of catalog!283 on 2026-11-29 (tools three times, then yaml,
+governance, config-validation, accessibility-summary and policy):
+
+- prepare: `galaxy-collections`, which every `.python_setup` job reads;
+- validate: `yaml`, `syntax`, `lint`, `collection-floor`, `tools`;
+- test: `policy`, `governance`, `accessibility-summary`, `quickstarts`, `config-validation`;
+- security: `secret_detection` (its template rules run it on every merge
+  request pipeline) and `secret_hygiene`.
+
+Every other job starts its `rules:` with `*t1_skip`: the VM and quickstart
+runs, the vendor and workspace downloads, the AIDE and cloud-init checks, the
+research profile, the platform probes and evidence, and the whole package
+stage (collection, licence scan, SBOM, provenance, release assets). The rule
+matches only a T1 merge request pipeline, never a merge train, a branch or a
+tag, so a hand-set `LS_TIER` cannot take a job out of the merge gate or a
+release.
+
+Nothing is skipped before merge. `hyperharness ship` marks the merge request
+ready, which runs the full T2 set once, and the merge train runs it again on
+the merged result. A Draft pipeline still cancels on a newer push and on its
+first failed job. Run the fast lane's checks locally before pushing (`make
+yaml syntax lint test tools`); a red Draft push is cheap now, but it still
+takes a runner.
+
+`tests/test_ci_draft_lane.py` evaluates the workflow and job rules for a
+Draft, a ready merge request, a merge train, the default branch and a tag. It
+fails when a Draft pipeline runs anything but the fast lane, when a job is in
+neither the lane nor behind `*t1_skip`, when a ready merge request, a merge
+train, the default branch or a tag loses any job, or when a fast-lane job
+needs a job outside the lane. A new job must pick its lane: add it to
+`DRAFT_LANE` there, or start its rules with `*t1_skip`.
+
 ## Exceptions
 
 - `research-profile` runs `python:${PYTHON_VERSION}-slim` across a matrix of

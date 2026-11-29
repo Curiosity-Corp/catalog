@@ -104,18 +104,54 @@ galaxy-collections:
 # One pipeline per change: merge request pipelines for feature branches, branch
 # pipelines only for the default branch. A plain push to a branch that has (or
 # will have) a merge request does not start a second, identical pipeline.
+#
+# CI policy v2 tiers (catalog#189, docs/ci-toolchain.md#draft-merge-requests-run-the-fast-lane),
+# the shape of DroidOpsInc/launch-sequence workflow/policy-v2.yml. Each rule
+# sets LS_TIER:
+#   T1  Draft MR: the fast lane only, the checks a broken push most often
+#       fails (validate stage, unit and policy tests, secret scans). Every job
+#       outside it starts its rules with *t1_skip.
+#   T2  ready MR and merge train: every job, exactly as before T1 existed.
+#   T3  default branch, tags: every job, exactly as before.
+# Nothing is skipped before merge: marking the MR ready (hyperharness ship)
+# runs the full T2 set, and the merge train runs it again on the merged result.
+# tests/test_ci_draft_lane.py holds the lane to that.
 workflow:
   auto_cancel:
     on_new_commit: interruptible
   rules:
+    - if: >-
+        $CI_PIPELINE_SOURCE == "merge_request_event"
+        && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME != $CI_DEFAULT_BRANCH
+        && $CI_MERGE_REQUEST_EVENT_TYPE != "merge_train"
+        && ($CI_MERGE_REQUEST_DRAFT == "true" || $CI_MERGE_REQUEST_TITLE =~ /^\s*(Draft:|\[Draft\]|\(Draft\)|WIP:)/i)
+      variables:
+        LS_TIER: "T1"
+      auto_cancel:
+        on_job_failure: all
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME != $CI_DEFAULT_BRANCH
+      variables:
+        LS_TIER: "T2"
       auto_cancel:
         on_job_failure: all
     - if: $CI_COMMIT_TAG
+      variables:
+        LS_TIER: "T3"
       auto_cancel:
         on_new_commit: none
     - if: $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      variables:
+        LS_TIER: "T3"
     - if: $CI_PIPELINE_SOURCE =~ /^(schedule|web|api)$/
+
+# The first rule of every job outside the Draft fast lane. It matches only a
+# T1 merge request pipeline, never a merge train, a branch or a tag, so a
+# stray LS_TIER value (a project variable, a manual run) cannot drop a job
+# from the pipelines that gate a merge or build a release.
+.policy_v2:
+  t1_skip: &t1_skip
+    if: $LS_TIER == "T1" && $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_EVENT_TYPE != "merge_train"
+    when: never
 
 # Validate/test/security jobs are safe to cancel when a newer commit supersedes
 # them; the package jobs below opt out so artifacts are never half-built.
@@ -161,6 +197,7 @@ cloud-init-schema:
     CLOUD_INIT_VERSION: "26.2"
     CLOUD_INIT_SHA256: "16274a4102426871cad84ad07db41f82aa8f4d43d95e5947a62e199c2df775c6"
   rules:
+    - *t1_skip
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
     - mkdir -p .ci-cloud-init/src
@@ -177,6 +214,9 @@ cloud-init-schema:
 resume-standin:
   image: public.ecr.aws/docker/library/python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
   stage: test
+  rules:
+    - *t1_skip
+    - when: on_success
   script:
     - python -m venv .ci-venv
     - .ci-venv/bin/python -m pip install -c ci/requirements.txt pytest
@@ -204,6 +244,9 @@ resume-standin:
 verified-downloads:
   extends: .python_setup
   stage: test
+  rules:
+    - *t1_skip
+    - when: on_success
   image: public.ecr.aws/docker/library/python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
   timeout: 15m
   script:
@@ -216,6 +259,9 @@ verified-downloads:
 verified-downloads-vendors:
   extends: .python_setup
   stage: test
+  rules:
+    - *t1_skip
+    - when: on_success
   image: public.ecr.aws/docker/library/python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
   timeout: 45m
   script:
@@ -231,6 +277,9 @@ verified-downloads-vendors:
 workspace-helper:
   extends: .python_setup
   stage: test
+  rules:
+    - *t1_skip
+    - when: on_success
   image: public.ecr.aws/docker/library/python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
   script:
     - python -m pytest -q tests/test_workspace_credential_helper.py
@@ -287,6 +336,7 @@ debian13-quickstart:
   image: public.ecr.aws/docker/library/python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
   timeout: 1h
   rules:
+    - *t1_skip
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
         - scripts/debian_quickstart_run.sh
@@ -334,6 +384,7 @@ debian13-vm-run:
     KUBERNETES_MEMORY_REQUEST: "6Gi"
     KUBERNETES_MEMORY_LIMIT: "12Gi"
   rules:
+    - *t1_skip
     - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEBIAN13_VM_RUN == "1"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       when: manual
@@ -355,6 +406,9 @@ debian13-vm-run:
 # ships gpg, as Ubuntu does; the script adds python3-apt to its venv.
 quickstart-check-preview:
   stage: test
+  rules:
+    - *t1_skip
+    - when: on_success
   # Stays on 3.13, the system Python of Debian 13: trixie's python3-apt ships
   # apt_pkg built for CPython 3.13 only, and this job stands in for a Debian 13
   # laptop. renovate.json holds every -trixie tag at 3.13 (catalog#184).
@@ -412,7 +466,7 @@ policy:
       tests/test_agent_cpu_policy.py tests/test_hypersystem_desktop.py
       tests/test_galaxy_fetch_isolation.py tests/test_fetch_collections_retry.py
       tests/test_module_tmpdir.py tests/test_variable_names.py tests/test_capabilities.py
-      tests/test_aide_scope.py
+      tests/test_aide_scope.py tests/test_ci_draft_lane.py
 
 # catalog#185: prove roles/developer_workstation/files/aide/zz_workstation_excludes
 # with the distribution's own AIDE, as security.yml requires. The script
@@ -426,6 +480,7 @@ aide-config-check:
   image: public.ecr.aws/docker/library/ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
   timeout: 15m
   rules:
+    - *t1_skip
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes:
         - roles/developer_workstation/files/aide/**/*
@@ -454,6 +509,7 @@ research-profile:
     matrix:
       - PYTHON_VERSION: ["3.14", "3.15"]
   rules:
+    - *t1_skip
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
         - .gitlab-ci.yml
@@ -538,6 +594,9 @@ tools:
 # image, with apt's lists in a private directory, so it needs no root.
 platform-packages:
   stage: test
+  rules:
+    - *t1_skip
+    - when: on_success
   # IMAGE is the platform as the evidence names it; the pull goes through the
   # ECR Public mirror of the Docker Library, never Docker Hub (catalog#97).
   image: public.ecr.aws/docker/library/${IMAGE}
@@ -563,6 +622,9 @@ platform-packages:
 # The dated evidence file (docs/platform-differences.md says how to refresh it).
 platform-evidence:
   stage: test
+  rules:
+    - *t1_skip
+    - when: on_success
   image: public.ecr.aws/docker/library/debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
   needs:
     - job: tools
@@ -581,6 +643,9 @@ platform-evidence:
 collection:
   extends: .python_setup
   stage: package
+  rules:
+    - *t1_skip
+    - when: on_success
   interruptible: false
   script:
     - ansible-galaxy collection build --force
@@ -595,6 +660,9 @@ collection:
 third_party:
   extends: .python_setup
   stage: package
+  rules:
+    - *t1_skip
+    - when: on_success
   needs:
     - job: galaxy-collections
       artifacts: true
@@ -609,6 +677,9 @@ third_party:
 sbom:
   extends: .python_setup
   stage: package
+  rules:
+    - *t1_skip
+    - when: on_success
   interruptible: false
   needs:
     - job: galaxy-collections
@@ -638,6 +709,9 @@ sbom:
 provenance:
   extends: .python_setup
   stage: package
+  rules:
+    - *t1_skip
+    - when: on_success
   interruptible: false
   needs:
     - job: galaxy-collections
@@ -678,6 +752,7 @@ release_assets:
   stage: package
   interruptible: false
   rules:
+    - *t1_skip
     - if: $CI_COMMIT_TAG
   needs:
     - job: provenance
