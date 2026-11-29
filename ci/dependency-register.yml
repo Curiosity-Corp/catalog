@@ -1038,6 +1038,24 @@ entries:
       checked: '2026-11-26'
     replacement: Hold the pinned version (the lock keeps it reproducible); reuse can fall back to
       python-magic (libmagic in the job image) if upstream stops.
+  - name: mkdocs
+    upstream: MkDocs project (GitHub organisation)
+    source: https://github.com/mkdocs/mkdocs
+    declarations:
+      ci-python:mkdocs: https://pypi.org/project/mkdocs/
+    licence: BSD-2-Clause
+    licence_source: https://pypi.org/project/mkdocs/
+    owner: ci-maintainer
+    update_channel: pinned in ci/requirements.in, hash-locked in ci/requirements.txt; Renovate proposes
+      bumps
+    verification: pinned-checksum
+    security_critical: false
+    support:
+      status: maintained
+      evidence: https://github.com/mkdocs/mkdocs
+      checked: '2026-11-29'
+    replacement: Hold the pinned version (the lock keeps it reproducible); only tests/test_docs_site.py
+      and make docs-site call it, so another static-site builder swaps in there (catalog#50).
   - name: uv
     upstream: astral-sh (GitHub project)
     source: https://github.com/astral-sh/uv
