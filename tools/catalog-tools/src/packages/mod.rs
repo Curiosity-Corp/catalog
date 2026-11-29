@@ -460,7 +460,9 @@ mod tests {
         };
         std::fs::write(
             &path,
-            task("\"{{ _apt_packages | reject('in', workstation_apt_packages_excluded) | list }}\""),
+            task(
+                "\"{{ _apt_packages | reject('in', workstation_apt_packages_excluded) | list }}\"",
+            ),
         )
         .unwrap();
         assert_eq!(

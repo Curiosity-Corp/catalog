@@ -457,7 +457,10 @@ mod tests {
     fn defaults_are_summarised_and_redacted() {
         assert_eq!(show_default("x", &value("{a: 1, b: 2}")), "mapping, 2 keys");
         assert_eq!(show_default("x", &value("{a: 1}")), "mapping, 1 key");
-        assert_eq!(show_default("workstation_wifi_psk", &value("hunter2")), "(redacted)");
+        assert_eq!(
+            show_default("workstation_wifi_psk", &value("hunter2")),
+            "(redacted)"
+        );
         assert_eq!(show_default("workstation_wifi_psk", &value("''")), "`\"\"`");
         assert_eq!(show_default("x", &value("true")), "`true`");
         assert_eq!(show_default("x", &value("null")), "`null`");
