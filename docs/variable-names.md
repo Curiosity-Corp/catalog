@@ -441,6 +441,8 @@ names work now, the old one is deprecated since 0.2.0 and removed in 1.0.0;
 | `ubuntu_pro_token` | `workstation_ubuntu_pro_token` | supported | planned |
 | `fwupd_auto_apply` | `workstation_fwupd_auto_apply` | supported | planned |
 | `failed_sweep_webhook_url` | `workstation_failed_sweep_webhook_url` | private-hook | planned |
+| `aide_check_memory_high` | `workstation_aide_check_memory_high` | supported | planned |
+| `aide_check_memory_swap_max` | `workstation_aide_check_memory_swap_max` | supported | planned |
 | `pro_mimic_needrestart_auto` | `workstation_pro_mimic_needrestart_auto` | supported | planned |
 | `pro_mimic_needrestart_blacklist` | `workstation_pro_mimic_needrestart_blacklist` | supported | planned |
 | `pro_mimic_ssh_password_auth` | `workstation_pro_mimic_ssh_password_auth` | supported | planned |
