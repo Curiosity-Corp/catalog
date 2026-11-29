@@ -177,9 +177,9 @@
     apt_keyring_dest: /etc/apt/keyrings/nodesource.gpg
     apt_keyring_fingerprint: "{{ nodesource_key_fingerprint }}"
 
-- name: Add NodeSource Node.js 24 repository
+- name: Add NodeSource Node.js 26 repository
   ansible.builtin.apt_repository:
-    repo: "deb [arch={{ ansible_architecture | replace('x86_64', 'amd64') }} signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main"
+    repo: "deb [arch={{ ansible_architecture | replace('x86_64', 'amd64') }} signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_26.x nodistro main"
     filename: nodesource
     state: present
   notify: Update apt cache

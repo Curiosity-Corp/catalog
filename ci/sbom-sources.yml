@@ -140,7 +140,7 @@ sources:
   - name: apt-nodesource
     kind: runtime-package-source
     source: apt-repository
-    url: https://deb.nodesource.com/node_24.x
+    url: https://deb.nodesource.com/node_26.x
     keys: [https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key]
     declared_in: [roles/developer_workstation/tasks/repos.yml, roles/developer_workstation/tasks/repos-workspace.yml]
     pinned: false

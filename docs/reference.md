@@ -696,7 +696,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `hhtest_tasks_max` | int | `4096` |  | supported |  | (undocumented) |
 | `hhtest_cleanup_age_days` | int | `3` |  | supported |  | Nightly cleanup: files under ~/work and /tmp owned by the account and older than this many days are removed by a timer that runs AS the account. |
 | `hhtest_tools_dir` | string | `"/opt/hhtest"` |  | supported |  | tmux is built from the pinned upstream release into hhtest_tools_dir so the distribution tmux (and every other user's tmux) is never replaced. |
-| `hhtest_tmux_release` | string | `"3.7b"` |  | supported |  | Deliberate pin (not an application default): the test bed must run the same tmux as the fleet it protects (3.7b), so a test result is comparable. |
+| `hhtest_tmux_release` | string | `"3.7b"` |  | supported |  | Deliberate pin (not an application default): the test bed must run the same tmux as the fleet it protects (3.7b), so a test result is comparable. Upstream 3.8 is out; this pin expires 2027-02-28: move it with the fleet, or to the newest release by then. |
 | `hhtest_tmux_sha256` | string | string, 64 characters |  | supported | supply-chain | (undocumented) |
 | `hhtest_playwright_browsers_path` | string (template) | `"{{ hhtest_home }}/.cache/ms-playwright"` |  | supported |  | Playwright browsers live where the CI image keeps them. |
 | `litra_cli_enabled` | string (template) | template expression |  | supported |  | Logitech Litra CLI (timrogers/litra-rs, installed to /usr/local/bin/litra). Derived from the selected hardware profile's optional `litra_cli` flag, so only profiles that opt in (and hosts that override this variable) download or install it. Referenced by the litra contract's `enabled_when`. |
@@ -816,8 +816,8 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `streamstack_openvino_wheel` | string | string, 61 characters |  | experimental |  | (undocumented) |
 | `streamstack_openvino_wheel_url` | string | string, 168 characters |  | experimental |  | (undocumented) |
 | `streamstack_openvino_wheel_sha256` | string | string, 64 characters |  | experimental | supply-chain | (undocumented) |
-| `streamstack_openvino_telemetry_release` | string | `"2025.2.0"` |  | experimental |  | OpenVINO imports openvino-telemetry; the pure-Python wheel is pinned too. |
-| `streamstack_openvino_telemetry_wheel` | string | `"openvino_telemetry-2025.2.0-py3-none-any.whl"` |  | experimental |  | (undocumented) |
+| `streamstack_openvino_telemetry_release` | string | `"2026.5.0"` |  | experimental |  | OpenVINO imports openvino-telemetry; the pure-Python wheel is pinned too. |
+| `streamstack_openvino_telemetry_wheel` | string | `"openvino_telemetry-2026.5.0-py3-none-any.whl"` |  | experimental |  | (undocumented) |
 | `streamstack_openvino_telemetry_wheel_url` | string | string, 151 characters |  | experimental |  | (undocumented) |
 | `streamstack_openvino_telemetry_wheel_sha256` | string | string, 64 characters |  | experimental | supply-chain | (undocumented) |
 | `streamstack_openvino_target` | string | `"/usr/local/lib/streamstack"` |  | experimental |  | (undocumented) |
@@ -882,7 +882,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `fleetd_notation_policy_name` | string | `"fleetd"` |  | supported |  | (undocumented) |
 | `fleetd_notation_dir` | string | `"/usr/local/lib/curiosity/notation"` |  | supported |  | (undocumented) |
 | `fleetd_notation_config_dir` | string | `"/etc/curiosity/fleetd-notation"` |  | supported |  | (undocumented) |
-| `fleetd_notation_release` | string | `"2.0.0-alpha.1"` |  | supported |  | Notation v2.0.0-alpha.1 is the first release with `notation blob verify`. Named *_release because the update policy reserves *_version; bump the release and both checksums together. |
+| `fleetd_notation_release` | string | `"2.0.0-alpha.1"` |  | supported |  | Notation v2.0.0-alpha.1 is the first release with `notation blob verify`. Deliberate prerelease pin: the newest stable line (1.3.x) cannot verify a blob signature. Expires 2027-02-28 or at the first stable 2.x release, whichever comes first; Renovate proposes it. (...) |
 | `fleetd_notation_url` | string (template) | template expression |  | supported |  | (undocumented) |
 | `fleetd_notation_sha256` | dict | mapping, 2 keys |  | supported | supply-chain | (undocumented) |
 | `fleetd_architecture_map` | dict | mapping, 2 keys |  | supported |  | (undocumented) |

@@ -218,7 +218,7 @@
       },
       {
         "filename": "nodesource",
-        "repo": "deb [arch=amd64 signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main",
+        "repo": "deb [arch=amd64 signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_26.x nodistro main",
         "state": "present"
       },
       {
@@ -407,7 +407,7 @@
       },
       {
         "filename": "nodesource",
-        "repo": "deb [arch=amd64 signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main",
+        "repo": "deb [arch=amd64 signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_26.x nodistro main",
         "state": "present"
       }
     ]
@@ -631,7 +631,7 @@
       },
       {
         "filename": "nodesource",
-        "repo": "deb [arch=amd64 signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main",
+        "repo": "deb [arch=amd64 signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_26.x nodistro main",
         "state": "present"
       },
       {
@@ -820,7 +820,7 @@
       },
       {
         "filename": "nodesource",
-        "repo": "deb [arch=amd64 signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main",
+        "repo": "deb [arch=amd64 signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_26.x nodistro main",
         "state": "present"
       }
     ]

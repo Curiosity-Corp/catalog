@@ -36,6 +36,12 @@ git subtree pull --prefix roles/developer_workstation/files/streamstack \
   <streamstack repository> vX.Y.Z --squash
 ```
 
+The vendored copy is held at 0.0.32, the last release with the Python app and
+the `packaging/bin` launchers this install runs. 0.0.33 and later are Rust-only
+and come through the signed apt repository instead (`streamstack_source: apt`,
+catalog#183). This hold expires on 2027-02-28 or when catalog#183 retires the
+vendored install, whichever comes first.
+
 ## Enable it
 
 `deskmeet-b760` opts in through its hardware profile. Any other desktop opts in
