@@ -31,6 +31,21 @@
 -/dev/shm$ d
 -/run/user$ d
 
+# Second views of data already pruned above (catalog#185). AIDE does not stop
+# at mount points, so the path prunes alone were not enough: the first nightly
+# run after them on dm313red still walked 14M entries and ran past 14 h.
+# - The workstation_storage role mounts the btrfs top-level volume
+#   (subvolid=5) at workstation_storage_data_mount, /mnt/hh-data. Through it
+#   AIDE re-read every subvolume: @home (7.9M entries) and @var-tmp (0.7M).
+#   Each subvolume is checked, or pruned, at its real mount point instead.
+# - /.snapshots is the same role's @snapshots: read-only copies of @home.
+# - /var/rescue is the host-local incident workspace where a home rescue keeps
+#   its full copy of /home (5.7M entries on dm313red): user data, not system
+#   state, so it gets the same scope as /home itself.
+-/mnt/hh-data$ d
+-/\.snapshots$ d
+-/var/rescue$ d
+
 # The security-relevant files the /home prunes above leave in scope, with
 # the R (read-only file) attribute group instead of the catch-all Full.
 /home/[^/]+/\.ssh$ d R
