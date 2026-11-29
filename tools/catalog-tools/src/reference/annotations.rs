@@ -319,7 +319,7 @@ patterns:
     stability: private-hook
     safety: network
 variables:
-  workstation_wifi_psk: {note: The key.}
+  wifi_psk: {note: The key.}
   build_path: {stability: supported, safety: [boot, security]}
   mode: {values: [a, b]}
 tags:
@@ -331,7 +331,7 @@ profile_notes:
     #[test]
     fn classification_layers_patterns_name_rules_and_entries() {
         let annotations = Annotations::parse(TEXT, "test").unwrap();
-        let wifi = annotations.classify("workstation_wifi_psk");
+        let wifi = annotations.classify("wifi_psk");
         assert_eq!(wifi.stability, "private-hook");
         assert_eq!(wifi.safety, ["secret", "network"]);
         assert_eq!(wifi.note, "The key.");
@@ -366,7 +366,7 @@ profile_notes:
     #[test]
     fn stale_names_are_rejected() {
         let annotations = Annotations::parse(TEXT, "test").unwrap();
-        let variables = BTreeSet::from(["workstation_wifi_psk", "build_path", "mode"]);
+        let variables = BTreeSet::from(["wifi_psk", "build_path", "mode"]);
         assert!(
             annotations
                 .check_names(&variables, &BTreeSet::from(["kiosk"]))
@@ -374,7 +374,7 @@ profile_notes:
         );
         let error = annotations
             .check_names(
-                &BTreeSet::from(["workstation_wifi_psk", "mode"]),
+                &BTreeSet::from(["wifi_psk", "mode"]),
                 &BTreeSet::from(["kiosk"]),
             )
             .unwrap_err();

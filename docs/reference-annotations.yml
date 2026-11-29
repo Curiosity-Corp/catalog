@@ -21,33 +21,33 @@ patterns:
   # Tables the role reads to decide what to install; not a configuration input.
   - match: '(_contracts|_command_links|_effective|_transaction_tags|_non_removable_paths|_rollback_excluded_paths|_retired_user_launchers|_retired_system_launchers)$'
     stability: internal
-  - match: '^t460_fbcon_'
+  - match: '^workstation_t460_fbcon_'
     stability: experimental
     safety: boot
-  - match: '^streamstack_(framing|openvino|deepfilter|compute_runtime)'
+  - match: '^workstation_streamstack_(framing|openvino|deepfilter|compute_runtime)'
     stability: experimental
-  - match: '^minimal_desktop_xorg_'
+  - match: '^workstation_minimal_desktop_xorg_'
     stability: experimental
     safety: boot
-  - match: '^minimal_desktop_lightdm_'
+  - match: '^workstation_minimal_desktop_lightdm_'
     safety: boot
-  - match: '^minimal_desktop_display_'
+  - match: '^workstation_minimal_desktop_display_'
     safety: boot
-  - match: '^pia_(killswitch|split_tunnel|persist|autoconnect)'
+  - match: '^workstation_pia_(killswitch|split_tunnel|persist|autoconnect)'
     safety: network
-  - match: '^wifi_'
+  - match: '^workstation_wifi_'
     stability: private-hook
     safety: network
-  - match: '^ziti_(enabled|manage_service|etc_hosts_pins|intercept_domains|oidc_provider)$'
+  - match: '^workstation_ziti_(enabled|manage_service|etc_hosts_pins|intercept_domains|oidc_provider)$'
     safety: network
-  - match: '^dns_over_tls_'
+  - match: '^workstation_dns_over_tls_'
     safety: network
-  - match: '^qwen_provider_'
+  - match: '^workstation_qwen_provider_'
     stability: private-hook
-  - match: '^keycloak_(host|realm|desktop_client_id|allowed_users)$'
+  - match: '^workstation_keycloak_(host|realm|desktop_client_id|allowed_users)$'
     stability: private-hook
     safety: security
-  - match: '^firewall_'
+  - match: '^workstation_firewall_'
     safety: [security, network]
 
 variables:
