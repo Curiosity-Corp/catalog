@@ -49,7 +49,24 @@ Every merge request and tag pipeline runs three jobs in the `package` stage:
 | `collection-install` | A clean controller: an empty collection path outside the checkout, no `ansible.cfg`, dependencies as a user resolves `requirements.yml`, every install `--offline`. It installs the artifact, runs `ansible-galaxy collection verify`, lists the roles with `ansible-doc`, syntax-checks and lists the tasks of a playbook that uses every role by its fully qualified name, syntax-checks `curiosity.workstation.site`, and runs `curiosity.workstation.developer_workstation`'s read-only `validate-config` entry point with every example variables file. Logs every step in `collection-install/`. |
 
 The `sbom`, `third_party`, `provenance` and, on a tag, `release_assets`
-jobs take the same tarball.
+and `release_evidence` jobs take the same tarball.
+
+## Release
+
+A release tag `v<version>` adds `release_evidence` after every job above has
+passed. `scripts/release_evidence.py` checks that the tag names the
+`galaxy.yml` version and that the artifact, SBOM and toolchain record are the
+files the earlier jobs checked, then keeps, without expiry,
+`release-evidence/release-evidence.json` (each file with its SHA-256 and
+download link, the CI pipeline, the documentation at the tag), a readable
+`release-evidence.md`, the version's release notes and `SHA256SUMS` over the
+set. No job publishes: `release-evidence.json` records
+`"publish": {"enabled": false}` and is what a publish step will read once
+publishing is decided (catalog#7).
+
+How to install a release from the artifact, which platforms it supports,
+migration from a git checkout and rollback:
+[0.1.0 release notes](releases/0.1.0.md).
 
 ## Check a copy
 

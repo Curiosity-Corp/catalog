@@ -18,6 +18,17 @@ Use this checklist for every public collection release.
       the tag (`collection-report.md`, contents in `collection-contents.txt`)
       and `collection-install` installed and ran it on a clean controller
       (`docs/collection-artifact.md`).
+- [ ] Write the version's release notes in `docs/releases/<version>.md`
+      (installation from the artifact, supported platforms from the newest
+      platform package evidence, migration, rollback), as
+      `docs/releases/0.1.0.md` does, and link them from README and
+      `docs/collection-artifact.md`.
+- [ ] The tag pipeline's `release_evidence` job passed: it checks the tag
+      against `galaxy.yml` and every file against the digest its job
+      recorded, and keeps `release-evidence/release-evidence.json`,
+      `release-evidence.md`, the release notes and `SHA256SUMS` without
+      expiry. Its `publish.enabled` stays `false` until publishing is decided
+      (catalog#7).
 - [ ] Rebuild with `scripts/build-collection.sh` from the tagged commit and
       compare its SHA-256 with the CI job's.
 - [ ] Sign the Git tag and collection artifact when the release key is

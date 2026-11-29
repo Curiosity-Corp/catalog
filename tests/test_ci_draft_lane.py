@@ -63,7 +63,7 @@ DRAFT_LANE = frozenset(
 TEMPLATE_JOBS = frozenset({"secret_detection"})
 # Jobs that run on merge requests only (before the lane existed too).
 MR_ONLY = frozenset({"cloud-init-schema", "debian13-quickstart", "debian13-vm-run"})
-TAG_ONLY = frozenset({"release_assets"})
+TAG_ONLY = frozenset({"release_assets", "release_evidence"})
 
 T1_SKIP = {
     "if": '$LS_TIER == "T1" && $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_EVENT_TYPE != "merge_train"',
@@ -349,7 +349,7 @@ def test_main_runs_every_job_but_the_merge_request_and_tag_ones() -> None:
 
 def test_a_tag_builds_and_keeps_the_release() -> None:
     created = _created("tag")
-    assert {"collection", "sbom", "provenance", "third_party", "release_assets", "tools"} <= set(created)
+    assert {"collection", "sbom", "provenance", "third_party", "release_assets", "release_evidence", "tools"} <= set(created)
 
 
 def test_heavy_jobs_wait_for_a_ready_merge_request() -> None:
@@ -364,6 +364,7 @@ def test_heavy_jobs_wait_for_a_ready_merge_request() -> None:
         "provenance",
         "third_party",
         "release_assets",
+        "release_evidence",
     }
     assert heavy <= set(LOCAL_JOBS)
     assert not heavy & DRAFT_LANE
