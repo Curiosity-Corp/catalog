@@ -104,6 +104,16 @@ upstream CI and registry hosts, and the test allows exactly two host markers the
 StreamStack becomes configuration-only. And `workstation_ansible_pull_repo` defaults to the
 public GitHub repository, which a lab should override as shown above.
 
+The public role also still carries opt-in integrations that were built for
+Curiosity's own fleet and that an unrelated lab is unlikely to need: the
+HyperSystem desktop suite (`workstation_hypersystem_desktop_enabled`), fleetd
+device management (`workstation_fleetd_enabled`), the StreamStack streaming
+stack and its APT source, and the PIA app tunnel. Each defaults off, names no
+site, and is covered in the [threat model](threat-model.md), but none of them
+has yet been reviewed for moving to the private downstream repository or into a
+separate optional collection. Until that review is done, this note does not
+claim that every internal-only component has left the public collection.
+
 ## Real deployments
 
 This note describes patterns only. It names no real external deployment. A
