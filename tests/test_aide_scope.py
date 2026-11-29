@@ -71,7 +71,7 @@ def test_excludes_prune_every_volatile_tree_non_recursively() -> None:
 def test_excludes_prune_every_second_view_of_user_data() -> None:
     rules = _rules(_rendered_excludes())
     for tree in DATA_VIEWS:
-        rule = f"-{re.escape(tree)}$ d"
+        rule = "-" + tree.replace(".", "\\.") + "$ d"
         assert rule in rules, f"zz_workstation_excludes must prune {tree} with {rule!r}"
 
 
