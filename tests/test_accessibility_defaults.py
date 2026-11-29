@@ -68,8 +68,8 @@ def test_main_gates_keyboard_and_locale_on_their_manage_flags() -> None:
     main = load("main.yml")
     keyboard = next(t for t in main if t["name"].startswith("Include keyboard layout"))
     locale = next(t for t in main if t["name"].startswith("Include system locale"))
-    assert keyboard["when"] == "keyboard_manage | bool"
-    assert locale["when"] == "locale_manage | bool"
+    assert keyboard["when"] == ["'system' in _workstation_capabilities_active", "keyboard_manage | bool"]
+    assert locale["when"] == ["'system' in _workstation_capabilities_active", "locale_manage | bool"]
     assert keyboard["tags"] == ["keyboard", "system"] and locale["tags"] == ["locale", "system"]
     assert locale["ansible.builtin.include_tasks"]["apply"]["tags"] == ["locale", "system"]
     assert keyboard["name"].startswith("Include keyboard layout enforcement")  # name other tests and docs rely on
@@ -311,7 +311,8 @@ def test_record_stays_proposed_until_an_assistive_technology_user_reviews_it() -
 def test_main_includes_accessibility_packages_only_when_asked_on_a_desktop() -> None:
     include = next(t for t in load("main.yml") if t["name"].startswith("Include assistive technology packages"))
     assert include["ansible.builtin.include_tasks"]["file"] == "accessibility-packages.yml"
-    assert include["when"] == ["accessibility_packages | length > 0",
+    assert include["when"] == ["'packages' in _workstation_capabilities_active",
+                               "accessibility_packages | length > 0",
                                "workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']"]
     assert include["tags"] == ["accessibility", "packages"]
     assert include["ansible.builtin.include_tasks"]["apply"]["tags"] == ["accessibility", "packages"]
@@ -347,7 +348,8 @@ def test_empty_accessibility_packages_change_nothing(tmp_path: Path, profile: st
     """The default list skips the whole file: no package list refresh, lookup or install."""
     marker = tmp_path / "after"
     result = run_playbook(tmp_path / "empty.yml",
-                          [accessibility_include({"accessibility_packages": [], "workstation_profile": profile}, marker)])
+                          [accessibility_include({"accessibility_packages": [], "workstation_profile": profile,
+                                                   "_workstation_capabilities_active": ["packages"]}, marker)])
     assert result.returncode == 0, result.stdout + result.stderr
     assert marker.exists()
     included = [t["name"] for t in load("accessibility-packages.yml")]

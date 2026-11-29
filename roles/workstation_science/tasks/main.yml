@@ -1,0 +1,14 @@
+---
+# The science capability of the workstation collection (catalog#26, decision
+# 0009): the scientific Python environment and data-science tools.
+# developer_workstation holds the tasks; this role runs it with
+# workstation_capabilities: [science], plus the capabilities science needs
+# (docs/capabilities.md). Every variable of developer_workstation applies.
+# To take several capabilities in one run, use developer_workstation with
+# workstation_capabilities instead of listing several of these roles: each
+# one runs the role's checks and update control plane again.
+- name: Apply the workstation role with the science capability
+  ansible.builtin.include_role:
+    name: developer_workstation
+  vars:
+    workstation_capabilities: [science]

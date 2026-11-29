@@ -1,0 +1,14 @@
+---
+# The updates capability of the workstation collection (catalog#26, decision
+# 0009): daily system package updates, the fleet agent and the ansible-pull timer.
+# developer_workstation holds the tasks; this role runs it with
+# workstation_capabilities: [updates], plus the capabilities updates needs
+# (docs/capabilities.md). Every variable of developer_workstation applies.
+# To take several capabilities in one run, use developer_workstation with
+# workstation_capabilities instead of listing several of these roles: each
+# one runs the role's checks and update control plane again.
+- name: Apply the workstation role with the updates capability
+  ansible.builtin.include_role:
+    name: developer_workstation
+  vars:
+    workstation_capabilities: [updates]

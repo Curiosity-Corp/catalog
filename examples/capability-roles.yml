@@ -1,0 +1,23 @@
+---
+# One capability per play, through the thin capability roles (catalog#26,
+# docs/capabilities.md). Each role runs developer_workstation with only its
+# capability and the ones it needs. To take several capabilities on the same
+# hosts, prefer one developer_workstation play with workstation_capabilities:
+# every capability role runs the role's checks and update control plane again.
+- name: Keep the lab's shared machines updated, nothing else
+  hosts: lab_shared
+  become: true
+  # Module payloads go to disk, not the /tmp tmpfs (catalog#176), as in
+  # playbooks/site.yml.
+  environment:
+    TMPDIR: /var/tmp
+  roles:
+    - role: workstation_updates
+
+- name: Give the analysis VMs the scientific Python stack
+  hosts: analysis_vms
+  become: true
+  environment:
+    TMPDIR: /var/tmp
+  roles:
+    - role: workstation_science

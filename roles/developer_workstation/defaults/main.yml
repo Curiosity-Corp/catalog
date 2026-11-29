@@ -112,6 +112,11 @@ workstation_system_unit_dir: /etc/systemd/system
 #   thin-client = access appliance for Coder + Ziti + browser
 workstation_profile: desktop
 
+# Capabilities this host takes from the role (catalog#26, docs/capabilities.md):
+# packages, system, security, updates, developer, science, desktop, hardware.
+# Each brings the ones it needs; the default is every capability.
+workstation_capabilities: [packages, system, security, updates, developer, science, desktop, hardware]
+
 # Default editor command written to shell rc files.
 # Workspace/thin-client profiles should override this to terminal-friendly editors.
 preferred_editor: "code --wait"
@@ -920,12 +925,20 @@ authd_archive_key_asc_path: "/etc/apt/keyrings/ubuntu-enterprise-desktop-authd.a
 authd_archive_keyring_path: "/etc/apt/keyrings/ubuntu-enterprise-desktop-authd.gpg"
 authd_archive_repo_url: "https://ppa.launchpadcontent.net/ubuntu-enterprise-desktop/authd/ubuntu"
 
-# Log rotation hardening
-logrotate_maxsize: "100M"
-logrotate_rotate_count: 7
-logrotate_ziti_maxsize: "50M"
-rsyslog_ratelimit_interval: 5
-rsyslog_ratelimit_burst: 1000
+# Log rotation hardening. Collection-scoped names (catalog#32, decision 0008):
+# each default falls back to the old logrotate_* or rsyslog_* name, which still
+# works, with a warning, until 1.0.0 (docs/variable-names.md).
+
+# Largest a log the role rotates (rsyslog's files) may grow before logrotate rotates it.
+workstation_logrotate_maxsize: "{{ logrotate_maxsize | default('100M') }}"
+# Rotated logs kept per file.
+workstation_logrotate_rotate_count: "{{ logrotate_rotate_count | default(7) }}"
+# Largest the Ziti tunnel log may grow before logrotate rotates it.
+workstation_logrotate_ziti_maxsize: "{{ logrotate_ziti_maxsize | default('50M') }}"
+# rsyslog local-socket rate limit window in seconds (SysSock.RateLimit.Interval).
+workstation_rsyslog_ratelimit_interval: "{{ rsyslog_ratelimit_interval | default(5) }}"
+# Messages accepted per window before rsyslog drops them (SysSock.RateLimit.Burst).
+workstation_rsyslog_ratelimit_burst: "{{ rsyslog_ratelimit_burst | default(1000) }}"
 
 # WeeChat TUI chat client (wee-slack + wee-most plugins)
 weechat_enabled: false

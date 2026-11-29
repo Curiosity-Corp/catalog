@@ -10,8 +10,8 @@
 {
     su root adm
     daily
-    rotate {{ logrotate_rotate_count }}
-    maxsize {{ logrotate_maxsize }}
+    rotate {{ workstation_logrotate_rotate_count }}
+    maxsize {{ workstation_logrotate_maxsize }}
     missingok
     notifempty
     compress

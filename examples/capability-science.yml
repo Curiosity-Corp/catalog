@@ -1,0 +1,7 @@
+---
+# A research VM that takes the scientific Python stack and the security
+# baseline, and nothing for a desktop or a developer (catalog#26,
+# docs/capabilities.md). The role adds packages, which both need, and runs
+# the three in their dependency order: packages, security, science.
+workstation_profile: desktop
+workstation_capabilities: [science, security]

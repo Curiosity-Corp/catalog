@@ -1,0 +1,19 @@
+---
+galaxy_info:
+  author: Curiosity Research Corporation
+  description: >-
+    The security capability of the workstation collection: internal CA trust, firewall, Keycloak SSO, Ziti, the PIA tunnel, free Ubuntu Pro equivalents and the security tools.
+  company: Curiosity Research Corporation
+  license: Apache-2.0
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+    - name: Ubuntu
+      versions:
+        - all
+  galaxy_tags:
+    - workstation
+    - security
+dependencies: []

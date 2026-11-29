@@ -15,6 +15,7 @@
       tags: [updates, packages]
   tags: [updates, packages]
   when:
+    - "'updates' in _workstation_capabilities_active"
     - apt_upgrade_enabled | default(true)
     - workstation_update_install_allowed | default(true)
 
@@ -25,6 +26,7 @@
       tags: [coder]
   tags: [coder]
   when:
+    - "'developer' in _workstation_capabilities_active"
     - coder_cli_enabled | default(false)
     - workstation_update_install_allowed | default(true)
 
@@ -35,6 +37,7 @@
       tags: [cloud]
   tags: [cloud]
   when:
+    - "'developer' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'workspace']
     - cloud_clis_enabled | default(true)
     - workstation_update_install_allowed | default(true)
@@ -46,6 +49,7 @@
       tags: [kubernetes]
   tags: [kubernetes]
   when:
+    - "'developer' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'workspace']
     - workstation_update_install_allowed | default(true)
 
@@ -56,6 +60,7 @@
       tags: [languages]
   tags: [languages]
   when:
+    - "'developer' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'workspace']
     - workstation_update_install_allowed | default(true)
 
@@ -66,6 +71,7 @@
       tags: [devops]
   tags: [devops]
   when:
+    - "'developer' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'workspace']
     - workstation_update_install_allowed | default(true)
 
@@ -76,6 +82,7 @@
       tags: [python]
   tags: [python]
   when:
+    - "'developer' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'workspace']
     - workstation_update_install_allowed | default(true)
 
@@ -86,6 +93,7 @@
       tags: [science, data-science]
   tags: [science, data-science]
   when:
+    - "'science' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'workspace']
     - workstation_update_install_allowed | default(true)
 
@@ -96,6 +104,7 @@
       tags: [cli]
   tags: [cli]
   when:
+    - "'developer' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'workspace']
     - workstation_update_install_allowed | default(true)
 
@@ -106,6 +115,7 @@
       tags: [testing]
   tags: [testing]
   when:
+    - "'developer' in _workstation_capabilities_active"
     - >-
       workstation_profile in ['desktop', 'workspace'] or
       (thin_client_playwright_enabled | default(false))
@@ -118,6 +128,7 @@
       tags: [m365]
   tags: [m365]
   when:
+    - "'developer' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'workspace']
     - workstation_update_install_allowed | default(true)
 
@@ -128,6 +139,7 @@
       tags: [missionctl]
   tags: [missionctl]
   when:
+    - "'developer' in _workstation_capabilities_active"
     - workstation_profile == 'thin-client'
     - missionctl_enabled | default(false)
     - workstation_update_install_allowed | default(true)
@@ -139,6 +151,7 @@
       tags: [catalog-tools, diagnostics]
   tags: [catalog-tools, diagnostics]
   when:
+    - "'system' in _workstation_capabilities_active"
     - catalog_tools_enabled | default(false)
     - workstation_update_install_allowed | default(true)
 
@@ -149,6 +162,7 @@
       tags: [security]
   tags: [security]
   when:
+    - "'security' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
     - workstation_update_install_allowed | default(true)
 
@@ -159,6 +173,7 @@
       tags: [maintenance]
   tags: [maintenance]
   when:
+    - "'system' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
     - workstation_update_install_allowed | default(true)
 
@@ -169,6 +184,7 @@
       tags: [self-healing]
   tags: [self-healing]
   when:
+    - "'system' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
     - workstation_update_install_allowed | default(true)
 
@@ -179,6 +195,7 @@
       tags: [vscode, extensions]
   tags: [vscode, extensions]
   when:
+    - "'developer' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
     - workstation_update_install_allowed | default(true)
 
@@ -189,6 +206,7 @@
       tags: [collaboration]
   tags: [collaboration]
   when:
+    - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
     - workstation_update_install_allowed | default(true)
 
@@ -199,6 +217,7 @@
       tags: [collaboration, bitwarden]
   tags: [collaboration, bitwarden]
   when:
+    - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
     - bitwarden_desktop_enabled | default(true) | bool
     - ansible_architecture == 'x86_64'
@@ -211,6 +230,7 @@
       tags: [collaboration, slack]
   tags: [collaboration, slack]
   when:
+    - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
     - slack_desktop_enabled | default(false) | bool
     - ansible_architecture == 'x86_64'
@@ -223,6 +243,7 @@
       tags: [media, jellyfin]
   tags: [media, jellyfin]
   when:
+    - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
     - jellyfin_desktop_enabled | default(false) | bool
     - ansible_architecture == 'x86_64'
@@ -236,10 +257,12 @@
     path: "{{ jellyfin_web_desktop_entry }}"
     state: absent
   tags: [media, jellyfin]
-  when: >-
-    not (jellyfin_desktop_enabled | default(false) | bool
-         and workstation_profile == 'desktop'
-         and ansible_architecture == 'x86_64')
+  when:
+    - "'desktop' in _workstation_capabilities_active"
+    - >-
+      not (jellyfin_desktop_enabled | default(false) | bool
+           and workstation_profile == 'desktop'
+           and ansible_architecture == 'x86_64')
 
 - name: Include WeeChat TUI chat client
   ansible.builtin.include_tasks:
@@ -248,6 +271,7 @@
       tags: [weechat, chat]
   tags: [weechat, chat]
   when:
+    - "'developer' in _workstation_capabilities_active"
     - workstation_profile != 'thin-client'
     - weechat_enabled | default(false)
     - workstation_update_install_allowed | default(true)
@@ -259,6 +283,7 @@
       tags: [hardware]
   tags: [hardware]
   when:
+    - "'hardware' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
     - workstation_update_install_allowed | default(true)
 
@@ -269,6 +294,7 @@
       tags: [hardware, litra]
   tags: [hardware, litra]
   when:
+    - "'hardware' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
     - litra_cli_enabled | default(false) | bool
     - workstation_update_install_allowed | default(true)
@@ -280,6 +306,7 @@
       tags: [fonts]
   tags: [fonts]
   when:
+    - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
     - workstation_update_install_allowed | default(true)
 
@@ -290,6 +317,7 @@
       tags: [streaming, sunshine]
   tags: [streaming, sunshine]
   when:
+    - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
     - sunshine_enabled | default(false)
     - workstation_update_install_allowed | default(true)

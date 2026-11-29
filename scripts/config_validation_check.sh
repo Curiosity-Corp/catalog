@@ -22,6 +22,11 @@
 #   4. tests/memory_resilience/play-fixture.yml renders the memory resilience
 #      templates and converges the capped browser launcher in a fixture home
 #      under $OUT.
+#   5. tests/variable_names/play-fixture.yml resolves each renamed variable
+#      (new name, then old name, then default) and checks the deprecation
+#      warnings (catalog#32).
+#   6. tests/capabilities/play-fixture.yml resolves capability selections,
+#      each with the capabilities it needs, in dependency order (catalog#26).
 # A report of every case goes to $OUT/report.md, with each run's output.
 set -euo pipefail
 
@@ -57,13 +62,18 @@ record() { # case expected result
 }
 
 # Tasks a failing run may reach: the role's local-vars loading, which must
-# precede validation, and the validation tasks themselves.
+# precede validation, the deprecated-name check (read-only, catalog#32) and
+# the validation tasks themselves.
 allowed_task() {
   case "$1" in
     "Run validate-config.yml" | \
     "Validating arguments against arg spec "* | \
     "Check for local workstation vars file" | "Load local workstation vars" | \
     "Derive dev_user_home when only dev_user was locally overridden" | \
+    "Report deprecated variable names" | \
+    "Load the collection-scoped variable renames" | \
+    "Find deprecated variable names that are still set" | \
+    "Warn about deprecated variable names" | \
     "Validate the public configuration" | \
     "Load the public variable specification" | \
     "Validate the types and allowed values of the public variables" | \
@@ -171,6 +181,28 @@ if ansible-playbook -i localhost, -c local "$ROOT/tests/memory_resilience/play-f
   record "tests/memory_resilience/play-fixture.yml" "renders and converges the fixture" "ok"
 else
   record "tests/memory_resilience/play-fixture.yml" "renders and converges the fixture" "the run failed, see runs/memory-resilience.log"
+fi
+
+# 5. Collection-scoped variable names (catalog#32, docs/variable-names.md): a
+#    renamed variable resolves new name, then old name, then default, and the
+#    role warns while an old name is set. Nothing is written.
+varnames_log="$OUT/runs/variable-names.log"
+if ansible-playbook -i localhost, -c local "$ROOT/tests/variable_names/play-fixture.yml" \
+    > "$varnames_log" 2>&1; then
+  record "tests/variable_names/play-fixture.yml" "resolves renamed variables and warns" "ok"
+else
+  record "tests/variable_names/play-fixture.yml" "resolves renamed variables and warns" "the run failed, see runs/variable-names.log"
+fi
+
+# 6. Capabilities (catalog#26, docs/capabilities.md): a selection resolves to
+#    the capabilities it needs, in dependency order, and a thin capability
+#    role's selection wins over the host's. Nothing is written.
+capabilities_log="$OUT/runs/capabilities.log"
+if ansible-playbook -i localhost, -c local "$ROOT/tests/capabilities/play-fixture.yml" \
+    > "$capabilities_log" 2>&1; then
+  record "tests/capabilities/play-fixture.yml" "resolves capability selections" "ok"
+else
+  record "tests/capabilities/play-fixture.yml" "resolves capability selections" "the run failed, see runs/capabilities.log"
 fi
 
 echo

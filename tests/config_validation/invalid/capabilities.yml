@@ -1,0 +1,6 @@
+---
+# A capability the role does not have (catalog#26, docs/capabilities.md): the
+# run stops before any change and names the allowed values.
+# expect: workstation_capabilities
+# expect: games
+workstation_capabilities: [science, games]

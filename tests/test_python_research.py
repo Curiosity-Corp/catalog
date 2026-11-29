@@ -170,7 +170,7 @@ def test_documented_tag_set_previews_with_the_example_file() -> None:
     assert "Run workstation software update transaction" in result.stdout
     unit = task_named(tasks("managed-updates.yml"), "Include scientific Python and data-science tools")
     assert unit["ansible.builtin.include_tasks"]["file"] == "science-tools.yml"
-    assert unit["when"][0] == "workstation_profile in ['desktop', 'workspace']"
+    assert unit["when"][:2] == ["'science' in _workstation_capabilities_active", "workstation_profile in ['desktop', 'workspace']"]
     assert "science" in unit["tags"]
     assert EXAMPLE["workstation_profile"] in ("desktop", "workspace")
     assert "--tags packages,python,science" in GUIDE

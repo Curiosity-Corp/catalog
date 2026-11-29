@@ -46,7 +46,12 @@ def _section(header: str) -> list[dict]:
     text = MAIN.read_text()
     match = re.search(rf"^# {re.escape(header)}\n# =+\n", text, flags=re.MULTILINE)
     assert match, f"main.yml has no '{header}' section"
-    names = re.findall(r"^- name: (.+)$", text[match.end():], flags=re.MULTILINE)
+    body = text[match.end():]
+    # A section ends at the next banner, whatever the next task's tags.
+    following = re.search(r"^# =+\n# .+\n# =+\n", body, flags=re.MULTILINE)
+    if following:
+        body = body[: following.start()]
+    names = re.findall(r"^- name: (.+)$", body, flags=re.MULTILINE)
     by_name = {task["name"]: task for task in _load(MAIN)}
     section = []
     for name in names:
@@ -120,6 +125,12 @@ def test_always_is_reserved_for_the_preflight_and_its_inputs() -> None:
         # catalog#31: the configuration check reads variables only and must
         # stop an invalid run under any --tags, before anything changes.
         "Validate the public configuration",
+        # catalog#32: the deprecation warnings read variables only and must
+        # show under any --tags.
+        "Report deprecated variable names",
+        # catalog#26: every capability gate reads the resolved list, so the
+        # resolution must run under any --tags.
+        "Resolve the selected capabilities",
     }
     tagged = {task["name"] for task in _load(MAIN) if "always" in _tags(task)}
     assert tagged == allowed

@@ -90,6 +90,7 @@ def test_include_is_gated_like_the_other_desktop_apps() -> None:
     include = _task(MANAGED, "Include Slack desktop app")
     assert include["ansible.builtin.include_tasks"]["file"] == "slack-desktop.yml"
     assert include["when"] == [
+        "'desktop' in _workstation_capabilities_active",
         "workstation_profile == 'desktop'",
         "slack_desktop_enabled | default(false) | bool",
         "ansible_architecture == 'x86_64'",

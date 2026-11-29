@@ -1,0 +1,124 @@
+---
+# Capability selection (catalog#26, decision 0009, docs/capabilities.md): the
+# role resolves workstation_capabilities into the capabilities it runs, each
+# with the ones it needs, in the order of _workstation_capability_requires.
+# Each case includes the role's tasks/capabilities.yml with a selection and
+# checks the result; the last play checks that include_role vars, which the
+# thin capability roles use, win over a host's own selection.
+# scripts/config_validation_check.sh runs it in the config-validation CI job.
+# It needs no root, writes nothing and never targets a real host or inventory.
+
+- name: Resolve capability selections
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: "Resolve: the default: every capability, in dependency order"
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../roles/developer_workstation"
+        tasks_from: capabilities.yml
+        public: true
+
+    - name: "Check: the default: every capability, in dependency order"
+      ansible.builtin.assert:
+        that:
+          - _workstation_capabilities_active == ['packages', 'system', 'security', 'updates', 'developer', 'science', 'desktop', 'hardware']
+        fail_msg: "resolved {{ _workstation_capabilities_active }}"
+        quiet: true
+
+    - name: "Resolve: updates alone brings packages"
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../roles/developer_workstation"
+        tasks_from: capabilities.yml
+        public: true
+      vars:
+        workstation_capabilities: [updates]
+
+    - name: "Check: updates alone brings packages"
+      ansible.builtin.assert:
+        that:
+          - _workstation_capabilities_active == ['packages', 'updates']
+        fail_msg: "resolved {{ _workstation_capabilities_active }}"
+        quiet: true
+
+    - name: "Resolve: science and security, written out of order"
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../roles/developer_workstation"
+        tasks_from: capabilities.yml
+        public: true
+      vars:
+        workstation_capabilities: [science, security]
+
+    - name: "Check: science and security, written out of order"
+      ansible.builtin.assert:
+        that:
+          - _workstation_capabilities_active == ['packages', 'security', 'science']
+        fail_msg: "resolved {{ _workstation_capabilities_active }}"
+        quiet: true
+
+    - name: "Resolve: desktop brings packages and system"
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../roles/developer_workstation"
+        tasks_from: capabilities.yml
+        public: true
+      vars:
+        workstation_capabilities: [desktop]
+
+    - name: "Check: desktop brings packages and system"
+      ansible.builtin.assert:
+        that:
+          - _workstation_capabilities_active == ['packages', 'system', 'desktop']
+        fail_msg: "resolved {{ _workstation_capabilities_active }}"
+        quiet: true
+
+    - name: "Resolve: developer brings packages and system"
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../roles/developer_workstation"
+        tasks_from: capabilities.yml
+        public: true
+      vars:
+        workstation_capabilities: [developer]
+
+    - name: "Check: developer brings packages and system"
+      ansible.builtin.assert:
+        that:
+          - _workstation_capabilities_active == ['packages', 'system', 'developer']
+        fail_msg: "resolved {{ _workstation_capabilities_active }}"
+        quiet: true
+
+    - name: "Resolve: a capability listed twice runs once"
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../roles/developer_workstation"
+        tasks_from: capabilities.yml
+        public: true
+      vars:
+        workstation_capabilities: [hardware, hardware, packages]
+
+    - name: "Check: a capability listed twice runs once"
+      ansible.builtin.assert:
+        that:
+          - _workstation_capabilities_active == ['packages', 'hardware']
+        fail_msg: "resolved {{ _workstation_capabilities_active }}"
+        quiet: true
+
+- name: A thin capability role's selection wins over the host's
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    workstation_capabilities: [desktop]
+  tasks:
+    - name: Resolve the way roles/workstation_hardware does
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../roles/developer_workstation"
+        tasks_from: capabilities.yml
+        public: true
+      vars:
+        workstation_capabilities: [hardware]
+
+    - name: Check that only hardware and what it needs run
+      ansible.builtin.assert:
+        that:
+          - _workstation_capabilities_active == ['packages', 'hardware']
+        fail_msg: "resolved {{ _workstation_capabilities_active }}"
+        quiet: true

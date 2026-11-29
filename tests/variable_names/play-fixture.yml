@@ -1,0 +1,123 @@
+---
+# Collection-scoped variable names (catalog#32, decision 0008,
+# docs/variable-names.md): a renamed variable resolves the new name first, then
+# the old one, then the default, and the role warns while the old name is set.
+# Each play sets play variables, which rank above the role's defaults as host
+# and group variables do, includes the role's tasks/deprecated-variables.yml and
+# checks the result. scripts/config_validation_check.sh runs it in the
+# config-validation CI job. It needs no root, writes nothing and never targets
+# a real host or inventory.
+
+- name: "Neither name set: the default applies and nothing is deprecated"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Run the role's deprecated-variable check
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../roles/developer_workstation"
+        tasks_from: deprecated-variables.yml
+        public: true
+
+    - name: Check the resolved names and the warnings
+      ansible.builtin.assert:
+        that:
+          - workstation_logrotate_maxsize == '100M'
+          - workstation_logrotate_rotate_count | int == 7
+          - workstation_logrotate_ziti_maxsize == '50M'
+          - workstation_rsyslog_ratelimit_interval | int == 5
+          - workstation_rsyslog_ratelimit_burst | int == 1000
+          - workstation_deprecated_variables_in_use == []
+        quiet: true
+
+- name: "Only the old names set: they still apply, with a warning each"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    logrotate_maxsize: 200M
+    rsyslog_ratelimit_burst: 50
+  tasks:
+    - name: Run the role's deprecated-variable check
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../roles/developer_workstation"
+        tasks_from: deprecated-variables.yml
+        public: true
+
+    - name: Check the resolved names and the warnings
+      ansible.builtin.assert:
+        that:
+          - workstation_logrotate_maxsize == '200M'
+          - workstation_rsyslog_ratelimit_burst | int == 50
+          - workstation_logrotate_rotate_count | int == 7
+          - workstation_deprecated_variables_in_use | map(attribute='old') | sort == ['logrotate_maxsize', 'rsyslog_ratelimit_burst']
+          - workstation_deprecated_variables_in_use | selectattr('conflict') | list == []
+          - workstation_deprecated_variables_in_use | map(attribute='removed_in') | unique == ['1.0.0']
+          - >-
+            "maxsize 200M" in lookup('ansible.builtin.template', playbook_dir ~ '/../../roles/developer_workstation/templates/curiosity-rsyslog-logrotate.j2')
+          - >-
+            'SysSock.RateLimit.Burst="50"' in lookup('ansible.builtin.template', playbook_dir ~ '/../../roles/developer_workstation/templates/10-curiosity-ratelimit.conf.j2')
+        quiet: true
+
+- name: "Only the new name set: it applies and nothing is deprecated"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    workstation_logrotate_maxsize: 300M
+  tasks:
+    - name: Run the role's deprecated-variable check
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../roles/developer_workstation"
+        tasks_from: deprecated-variables.yml
+        public: true
+
+    - name: Check the resolved names and the warnings
+      ansible.builtin.assert:
+        that:
+          - workstation_logrotate_maxsize == '300M'
+          - workstation_deprecated_variables_in_use == []
+        quiet: true
+
+- name: "Both names set to different values: the new name wins and the conflict is reported"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    logrotate_maxsize: 200M
+    workstation_logrotate_maxsize: 300M
+  tasks:
+    - name: Run the role's deprecated-variable check
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../roles/developer_workstation"
+        tasks_from: deprecated-variables.yml
+        public: true
+
+    - name: Check the resolved names and the warnings
+      ansible.builtin.assert:
+        that:
+          - workstation_logrotate_maxsize == '300M'
+          - workstation_deprecated_variables_in_use | map(attribute='old') | list == ['logrotate_maxsize']
+          - workstation_deprecated_variables_in_use | map(attribute='conflict') | list == [true]
+        quiet: true
+
+- name: "Both names set to the same value: a warning, no conflict"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    rsyslog_ratelimit_interval: 9
+    workstation_rsyslog_ratelimit_interval: 9
+  tasks:
+    - name: Run the role's deprecated-variable check
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../roles/developer_workstation"
+        tasks_from: deprecated-variables.yml
+        public: true
+
+    - name: Check the resolved names and the warnings
+      ansible.builtin.assert:
+        that:
+          - workstation_rsyslog_ratelimit_interval | int == 9
+          - workstation_deprecated_variables_in_use | map(attribute='conflict') | list == [false]
+        quiet: true

@@ -1,7 +1,9 @@
 ---
 # The role directory follows Ansible's public collection naming convention.
-# The role predates collection-scoped variable names and exposes a documented
-# public variable API. Prefix migration is tracked as a breaking-change task.
+# Public variables take the collection prefix workstation_, not the role name
+# (decision 0008, docs/variable-names.md): a variable keeps its name when its
+# tasks move between capability roles (catalog#26). Families move to the prefix
+# one at a time; tests/test_variable_names.py checks the mapping.
 skip_list:
   - var-naming[no-role-prefix]
 

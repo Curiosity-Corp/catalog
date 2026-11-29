@@ -1,0 +1,52 @@
+---
+# =============================================================================
+# Deprecated variable names (catalog#32, decision 0008, docs/variable-names.md)
+# =============================================================================
+# Included by main.yml right after the local vars file loads and before the
+# configuration validation, under every --tags. It reads variables only and
+# changes nothing on the host.
+#
+# meta/variable_renames.yml lists the variables that moved to their
+# collection-scoped name. The old name has no default any more, so it is
+# defined only when a host, a play or the command line sets it. Each one still
+# set gets a warning naming the new name and the release that removes the old
+# one. The new name's default is "{{ old | default(<value>) }}", so a value set
+# for the new name always wins; when both are set to different values the run
+# says the old one is ignored. Values are never printed.
+#
+# workstation_deprecated_variables_in_use keeps the list for the run, and
+# tests/variable_names/play-fixture.yml (config-validation job) checks it.
+# =============================================================================
+
+- name: Load the collection-scoped variable renames
+  ansible.builtin.set_fact:
+    _variable_renames: >-
+      {{ (lookup('ansible.builtin.file', role_path ~ '/meta/variable_renames.yml')
+          | from_yaml).renames }}
+
+- name: Find deprecated variable names that are still set
+  ansible.builtin.set_fact:
+    workstation_deprecated_variables_in_use: >-
+      {%- set ns = namespace(found=[]) -%}
+      {%- for rename in _variable_renames -%}
+      {#- varnames, not vars with a default: vars treats default=none as no
+          default and fails on a name no host set. -#}
+      {%- if lookup('ansible.builtin.varnames', '^' ~ rename.old ~ '$') -%}
+      {%- set old = lookup('ansible.builtin.vars', rename.old) -%}
+      {%- set new = lookup('ansible.builtin.vars', rename.new) -%}
+      {%- set ns.found = ns.found + [rename | combine({'conflict': (new | string) != (old | string)})] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.found }}
+
+- name: Warn about deprecated variable names
+  ansible.builtin.debug:
+    msg: >-
+      DEPRECATED: {{ item.old }} is deprecated since {{ item.deprecated_in }} and
+      will be removed in {{ item.removed_in }}. Rename it to {{ item.new }}
+      (docs/variable-names.md).
+      {{ ('Both are set to different values: ' ~ item.new ~ ' is used and '
+          ~ item.old ~ ' is ignored.') if item.conflict else '' }}
+  loop: "{{ workstation_deprecated_variables_in_use }}"
+  loop_control:
+    label: "{{ item.old }}"

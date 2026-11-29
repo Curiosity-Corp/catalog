@@ -219,6 +219,7 @@ def _installs(**variables) -> bool:
     context = {
         "workstation_profile": "desktop",
         "ansible_architecture": "x86_64",
+        "_workstation_capabilities_active": ["desktop"],
         **variables,
     }
     return all(env.compile_expression(str(c).strip())(**context) for c in _include_conditions())

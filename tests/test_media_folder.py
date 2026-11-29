@@ -225,7 +225,7 @@ def test_include_runs_on_every_desktop_after_the_minimal_desktop() -> None:
     names = [t.get("name") for t in MAIN]
     include = next(t for t in MAIN if t.get("name") == "Include the Media folder (media server launchers)")
     assert include["ansible.builtin.include_tasks"]["file"] == "media-folder.yml"
-    assert include["when"] == "workstation_profile == 'desktop'"
+    assert include["when"] == ["'desktop' in _workstation_capabilities_active", "workstation_profile == 'desktop'"]
     assert names.index("Include the Media folder (media server launchers)") > names.index(
         "Include minimal desktop (Openbox, LightDM, Firefox)"
     )

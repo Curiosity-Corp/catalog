@@ -76,6 +76,11 @@ second maintainer and, for weakening a guarantee, a major release.
 - The changelog lists the deprecation under "Deprecated" in the release that
   announces it and under "Removed" in the major release that removes it.
 - A security fix may shorten a window; the advisory says so.
+- Variable renames follow [collection-scoped variable names](variable-names.md)
+  ([decision 0008](decisions/0008-collection-scoped-variable-names.md)): both
+  names work during the window, the new one wins, and old names are removed only
+  at a major release. `1.0.0` removes those whose window has run out; any later
+  ones keep working until `2.0.0`.
 
 ## Upgrade and rollback guarantees
 

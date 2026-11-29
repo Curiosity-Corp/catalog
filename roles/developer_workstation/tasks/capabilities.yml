@@ -1,0 +1,31 @@
+---
+# Resolve workstation_capabilities (catalog#26, decision 0009).
+#
+# A host names the capabilities it takes; each one brings the capabilities it
+# needs (_workstation_capability_requires, vars/main.yml, whose lists are
+# complete). The result keeps the order of that map, so the role runs the
+# capabilities in their dependency order whatever order the host wrote.
+# Unknown names never reach this file: meta/argument_specs.yml lists the
+# allowed values and the validation before it stops the run.
+#
+# Every capability-gated task in tasks/main.yml and tasks/managed-updates.yml
+# names its capability first in its `when`:
+#   when:
+#     - "'desktop' in _workstation_capabilities_active"
+# tests/capabilities/play-fixture.yml (config-validation job) resolves sample
+# selections with this file.
+
+- name: Resolve the selected capabilities and the ones they need
+  ansible.builtin.set_fact:
+    _workstation_capabilities_active: >-
+      {{ _workstation_capability_requires | dict2items
+         | selectattr('key', 'in', workstation_capabilities
+             + (workstation_capabilities | map('extract', _workstation_capability_requires) | flatten))
+         | map(attribute='key') | list }}
+
+- name: Report the capabilities this run takes
+  ansible.builtin.debug:
+    msg: >-
+      Capabilities: {{ _workstation_capabilities_active | join(', ') }}
+      {%- set added = _workstation_capabilities_active | difference(workstation_capabilities) -%}
+      {%- if added %} ({{ added | join(', ') }} added as needed){% endif %}

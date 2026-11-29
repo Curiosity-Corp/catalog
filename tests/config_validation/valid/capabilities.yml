@@ -1,0 +1,4 @@
+---
+# Two capabilities out of dependency order (catalog#26): valid; the role adds
+# packages and runs them in order.
+workstation_capabilities: [desktop, updates]
