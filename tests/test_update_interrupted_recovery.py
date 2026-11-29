@@ -146,8 +146,8 @@ def _playbook(tmp: Path, interrupt: bool) -> Path:
                 "workstation_profile": "desktop",
                 "workstation_update_ring": "general",
                 "workstation_catalog_commit": "unresolved",
-                "catalog_integrity_mode": "off",
-                "latest_release_contracts": {},
+                "workstation_catalog_integrity_mode": "off",
+                "workstation_latest_release_contracts": {},
                 "latest_cli_archives": [
                     {"name": name, "asset": {"digest": digests[name]}, "include": [name], "extra_opts": []}
                     for name in TOOLS

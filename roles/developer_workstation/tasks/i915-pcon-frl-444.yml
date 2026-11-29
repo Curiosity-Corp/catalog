@@ -11,13 +11,13 @@
 # it for every new kernel; a postrm hook removes it with the kernel.
 #
 # Enabled by the hardware profile's i915_pcon_frl_444 flag
-# (i915_pcon_frl_444_enabled). The role never reloads i915: a reboot picks the
+# (workstation_i915_pcon_frl_444_enabled). The role never reloads i915: a reboot picks the
 # module up, and files/i915-pcon-frl-444/i915-reload does it live by hand.
 # A failed build is reported and leaves the stock module in place.
 # =============================================================================
 
 - name: Install the i915 PCON 4:4:4 patch, build script and kernel hooks
-  when: i915_pcon_frl_444_enabled | bool
+  when: workstation_i915_pcon_frl_444_enabled | bool
   block:
     - name: Create the i915 PCON 4:4:4 patch directory
       ansible.builtin.file:
@@ -127,4 +127,4 @@
     - /etc/kernel/postrm.d/zz-i915-pcon-frl-444
     - /usr/local/sbin/i915-pcon-frl-444-build
     - /usr/local/share/i915-pcon-frl-444
-  when: not (i915_pcon_frl_444_enabled | bool)
+  when: not (workstation_i915_pcon_frl_444_enabled | bool)

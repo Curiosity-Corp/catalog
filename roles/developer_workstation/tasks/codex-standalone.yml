@@ -26,34 +26,34 @@
 # =============================================================================
 
 - name: Check standalone Codex launcher
-  ansible.builtin.command: "{{ codex_standalone_install_dir }}/codex --version"
+  ansible.builtin.command: "{{ workstation_codex_standalone_install_dir }}/codex --version"
   register: _codex_standalone_check
   changed_when: false
   failed_when: false
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
-  when: codex_standalone_enabled | default(true)
+    HOME: "{{ workstation_dev_user_home }}"
+  when: workstation_codex_standalone_enabled | default(true)
 
 - name: Remove legacy npm-managed Codex
   community.general.npm:
     name: "@openai/codex"
     global: true
     state: absent
-    executable: "{{ npm_global_executable }}"
+    executable: "{{ workstation_npm_global_executable }}"
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
-    NPM_CONFIG_PREFIX: "{{ npm_global_prefix }}"
-    PATH: "{{ npm_global_prefix }}/bin:{{ dev_user_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+    HOME: "{{ workstation_dev_user_home }}"
+    NPM_CONFIG_PREFIX: "{{ workstation_npm_global_prefix }}"
+    PATH: "{{ workstation_npm_global_prefix }}/bin:{{ workstation_dev_user_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
   register: _codex_npm_removal
   failed_when: false
-  when: codex_standalone_enabled | default(true)
+  when: workstation_codex_standalone_enabled | default(true)
 
 - name: Install the verified Codex release without aborting the baseline
-  when: codex_standalone_enabled | default(true)
+  when: workstation_codex_standalone_enabled | default(true)
   block:
     - name: Install and verify the standalone Codex CLI
       ansible.builtin.include_tasks: codex-standalone-install.yml
@@ -80,7 +80,7 @@
   ansible.builtin.stat:
     path: /usr/local/bin/codex
   register: _codex_system_shim
-  when: codex_standalone_enabled | default(true)
+  when: workstation_codex_standalone_enabled | default(true)
 
 - name: Remove broken system-level Codex symlink
   # Some base images ship a dangling /usr/local/bin/codex (pointing at a
@@ -92,6 +92,6 @@
     path: /usr/local/bin/codex
     state: absent
   when:
-    - codex_standalone_enabled | default(true)
+    - workstation_codex_standalone_enabled | default(true)
     - _codex_system_shim.stat.exists
     - _codex_system_shim.stat.islnk

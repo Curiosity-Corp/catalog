@@ -2,7 +2,7 @@
 # =============================================================================
 # GRUB autoboot: always boot the default entry without waiting at the menu
 # =============================================================================
-# Included from main.yml only when grub_autoboot_enabled is true, on x86_64
+# Included from main.yml only when workstation_grub_autoboot_enabled is true, on x86_64
 # Linux hosts outside containers, on the desktop/thin-client/byod-kiosk
 # profiles.
 #
@@ -31,7 +31,7 @@
 
     - name: Install the GRUB autoboot drop-in
       ansible.builtin.copy:
-        dest: "{{ grub_autoboot_dropin_path }}"
+        dest: "{{ workstation_grub_autoboot_dropin_path }}"
         owner: root
         group: root
         mode: "0644"

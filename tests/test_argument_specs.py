@@ -27,11 +27,11 @@ ROLES = ("developer_workstation", "workstation_storage")
 PUBLIC = {"supported", "experimental", "private-hook"}
 
 NOT_IN_SPEC = {
-    ("developer_workstation", "authd_archive_distribution"):
+    ("developer_workstation", "workstation_authd_archive_distribution"):
         "its default is ansible_distribution_release, a gathered fact; the check runs before facts and without them",
-    ("developer_workstation", "fleetd_notation_url"):
+    ("developer_workstation", "workstation_fleetd_notation_url"):
         "its default needs _fleetd_arch, which tasks/fleetd.yml sets from the host's architecture during the run",
-    ("developer_workstation", "fleetd_package_file"):
+    ("developer_workstation", "workstation_fleetd_package_file"):
         "its default reads ansible_facts['architecture'], a gathered fact; the check runs without facts",
 }
 
@@ -42,8 +42,8 @@ RETIRED = {
     ("developer_workstation", "codex_standalone_installer_url"),
     ("developer_workstation", "claude_native_installer_url"),
     ("developer_workstation", "ziti_install_script_url"),
-    # catalog#29: provider-neutral workspace_git_host and
-    # workspace_external_auth_provider replace them.
+    # catalog#29: provider-neutral workstation_workspace_git_host and
+    # workstation_workspace_external_auth_provider replace them.
     ("developer_workstation", "workspace_gitlab_host"),
     ("developer_workstation", "workspace_gitlab_external_auth_provider"),
 }
@@ -130,7 +130,7 @@ def test_secrets_are_no_log_strings(role: str) -> None:
     unmarked = sorted(
         name for name in spec
         if "secret" in REFERENCE.get(name, ("", ""))[1]
-        # A boolean flag named like a secret (pro_mimic_ssh_password_auth) holds none.
+        # A boolean flag named like a secret (workstation_pro_mimic_ssh_password_auth) holds none.
         and spec[name].get("type") != "bool"
         and not (spec[name].get("no_log") is True and spec[name].get("type") == "str")
     )

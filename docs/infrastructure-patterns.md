@@ -38,7 +38,7 @@ The collection needs no Curiosity account and no Curiosity service.
   [update ring](update-rings.md), so canary machines go first.
 - Keep your own reviewed copy and have each machine pull from it. A copy you
   control means a bad upstream change reaches a machine only after you accept
-  it. Setting `catalog_integrity_mode: enforce` with your key's fingerprint makes
+  it. Setting `workstation_catalog_integrity_mode: enforce` with your key's fingerprint makes
   the pull refuse unsigned commits. A ready host-local file is
   [`examples/lab-pull-maintenance.yml`](../examples/lab-pull-maintenance.yml).
 - Each update takes a snapshot of managed files first, runs a health check
@@ -101,7 +101,7 @@ build fails if a known private marker appears in `roles/`, `playbooks/` or
 Two caveats are on record rather than hidden. The vendored StreamStack tree
 under `roles/developer_workstation/files/streamstack` still names its own
 upstream CI and registry hosts, and the test allows exactly two host markers there until
-StreamStack becomes configuration-only. And `ansible_pull_repo` defaults to the
+StreamStack becomes configuration-only. And `workstation_ansible_pull_repo` defaults to the
 public GitHub repository, which a lab should override as shown above.
 
 ## Real deployments

@@ -13,12 +13,12 @@
 # not protect against.
 ---
 workstation_profile: desktop
-hardware_profile: generic
+workstation_hardware_profile: generic
 
 # The lab's own reviewed copy, never an unreviewed upstream branch.
-ansible_pull_repo: "https://git.example.edu/lab/workstation-config.git"
-ansible_pull_branch: "main"
-ansible_pull_dir: "/opt/lab-workstation-config"
+workstation_ansible_pull_repo: "https://git.example.edu/lab/workstation-config.git"
+workstation_ansible_pull_branch: "main"
+workstation_ansible_pull_dir: "/opt/lab-workstation-config"
 
 # Take the update a few hours after the lab's canary machines so a bad
 # change shows up there first (see docs/update-rings.md).
@@ -27,10 +27,10 @@ workstation_update_ring: general
 # Refuse a pulled commit unless it is signed by the lab's release key. Put
 # the 40-character fingerprint of the lab's signing key in the line below
 # before enabling enforce; the role fails the run if it is missing.
-# catalog_integrity_mode: enforce
-# catalog_signing_key_fingerprint: "<40-character fingerprint of the lab key>"
-catalog_integrity_mode: warn
+# workstation_catalog_integrity_mode: enforce
+# workstation_catalog_signing_key_fingerprint: "<40-character fingerprint of the lab key>"
+workstation_catalog_integrity_mode: warn
 
 # Optional: send a failed-unit alert to a lab chat or ticket endpoint.
 # Leave empty to alert nobody.
-failed_sweep_webhook_url: ""
+workstation_failed_sweep_webhook_url: ""

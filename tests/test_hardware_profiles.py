@@ -22,7 +22,7 @@ MAX_UDEV_RULE_NUMBER = 70
 
 def _profiles() -> dict:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    return defaults["hardware_profiles"]
+    return defaults["workstation_hardware_profiles"]
 
 
 def _drivers_tasks() -> list[dict]:
@@ -164,7 +164,7 @@ def test_hardware_drivers_tolerates_absent_profile_keys() -> None:
         "modprobe_options",
         "kernel_modules",
     ):
-        uses = re.findall(rf"hardware_profiles\[hardware_profile\]\.{key}\b[^}}\n]*", text)
+        uses = re.findall(rf"workstation_hardware_profiles\[workstation_hardware_profile\]\.{key}\b[^}}\n]*", text)
         assert uses, f"hardware-drivers.yml never reads {key}"
         assert all("default([])" in use for use in uses), (
             f"{key} must be read with | default([])"
@@ -199,8 +199,8 @@ def test_hardware_drivers_runs_with_a_profile_that_only_has_a_description(
               gather_facts: false
               connection: local
               vars:
-                hardware_profile: bare
-                hardware_profiles:
+                workstation_hardware_profile: bare
+                workstation_hardware_profiles:
                   bare:
                     description: description only
               tasks:

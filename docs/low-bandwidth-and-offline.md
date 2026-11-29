@@ -12,12 +12,12 @@ on every run, even for an application you disabled. On a slow link, opt in to
 skipping the ones that are off:
 
 ```yaml
-latest_release_skip_disabled_sources: true    # default: false
+workstation_latest_release_skip_disabled_sources: true    # default: false
 ```
 
 A source is skipped only when its application contract names a feature flag
-(`enabled_when`, for example `sunshine_enabled`, `coder_cli_enabled` or
-`cloud_clis_enabled`) and that flag is false on this host. Sources with no flag
+(`enabled_when`, for example `workstation_sunshine_enabled`, `workstation_coder_cli_enabled` or
+`workstation_cloud_clis_enabled`) and that flag is false on this host. Sources with no flag
 are always resolved. This is the same rule the post-update health check and the
 [maintenance summary](maintenance-summary.md) use, which lists what was skipped
 under "Optional integrations skipped".
@@ -31,12 +31,12 @@ is off and one that is on: with the variable `false` both are resolved, with it
 | What | How | Checked |
 | --- | --- | --- |
 | The catalog and the controller's own dependencies | Clone at a tag, `ansible-galaxy collection download`, `pip download ansible-core`, then carry the folder | Run end to end, see [restricted networks](quickstarts/restricted-networks.md#offline-dependency-preparation-controller-side) |
-| Scientific Python packages | On the connected machine: `pip download -d wheels <packages>`. On the workstation: set `science_python_pip_extra_args: "--no-index --find-links /srv/wheels"` | [Recorded once](evidence/python-research-sample-install.md): the install used only the folder, and a package missing from it failed instead of reaching the network |
+| Scientific Python packages | On the connected machine: `pip download -d wheels <packages>`. On the workstation: set `workstation_science_python_pip_extra_args: "--no-index --find-links /srv/wheels"` | [Recorded once](evidence/python-research-sample-install.md): the install used only the folder, and a package missing from it failed instead of reaching the network |
 | Operating system packages | A local APT mirror or cache, configured through APT's own settings | Not exercised here |
 | Release binaries (Go, kubectl, Deno, Trivy and others) | Fill the verified-download cache by digest on a connected machine and carry it over; a later run checks each file and reuses it. The release lookup itself still needs a link, and a failed lookup stops the run rather than using a stale copy | `tests/test_restricted_network.py` reuses a cache filled ahead of time with no network and refuses a wrong file; see [preparing the cache offline](quickstarts/restricted-networks.md#preparing-the-verified-download-cache-offline) |
 
 Download the wheels with the same Python version and CPU architecture as the
-workstation. With `--no-index`, the list in `science_python_packages` must be
+workstation. With `--no-index`, the list in `workstation_science_python_packages` must be
 fully covered by the folder, dependencies included (`pip download` fetches
 those).
 

@@ -4,5 +4,5 @@
 # expect: hardware profile "z590" sets pia_vpn: true
 # expect: Use one mechanism per host
 workstation_profile: desktop
-hardware_profile: z590
-pia_tunnel_apps: [brave-browser]
+workstation_hardware_profile: z590
+workstation_pia_tunnel_apps: [brave-browser]

@@ -3,7 +3,7 @@
 # Language Runtimes (non-APT)
 # =============================================================================
 # Go: latest from go.dev          | Deno: latest GitHub release
-# Rust: via rustup for dev_user   | Bun: latest GitHub release
+# Rust: via rustup for workstation_dev_user   | Bun: latest GitHub release
 # nvm: Node version manager       | Composer: self-updating package manager
 # pyenv: Python version manager   |
 # =============================================================================
@@ -121,9 +121,9 @@
 - name: Ensure the user has the stable Rust toolchain
   ansible.builtin.command: /usr/bin/rustup toolchain install stable
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
   register: _rust_toolchain_install
   changed_when: >-
     'already installed' not in (_rust_toolchain_install.stdout | default('') | lower)
@@ -131,10 +131,10 @@
 - name: Update Rust stable toolchain
   ansible.builtin.command: rustup update stable
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
-    PATH: "{{ dev_user_home }}/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
+    HOME: "{{ workstation_dev_user_home }}"
+    PATH: "{{ workstation_dev_user_home }}/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
   register: _rust_update
   changed_when: >-
     'up to date' not in (_rust_update.stdout | default('') | lower)
@@ -143,10 +143,10 @@
 - name: Update rustup itself
   ansible.builtin.command: rustup self update
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
-    PATH: "{{ dev_user_home }}/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
+    HOME: "{{ workstation_dev_user_home }}"
+    PATH: "{{ workstation_dev_user_home }}/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
   register: _rustup_update
   changed_when: >-
     'up to date' not in (_rustup_update.stdout | default('') | lower)
@@ -156,29 +156,29 @@
 - name: Install or update nvm from its Git repository
   ansible.builtin.git:
     repo: https://github.com/nvm-sh/nvm.git
-    dest: "{{ dev_user_home }}/.nvm"
+    dest: "{{ workstation_dev_user_home }}/.nvm"
     depth: 1
     version: master
     force: false
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
 
 # --- pyenv ---
 - name: Inspect the existing pyenv directory
   ansible.builtin.stat:
-    path: "{{ dev_user_home }}/.pyenv"
+    path: "{{ workstation_dev_user_home }}/.pyenv"
   register: _pyenv_root
 
 - name: Check whether pyenv is already a Git checkout
   ansible.builtin.stat:
-    path: "{{ dev_user_home }}/.pyenv/.git"
+    path: "{{ workstation_dev_user_home }}/.pyenv/.git"
   register: _pyenv_git_dir
 
 - name: List entries in a partial pyenv directory
   ansible.builtin.find:
-    paths: "{{ dev_user_home }}/.pyenv"
+    paths: "{{ workstation_dev_user_home }}/.pyenv"
     recurse: false
     file_type: any
   register: _pyenv_entries
@@ -194,20 +194,20 @@
 - name: Install pyenv into an empty or missing directory
   ansible.builtin.git:
     repo: https://github.com/pyenv/pyenv.git
-    dest: "{{ dev_user_home }}/.pyenv"
+    dest: "{{ workstation_dev_user_home }}/.pyenv"
     depth: 1
     version: master
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
   when:
     - not (_pyenv_git_dir.stat.exists | default(false))
     - not _pyenv_partial_directory
 
 - name: Remove stale pyenv staging checkout
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/.pyenv.catalog-staging"
+    path: "{{ workstation_dev_user_home }}/.pyenv.catalog-staging"
     state: absent
   become: true
   when: _pyenv_partial_directory
@@ -215,29 +215,29 @@
 - name: Clone pyenv for merging into a partial directory
   ansible.builtin.git:
     repo: https://github.com/pyenv/pyenv.git
-    dest: "{{ dev_user_home }}/.pyenv.catalog-staging"
+    dest: "{{ workstation_dev_user_home }}/.pyenv.catalog-staging"
     depth: 1
     version: master
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
   when: _pyenv_partial_directory
 
 - name: Merge pyenv into the existing user directory
   ansible.builtin.copy:
-    src: "{{ dev_user_home }}/.pyenv.catalog-staging/"
-    dest: "{{ dev_user_home }}/.pyenv/"
+    src: "{{ workstation_dev_user_home }}/.pyenv.catalog-staging/"
+    dest: "{{ workstation_dev_user_home }}/.pyenv/"
     remote_src: true
     mode: preserve
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
   become: true
   when: _pyenv_partial_directory
 
 - name: Remove pyenv staging checkout
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/.pyenv.catalog-staging"
+    path: "{{ workstation_dev_user_home }}/.pyenv.catalog-staging"
     state: absent
   become: true
   when: _pyenv_partial_directory
@@ -245,14 +245,14 @@
 - name: Update an existing pyenv Git checkout
   ansible.builtin.git:
     repo: https://github.com/pyenv/pyenv.git
-    dest: "{{ dev_user_home }}/.pyenv"
+    dest: "{{ workstation_dev_user_home }}/.pyenv"
     depth: 1
     version: master
     force: false
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
   when: _pyenv_git_dir.stat.exists | default(false)
 
 # --- Deno ---
@@ -390,21 +390,21 @@
 # --- SDKMAN (JVM version manager) ---
 - name: Inspect the existing SDKMAN directory
   ansible.builtin.stat:
-    path: "{{ dev_user_home }}/.sdkman"
+    path: "{{ workstation_dev_user_home }}/.sdkman"
   register: _sdkman_root
 
 - name: Check for an existing SDKMAN Git checkout
   ansible.builtin.stat:
-    path: "{{ dev_user_home }}/.sdkman/.git"
+    path: "{{ workstation_dev_user_home }}/.sdkman/.git"
   register: _sdkman_git_dir
 
 - name: Set the SDKMAN source-discovery patch marker path
   ansible.builtin.set_fact:
-    _sdkman_source_patch_marker: "{{ dev_user_home }}/.cache/curiosity-corp/sdkman-init.sha256"
+    _sdkman_source_patch_marker: "{{ workstation_dev_user_home }}/.cache/curiosity-corp/sdkman-init.sha256"
 
 - name: Inspect the SDKMAN init source and role-owned patch marker
   ansible.builtin.stat:
-    path: "{{ dev_user_home }}/.sdkman/src/main/bash/sdkman-init.sh"
+    path: "{{ workstation_dev_user_home }}/.sdkman/src/main/bash/sdkman-init.sh"
     checksum_algorithm: sha256
   register: _sdkman_init_source
   when: _sdkman_git_dir.stat.exists | default(false)
@@ -425,13 +425,13 @@
     argv:
       - git
       - -C
-      - "{{ dev_user_home }}/.sdkman"
+      - "{{ workstation_dev_user_home }}/.sdkman"
       - status
       - --porcelain
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
   register: _sdkman_git_status_before_restore
   changed_when: false
   failed_when: false
@@ -460,15 +460,15 @@
     argv:
       - git
       - -C
-      - "{{ dev_user_home }}/.sdkman"
+      - "{{ workstation_dev_user_home }}/.sdkman"
       - restore
       - --source=HEAD
       - --
       - src/main/bash/sdkman-init.sh
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
   register: _sdkman_source_patch_restore
   changed_when: _sdkman_source_patch_exact | bool
   when:
@@ -480,13 +480,13 @@
     argv:
       - git
       - -C
-      - "{{ dev_user_home }}/.sdkman"
+      - "{{ workstation_dev_user_home }}/.sdkman"
       - status
       - --porcelain
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
   register: _sdkman_git_status
   changed_when: false
   failed_when: false
@@ -506,7 +506,7 @@
 # SDKMAN! follows its latest release tag, not the master branch tip, and the
 # checkout must be the commit GitHub's API names for that tag: a ref served by
 # the git transport alone is not trusted (catalog#171). Queried here rather than
-# through latest_github_repositories, which is for installers with a binary
+# through workstation_latest_github_repositories, which is for installers with a binary
 # healthcheck; the headers and retries are the same as latest-releases.yml.
 - name: Resolve the latest SDKMAN release
   ansible.builtin.uri:
@@ -583,14 +583,14 @@
 - name: Install or update SDKMAN from its latest release tag
   ansible.builtin.git:
     repo: https://github.com/sdkman/sdkman-cli.git
-    dest: "{{ dev_user_home }}/.sdkman"
+    dest: "{{ workstation_dev_user_home }}/.sdkman"
     depth: 1
     version: "{{ _sdkman_latest_release.json.tag_name }}"
     force: false
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
   register: _sdkman_checkout
   when:
     - _sdkman_allow_source_update | bool
@@ -600,7 +600,7 @@
     that:
       - _sdkman_checkout.after | default('') == _sdkman_release_commit.json.sha
     fail_msg: >-
-      {{ dev_user_home }}/.sdkman is at {{ _sdkman_checkout.after | default('(unknown)') }},
+      {{ workstation_dev_user_home }}/.sdkman is at {{ _sdkman_checkout.after | default('(unknown)') }},
       not {{ _sdkman_release_commit.json.sha }}, the commit GitHub names for SDKMAN
       {{ _sdkman_latest_release.json.tag_name }}; stopping before it is used.
     quiet: true
@@ -610,7 +610,7 @@
 
 - name: Inspect the SDKMAN init source after checkout synchronization
   ansible.builtin.stat:
-    path: "{{ dev_user_home }}/.sdkman/src/main/bash/sdkman-init.sh"
+    path: "{{ workstation_dev_user_home }}/.sdkman/src/main/bash/sdkman-init.sh"
     checksum_algorithm: sha256
   register: _sdkman_init_source_after_checkout
   when: _sdkman_allow_source_update | bool
@@ -618,7 +618,7 @@
 - name: Preserve SDKMAN source when it is not a clean Git checkout
   ansible.builtin.debug:
     msg: >-
-      Preserving {{ dev_user_home }}/.sdkman because it is an existing
+      Preserving {{ workstation_dev_user_home }}/.sdkman because it is an existing
       non-Git installation or contains local changes; launcher and metadata
       repair will continue without replacing user state.
   when:
@@ -629,18 +629,18 @@
   ansible.builtin.file:
     path: "{{ _sdkman_source_patch_marker | dirname }}"
     state: directory
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0750"
   become: true
   when: _sdkman_manage_runtime | bool
 
 - name: Ensure SDKMAN runtime directories exist
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/.sdkman/{{ item }}"
+    path: "{{ workstation_dev_user_home }}/.sdkman/{{ item }}"
     state: directory
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0750"
   loop:
     - bin
@@ -673,9 +673,9 @@
 - name: Seed SDKMAN candidate metadata
   ansible.builtin.copy:
     content: "{{ _sdkman_candidates.content | trim }}\n"
-    dest: "{{ dev_user_home }}/.sdkman/var/candidates"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    dest: "{{ workstation_dev_user_home }}/.sdkman/var/candidates"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0640"
   become: true
   when: _sdkman_manage_runtime | bool
@@ -683,20 +683,20 @@
 - name: Seed SDKMAN platform metadata
   ansible.builtin.copy:
     content: "{{ _sdkman_platform | trim }}\n"
-    dest: "{{ dev_user_home }}/.sdkman/var/platform"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    dest: "{{ workstation_dev_user_home }}/.sdkman/var/platform"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0640"
   become: true
   when: _sdkman_manage_runtime | bool
 
 - name: Exclude SDKMAN's own init file from source discovery
   ansible.builtin.replace:
-    path: "{{ dev_user_home }}/.sdkman/src/main/bash/sdkman-init.sh"
+    path: "{{ workstation_dev_user_home }}/.sdkman/src/main/bash/sdkman-init.sh"
     regexp: '^scripts=\(\$\(find "\$\{SDKMAN_DIR\}/src" "\$\{SDKMAN_DIR\}/ext" -type f -name ''sdkman-\*\.sh''\)\)$'
     replace: 'scripts=($(find "${SDKMAN_DIR}/src" "${SDKMAN_DIR}/ext" -type f -name ''sdkman-*.sh'' ! -path "${SDKMAN_DIR}/src/main/bash/sdkman-init.sh"))'
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   register: _sdkman_source_patch
   when:
     - _sdkman_allow_source_update | bool
@@ -709,7 +709,7 @@
       - -F
       - --
       - '! -path "${SDKMAN_DIR}/src/main/bash/sdkman-init.sh"'
-      - "{{ dev_user_home }}/.sdkman/src/main/bash/sdkman-init.sh"
+      - "{{ workstation_dev_user_home }}/.sdkman/src/main/bash/sdkman-init.sh"
   register: _sdkman_source_patch_check
   changed_when: false
   failed_when: false
@@ -730,7 +730,7 @@
 
 - name: Record the SDKMAN source-discovery patch checksum
   ansible.builtin.stat:
-    path: "{{ dev_user_home }}/.sdkman/src/main/bash/sdkman-init.sh"
+    path: "{{ workstation_dev_user_home }}/.sdkman/src/main/bash/sdkman-init.sh"
     checksum_algorithm: sha256
   register: _sdkman_init_source_after_patch
   when:
@@ -741,8 +741,8 @@
   ansible.builtin.copy:
     content: "{{ _sdkman_init_source_after_patch.stat.checksum }}\n"
     dest: "{{ _sdkman_source_patch_marker }}"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0640"
   become: true
   when:
@@ -757,16 +757,16 @@
       export SDKMAN_CANDIDATES_API="${SDKMAN_CANDIDATES_API:-https://api.sdkman.io/2}"
       export SDKMAN_BROKER_API="${SDKMAN_BROKER_API:-https://api.sdkman.io/2}"
       source "$SDKMAN_DIR/src/main/bash/sdkman-init.sh"
-    dest: "{{ dev_user_home }}/.sdkman/bin/sdkman-init.sh"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    dest: "{{ workstation_dev_user_home }}/.sdkman/bin/sdkman-init.sh"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0755"
   become: true
   when: _sdkman_manage_runtime | bool
 
 - name: Configure SDKMAN curl timeouts to fail fast when unreachable
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.sdkman/etc/config"
+    path: "{{ workstation_dev_user_home }}/.sdkman/etc/config"
     regexp: "{{ item.regexp }}"
     line: "{{ item.line }}"
     create: true
@@ -775,5 +775,5 @@
     - { regexp: '^sdkman_curl_connect_timeout=', line: 'sdkman_curl_connect_timeout=2' }
     - { regexp: '^sdkman_curl_max_time=', line: 'sdkman_curl_max_time=3' }
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   when: _sdkman_manage_runtime | bool

@@ -57,11 +57,11 @@ def _resolve(name: str, **variables: object) -> str:
 
 
 def _render(template: str, **overrides: object) -> str:
-    zram = overrides.get("zram_swap_enabled", DEFAULTS["zram_swap_enabled"])
+    zram = overrides.get("workstation_zram_swap_enabled", DEFAULTS["workstation_zram_swap_enabled"])
     variables = {
         **DEFAULTS,
-        "vm_swappiness": _resolve("vm_swappiness", zram_swap_enabled=zram),
-        "vm_page_cluster": _resolve("vm_page_cluster", zram_swap_enabled=zram),
+        "workstation_vm_swappiness": _resolve("workstation_vm_swappiness", workstation_zram_swap_enabled=zram),
+        "workstation_vm_page_cluster": _resolve("workstation_vm_page_cluster", workstation_zram_swap_enabled=zram),
         **overrides,
     }
     return _env().get_template(template).render(**variables)
@@ -90,16 +90,16 @@ helper = load_helper()
 
 
 def test_zram_is_off_by_default_with_documented_values() -> None:
-    assert DEFAULTS["zram_swap_enabled"] is False
-    assert DEFAULTS["zram_swap_size_expression"] == "min(ram / 2, 32768)"
-    assert DEFAULTS["zram_swap_algorithm"] == "zstd"
-    assert DEFAULTS["zram_swap_priority"] == 100
+    assert DEFAULTS["workstation_zram_swap_enabled"] is False
+    assert DEFAULTS["workstation_zram_swap_size_expression"] == "min(ram / 2, 32768)"
+    assert DEFAULTS["workstation_zram_swap_algorithm"] == "zstd"
+    assert DEFAULTS["workstation_zram_swap_priority"] == 100
 
 
 @pytest.mark.parametrize(("zram", "swappiness", "page_cluster"), [(False, "10", ""), (True, "100", "0")])
 def test_swap_sysctl_defaults_follow_zram(zram: bool, swappiness: str, page_cluster: str) -> None:
-    assert _resolve("vm_swappiness", zram_swap_enabled=zram) == swappiness
-    assert _resolve("vm_page_cluster", zram_swap_enabled=zram) == page_cluster
+    assert _resolve("workstation_vm_swappiness", workstation_zram_swap_enabled=zram) == swappiness
+    assert _resolve("workstation_vm_page_cluster", workstation_zram_swap_enabled=zram) == page_cluster
 
 
 def test_sysctl_file_is_unchanged_for_hosts_without_zram() -> None:
@@ -107,17 +107,17 @@ def test_sysctl_file_is_unchanged_for_hosts_without_zram() -> None:
 
 
 def test_sysctl_file_with_zram() -> None:
-    text = _render("workstation-tuning-sysctl.conf.j2", zram_swap_enabled=True)
+    text = _render("workstation-tuning-sysctl.conf.j2", workstation_zram_swap_enabled=True)
     assert text.splitlines()[1:] == ["vm.swappiness=100", "vm.page-cluster=0"]
 
 
 def test_explicit_values_win_over_the_zram_defaults() -> None:
-    text = _render("workstation-tuning-sysctl.conf.j2", zram_swap_enabled=True, vm_swappiness=60, vm_page_cluster=1)
+    text = _render("workstation-tuning-sysctl.conf.j2", workstation_zram_swap_enabled=True, workstation_vm_swappiness=60, workstation_vm_page_cluster=1)
     assert text.splitlines()[1:] == ["vm.swappiness=60", "vm.page-cluster=1"]
 
 
 def test_zram_generator_config() -> None:
-    text = _render("zram-generator.conf.j2", zram_swap_enabled=True)
+    text = _render("zram-generator.conf.j2", workstation_zram_swap_enabled=True)
     lines = [line for line in text.splitlines() if line and not line.startswith("#")]
     assert lines == [
         "[zram0]",
@@ -129,7 +129,7 @@ def test_zram_generator_config() -> None:
 
 def test_every_zram_task_is_gated_on_the_switch() -> None:
     block = _zram_block()
-    assert block["when"] == "zram_swap_enabled | bool"
+    assert block["when"] == "workstation_zram_swap_enabled | bool"
     names = [t["name"] for t in block["block"]]
     assert names == [
         "Install the zram generator",
@@ -146,7 +146,7 @@ def test_every_zram_task_is_gated_on_the_switch() -> None:
 def test_converge_task_runs_the_helper_with_the_quoted_expression() -> None:
     task = _zram_block()["block"][-1]
     script = task["ansible.builtin.script"]
-    assert script["cmd"] == "curiosity-zram-converge {{ zram_swap_size_expression | quote }}"
+    assert script["cmd"] == "curiosity-zram-converge {{ workstation_zram_swap_size_expression | quote }}"
     assert script["executable"] == "/usr/bin/python3"
     assert task["changed_when"] == "_zram_converge.stdout is search('^resized')"
     assert os.access(HELPER, os.X_OK)

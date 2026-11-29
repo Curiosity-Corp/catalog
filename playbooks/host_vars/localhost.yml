@@ -6,9 +6,9 @@
 # store. This tracked file intentionally contains no organization topology.
 #
 # Example:
-# dev_user: researcher
-# dev_user_home: /home/researcher
+# workstation_dev_user: researcher
+# workstation_dev_user_home: /home/researcher
 # workstation_profile: desktop
-# custom_ca_certificates:
+# workstation_custom_ca_certificates:
 #   - name: lab-registry
 #     src: /etc/ansible/private/lab-registry.crt

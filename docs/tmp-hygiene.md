@@ -6,12 +6,12 @@ task group (`roles/developer_workstation/tasks/tmp-hygiene.yml`, tags
 `tmp-hygiene, system`) bounds that with native systemd tooling and no custom
 cleaner.
 
-It is **off by default** (`tmp_hygiene_enabled: false`) because it deletes
+It is **off by default** (`workstation_tmp_hygiene_enabled: false`) because it deletes
 files. Enable it per host or group, for example in
 `/etc/ansible/local-vars.yml`:
 
 ```yaml
-tmp_hygiene_enabled: true
+workstation_tmp_hygiene_enabled: true
 ```
 
 It runs on the `desktop`, `thin-client` and `byod-kiosk` profiles on systemd
@@ -44,10 +44,10 @@ Claude agent sessions each leave a `/tmp/tmp.XXXXXXXX/claude-1000/...` tree,
 plus pytest directories and virtualenvs, all made of tiny files. Run
 `df -i /tmp` to see it; `df -h` looks healthy.
 
-`tmp_hygiene_nr_inodes` raises the cap with a drop-in for `tmp.mount`:
+`workstation_tmp_hygiene_nr_inodes` raises the cap with a drop-in for `tmp.mount`:
 
 ```ini
-# Managed by curiosity.workstation (tmp_hygiene_nr_inodes). Do not edit.
+# Managed by curiosity.workstation (workstation_tmp_hygiene_nr_inodes). Do not edit.
 [Mount]
 Options=mode=1777,strictatime,nosuid,nodev,size=50%%,nr_inodes=7831k,x-systemd.graceful-option=usrquota
 ```
@@ -70,7 +70,7 @@ the memory allows.
   empty leaves the systemd default and removes the drop-in.
 
 `auto` assumes systemd's `size=50%`. If the host sets a different tmpfs size,
-set `tmp_hygiene_nr_inodes` explicitly.
+set `workstation_tmp_hygiene_nr_inodes` explicitly.
 
 ### Memory cost
 
@@ -104,7 +104,7 @@ When the drop-in changes the role runs `systemctl daemon-reload` and, if
 with `mount -o remount,nr_inodes=<value> /tmp`; files in `/tmp` are not
 affected. tmpfs refuses a cap below the inodes already in use; the play then
 prints a warning and the cap takes effect at the next boot. The drop-in is
-removed when `tmp_hygiene_enabled` is false, when the value resolves to empty,
+removed when `workstation_tmp_hygiene_enabled` is false, when the value resolves to empty,
 or when `tmp.mount` cannot be managed; the running mount keeps its current cap
 until the next reboot.
 
@@ -112,13 +112,13 @@ until the next reboot.
 
 The helper reads both `df -P` (blocks) and `df -iP` (inodes) for the
 filesystem holding `/tmp`. When blocks are at or above
-`tmp_hygiene_pressure_threshold` or inodes are at or above
-`tmp_hygiene_pressure_inode_threshold`, it
+`workstation_tmp_hygiene_pressure_threshold` or inodes are at or above
+`workstation_tmp_hygiene_pressure_inode_threshold`, it
 
 1. logs both percentages and runs `systemd-tmpfiles --clean --prefix=/tmp`
    (the standard rules, scoped to `/tmp`; `/var/tmp` is never swept);
 2. if either is still at or above its threshold and
-   `tmp_hygiene_pressure_age` is set, runs one more pass with that shorter
+   `workstation_tmp_hygiene_pressure_age` is set, runs one more pass with that shorter
    age from `/etc/curiosity/tmp-pressure-tmpfiles.conf`. At run time the helper
    merges that file's static exclusions with every `x`/`X` rule under `/tmp`
    that installed packages ship (`systemd-tmpfiles --cat-config`), writes the
@@ -153,7 +153,7 @@ pressure check acted in time.
 
 `curiosity-tmp-short-age.timer` runs `systemd-tmpfiles --clean` hourly on
 `/etc/curiosity/tmp-short-age-tmpfiles.conf`, which holds one line per entry
-of `tmp_hygiene_short_age_paths`:
+of `workstation_tmp_hygiene_short_age_paths`:
 
 ```text
 e /tmp/scoped_dir* - - - 6h
@@ -161,7 +161,7 @@ e /tmp/scoped_dir* - - - 6h
 
 - tmpfiles removes an entry inside a matching folder only when its access,
   modification and change (or birth) times are all older than
-  `tmp_hygiene_short_age`, and it skips any entry, and everything below it,
+  `workstation_tmp_hygiene_short_age`, and it skips any entry, and everything below it,
   on which a process holds a BSD lock (`flock`). A browser's own unpack folder
   is seconds old while it is in use.
 - The matching folder itself stays, empty, and ages out with the normal `/tmp`
@@ -176,7 +176,7 @@ This is the one place the group ages by name. The default names only Chromium's
 `ScopedTempDir` prefix. One caveat: chromedriver
 also keeps a test session's whole browser profile in `/tmp/scoped_dir*`, so a
 Selenium session that runs longer than the age can lose profile files it has
-not touched since. On such a host, raise `tmp_hygiene_short_age` or remove the
+not touched since. On such a host, raise `workstation_tmp_hygiene_short_age` or remove the
 entry.
 
 Check it with `systemctl list-timers curiosity-tmp-short-age.timer` and
@@ -188,24 +188,24 @@ Check it with `systemctl list-timers curiosity-tmp-short-age.timer` and
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `tmp_hygiene_enabled` | `false` | Master switch |
-| `tmp_hygiene_max_age` | `3d` | Age for the daily cleanup (systemd span: `m`, `h`, `d`, `w`) |
-| `tmp_hygiene_pressure_enabled` | `true` | Install the hourly pressure timer (when the master switch is on) |
-| `tmp_hygiene_pressure_threshold` | `85` | Percent block usage that triggers the helper (1-100) |
-| `tmp_hygiene_pressure_inode_threshold` | `85` | Percent inode usage that triggers the helper (1-100) |
-| `tmp_hygiene_pressure_age` | `1d` | Age for the second pass; empty means warn only |
-| `tmp_hygiene_pressure_interval` | `1h` | Time between pressure checks |
-| `tmp_hygiene_exclusions` | X11, ICE, XIM, font sockets, `systemd-private-%b-*`, `tmux-*`, `ssh-*`, `snap-private-tmp`, Chromium singletons, AppImage mounts, `tsx-*`, `claude-*`, OpenZiti tunneler IPC sockets (`.ziti`) | tmpfiles `x`/`X` lines excluded from aging |
-| `tmp_hygiene_extra_exclusions` | `[]` | Host-specific additions, for example `X /tmp/my-long-lived-dir` |
-| `tmp_hygiene_short_age_paths` | `[/tmp/scoped_dir*]` | Leaky application folders whose contents the hourly short-age pass ages out; empty turns the pass off |
-| `tmp_hygiene_short_age` | `6h` | Age for the short-age pass (systemd span: `m`, `h`, `d`, `w`) |
-| `tmp_hygiene_short_age_interval` | `1h` | Time between short-age passes |
-| `tmp_hygiene_short_age_config_path` | `/etc/curiosity/tmp-short-age-tmpfiles.conf` | Short-age rules, outside `tmpfiles.d` |
-| `tmp_hygiene_tmpfiles_path` | `/etc/tmpfiles.d/00-curiosity-tmp.conf` | Drop-in location |
-| `tmp_hygiene_pressure_script_path` | `/usr/local/sbin/curiosity-tmp-pressure` | Helper location |
-| `tmp_hygiene_pressure_config_path` | `/etc/curiosity/tmp-pressure-tmpfiles.conf` | Second-pass rules |
-| `tmp_hygiene_nr_inodes` | `auto` | tmpfs inode cap for `/tmp`: `auto` (RAM in 4 KiB pages / 2, 1m to 16m), an explicit count such as `4m`, or empty for the systemd default |
-| `tmp_hygiene_nr_inodes_dropin_path` | `/etc/systemd/system/tmp.mount.d/50-curiosity-inodes.conf` | Inode cap drop-in |
+| `workstation_tmp_hygiene_enabled` | `false` | Master switch |
+| `workstation_tmp_hygiene_max_age` | `3d` | Age for the daily cleanup (systemd span: `m`, `h`, `d`, `w`) |
+| `workstation_tmp_hygiene_pressure_enabled` | `true` | Install the hourly pressure timer (when the master switch is on) |
+| `workstation_tmp_hygiene_pressure_threshold` | `85` | Percent block usage that triggers the helper (1-100) |
+| `workstation_tmp_hygiene_pressure_inode_threshold` | `85` | Percent inode usage that triggers the helper (1-100) |
+| `workstation_tmp_hygiene_pressure_age` | `1d` | Age for the second pass; empty means warn only |
+| `workstation_tmp_hygiene_pressure_interval` | `1h` | Time between pressure checks |
+| `workstation_tmp_hygiene_exclusions` | X11, ICE, XIM, font sockets, `systemd-private-%b-*`, `tmux-*`, `ssh-*`, `snap-private-tmp`, Chromium singletons, AppImage mounts, `tsx-*`, `claude-*`, OpenZiti tunneler IPC sockets (`.ziti`) | tmpfiles `x`/`X` lines excluded from aging |
+| `workstation_tmp_hygiene_extra_exclusions` | `[]` | Host-specific additions, for example `X /tmp/my-long-lived-dir` |
+| `workstation_tmp_hygiene_short_age_paths` | `[/tmp/scoped_dir*]` | Leaky application folders whose contents the hourly short-age pass ages out; empty turns the pass off |
+| `workstation_tmp_hygiene_short_age` | `6h` | Age for the short-age pass (systemd span: `m`, `h`, `d`, `w`) |
+| `workstation_tmp_hygiene_short_age_interval` | `1h` | Time between short-age passes |
+| `workstation_tmp_hygiene_short_age_config_path` | `/etc/curiosity/tmp-short-age-tmpfiles.conf` | Short-age rules, outside `tmpfiles.d` |
+| `workstation_tmp_hygiene_tmpfiles_path` | `/etc/tmpfiles.d/00-curiosity-tmp.conf` | Drop-in location |
+| `workstation_tmp_hygiene_pressure_script_path` | `/usr/local/sbin/curiosity-tmp-pressure` | Helper location |
+| `workstation_tmp_hygiene_pressure_config_path` | `/etc/curiosity/tmp-pressure-tmpfiles.conf` | Second-pass rules |
+| `workstation_tmp_hygiene_nr_inodes` | `auto` | tmpfs inode cap for `/tmp`: `auto` (RAM in 4 KiB pages / 2, 1m to 16m), an explicit count such as `4m`, or empty for the systemd default |
+| `workstation_tmp_hygiene_nr_inodes_dropin_path` | `/etc/systemd/system/tmp.mount.d/50-curiosity-inodes.conf` | Inode cap drop-in |
 
 ## Behaviour to know about
 
@@ -219,7 +219,7 @@ Check it with `systemctl list-timers curiosity-tmp-short-age.timer` and
   AppImage, tsx IPC pipes and Claude Code session directories. tmpfiles.d has
   no way to filter by file type (it cannot say "keep sockets and FIFOs"), so
   protection is by path only; add anything else your tools keep in `/tmp` with
-  `tmp_hygiene_extra_exclusions`, for example `X /tmp/my-tool-*`.
+  `workstation_tmp_hygiene_extra_exclusions`, for example `X /tmp/my-tool-*`.
 - Disk-backed `/tmp` still gets the daily age-based cleanup; the pressure timer
   does nothing there because `/tmp` is not a mount point.
 - Ansible itself is a `/tmp` user. Every module unpacks its payload with

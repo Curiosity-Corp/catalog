@@ -20,7 +20,7 @@ UNIT = ROLE / "templates/curiosity-mouse-debounce@.service.j2"
 RULES = ROLE / "templates/90-curiosity-mouse-debounce.rules.j2"
 TASKS = ROLE / "tasks/mouse-debounce.yml"
 DEFAULTS = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-PROFILES = DEFAULTS["hardware_profiles"]
+PROFILES = DEFAULTS["workstation_hardware_profiles"]
 
 
 def _load_module():
@@ -342,7 +342,7 @@ def _derived(name: str, profile: str) -> object:
     rendered = (
         _environment()
         .from_string(DEFAULTS[name])
-        .render(hardware_profiles=PROFILES, hardware_profile=profile)
+        .render(workstation_hardware_profiles=PROFILES, workstation_hardware_profile=profile)
         .strip()
     )
     return yaml.safe_load(rendered)
@@ -351,15 +351,15 @@ def _derived(name: str, profile: str) -> object:
 def test_only_deskmeet_enables_the_debounce_and_others_get_zero() -> None:
     for name in PROFILES:
         expected = PROFILES[name].get("mouse_debounce_ms", 0)
-        assert _derived("developer_workstation_mouse_debounce_ms", name) == expected, name
-    assert _derived("developer_workstation_mouse_debounce_ms", "deskmeet-b760") == 80
-    assert _derived("developer_workstation_mouse_debounce_ms", "generic") == 0
-    assert _derived("developer_workstation_mouse_debounce_ms", "missing-profile") == 0
+        assert _derived("workstation_mouse_debounce_ms", name) == expected, name
+    assert _derived("workstation_mouse_debounce_ms", "deskmeet-b760") == 80
+    assert _derived("workstation_mouse_debounce_ms", "generic") == 0
+    assert _derived("workstation_mouse_debounce_ms", "missing-profile") == 0
 
 
 def test_buttons_and_devices_default_to_the_g604_left_button() -> None:
-    assert _derived("developer_workstation_mouse_debounce_buttons", "generic") == ["BTN_LEFT"]
-    assert _derived("developer_workstation_mouse_debounce_devices", "generic") == [
+    assert _derived("workstation_mouse_debounce_buttons", "generic") == ["BTN_LEFT"]
+    assert _derived("workstation_mouse_debounce_devices", "generic") == [
         {"name": "Logitech G604", "vendor": "046d"}
     ]
 
@@ -374,11 +374,11 @@ def test_a_profile_can_override_buttons_and_devices() -> None:
     }
     env = _environment()
     for name, expected in (
-        ("developer_workstation_mouse_debounce_ms", 40),
-        ("developer_workstation_mouse_debounce_buttons", ["BTN_LEFT", "BTN_RIGHT"]),
-        ("developer_workstation_mouse_debounce_devices", [{"name": "Some Mouse"}]),
+        ("workstation_mouse_debounce_ms", 40),
+        ("workstation_mouse_debounce_buttons", ["BTN_LEFT", "BTN_RIGHT"]),
+        ("workstation_mouse_debounce_devices", [{"name": "Some Mouse"}]),
     ):
-        rendered = env.from_string(DEFAULTS[name]).render(hardware_profiles=profiles, hardware_profile="x")
+        rendered = env.from_string(DEFAULTS[name]).render(workstation_hardware_profiles=profiles, workstation_hardware_profile="x")
         assert yaml.safe_load(rendered) == expected
 
 
@@ -389,7 +389,7 @@ def _render(template: Path, **variables: object) -> str:
 def test_the_udev_rule_starts_one_instance_per_matching_mouse_and_never_the_clone() -> None:
     text = _render(
         RULES,
-        developer_workstation_mouse_debounce_devices=[
+        workstation_mouse_debounce_devices=[
             {"name": "Logitech G604", "vendor": "046d"},
             {"name": "Some Mouse"},
         ],
@@ -409,8 +409,8 @@ def test_the_udev_rule_starts_one_instance_per_matching_mouse_and_never_the_clon
 def test_the_unit_follows_the_device_and_is_hardened() -> None:
     text = _render(
         UNIT,
-        developer_workstation_mouse_debounce_ms=80,
-        developer_workstation_mouse_debounce_buttons=["BTN_LEFT"],
+        workstation_mouse_debounce_ms=80,
+        workstation_mouse_debounce_buttons=["BTN_LEFT"],
     )
     unit = {}
     for line in text.splitlines():
@@ -443,7 +443,7 @@ def test_the_unit_follows_the_device_and_is_hardened() -> None:
 def test_the_tasks_gate_on_the_milliseconds_and_remove_everything_when_off() -> None:
     tasks = yaml.safe_load(TASKS.read_text())
     flat = yaml.safe_dump(tasks)
-    assert "developer_workstation_mouse_debounce_ms" in flat
+    assert "workstation_mouse_debounce_ms" in flat
     assert "python3-evdev" in flat
     for artefact in (
         "/etc/udev/rules.d/90-curiosity-mouse-debounce.rules",

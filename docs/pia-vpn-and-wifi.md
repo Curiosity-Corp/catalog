@@ -16,7 +16,7 @@ Applied by `tasks/pia-vpn.yml` on hosts whose hardware profile sets
 |---|---|---|
 | `splitTunnelEnabled` | `true` | Per-app routing instead of whole-host VPN. |
 | `defaultRoute` | `false` | Apps not listed bypass the VPN. |
-| `splitTunnelRules` | `pia_split_tunnel_apps`, mode `include` | Listed apps (default `/opt/brave.com/brave/brave`) are forced through the VPN. `piactl` rejects mode `vpn`. |
+| `splitTunnelRules` | `workstation_pia_split_tunnel_apps`, mode `include` | Listed apps (default `/opt/brave.com/brave/brave`) are forced through the VPN. `piactl` rejects mode `vpn`. |
 | `splitTunnelDNS` | `true` | PIA DNS applies only to tunnelled apps, so Ziti and internal names such as `vault.focuspass.com` still resolve for the rest of the host. Without it PIA takes over DNS host-wide and internal names stop resolving. |
 | `killswitch` | `auto` | Tunnelled apps are blocked, not leaked, if the VPN drops. The host is never blocked. |
 | `persistDaemon` | `true` | The daemon and killswitch stay active without the PIA GUI. |
@@ -33,7 +33,7 @@ result in `/opt/piavpn/etc/settings.json`, which survives reboots.
 Login and autostart:
 
 - `piactl login` runs only when `/opt/piavpn/etc/account.json` says logged out
-  and `pia_login_file` points at an existing root-only (0600) file with the
+  and `workstation_pia_login_file` points at an existing root-only (0600) file with the
   username on line one and the password on line two. Provision that file from
   Bitwarden outside git; the task uses `no_log`.
 - Connecting at desktop login comes from the PIA GUI autostart entry
@@ -48,13 +48,13 @@ PIA's Linux installer (`pia-linux-<build>.run`, `pia-linux-arm64-<build>.run`
 on aarch64) runs as root, and PIA publishes no checksum or signature for it:
 nothing sits next to the installer, and the pia-foss/desktop GitHub releases
 carry no assets (checked 2026-11-27, catalog#171). So the role installs one
-pinned build, `pia_installer_build`, and runs it only after
+pinned build, `workstation_pia_installer_build`, and runs it only after
 `tasks/verified-download.yml` has checked it against
-`pia_installer_x86_64_sha256` or `pia_installer_aarch64_sha256`. A wrong file,
+`workstation_pia_installer_x86_64_sha256` or `workstation_pia_installer_aarch64_sha256`. A wrong file,
 an empty or malformed digest, or an architecture without a digest stops the
 run before anything executes; the download is deleted and nothing is cached.
 The installer runs again only when the pinned digest differs from the one
-recorded in `pia_installer_state_file` after the last successful run.
+recorded in `workstation_pia_installer_state_file` after the last successful run.
 
 Each run also reads PIA's download page and prints a warning when it names a
 different build than the pinned one. The pinned build stays installed until a
@@ -80,7 +80,7 @@ maintainer updates the pin.
    https://aur.archlinux.org/packages/piavpn-bin). If they differ, or the AUR
    has not caught up, do not update: wait, and record what you saw on
    catalog#171.
-4. Set `pia_installer_build` and both `pia_installer_*_sha256` in
+4. Set `workstation_pia_installer_build` and both `pia_installer_*_sha256` in
    `roles/developer_workstation/defaults/main.yml` in one merge request. A host
    can override them in `/etc/ansible/local-vars.yml`, but the pin belongs in
    the collection so every host runs the reviewed file.
@@ -124,7 +124,7 @@ Fix: the drop-in `/etc/systemd/system/piavpn.service.d/10-autoconnect-oom.conf`
 (template `piavpn-autoconnect-oom.conf.j2`) sets `OOMScoreAdjust=-900`, so the
 daemon is a last-choice OOM victim, and an `ExecStartPost` waits for the daemon
 socket and runs `piactl connect` on every start. Variables:
-`pia_daemon_oom_score_adjust` and `pia_autoconnect_on_daemon_start`. A converge
+`workstation_pia_daemon_oom_score_adjust` and `workstation_pia_autoconnect_on_daemon_start`. A converge
 only runs `systemctl daemon-reload`; it never restarts the daemon, so a live VPN
 is not bounced and the drop-in takes effect at the next daemon restart.
 
@@ -155,11 +155,11 @@ and do not run the seed, backup and verify jobs at the same time. The
 
 ## Managed WiFi (netplan, NetworkManager renderer)
 
-Applied by `tasks/wifi-netplan.yml` when `wifi_ssid` is set. Supply `wifi_ssid`,
-`wifi_psk` and `wifi_nm_uuid` from extra-vars or a vault; they default to empty
+Applied by `tasks/wifi-netplan.yml` when `workstation_wifi_ssid` is set. Supply `workstation_wifi_ssid`,
+`workstation_wifi_psk` and `workstation_wifi_nm_uuid` from extra-vars or a vault; they default to empty
 and the task is skipped.
 
-The role renders `/etc/netplan/90-wifi-<wifi_netplan_name>.yaml` (root, 0600)
+The role renders `/etc/netplan/90-wifi-<workstation_wifi_netplan_name>.yaml` (root, 0600)
 with `renderer: NetworkManager` and `match: name: "wl*"`, validates it with
 `netplan generate --root-dir` in a scratch directory first, and backs up then
 removes legacy `50-wifi-*.yaml` files and the NM-written `90-NM-<uuid>.yaml`

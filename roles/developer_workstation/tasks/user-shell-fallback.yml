@@ -3,7 +3,7 @@
 # Shell RC fallback (pre-chezmoi)
 # =============================================================================
 # Populates .bashrc / .zshrc / .bash_aliases for users who have not opted in
-# to chezmoi-managed dotfiles. Included only when user_dotfiles_repo is
+# to chezmoi-managed dotfiles. Included only when workstation_user_dotfiles_repo is
 # empty — when a dotfiles repo is configured, chezmoi owns these files.
 #
 # A user's external dotfiles repository may provide equivalent content; keep
@@ -21,38 +21,38 @@
 - name: Seed .bashrc from /etc/skel if absent
   ansible.builtin.copy:
     src: /etc/skel/.bashrc
-    dest: "{{ dev_user_home }}/.bashrc"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    dest: "{{ workstation_dev_user_home }}/.bashrc"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0644"
     force: false
 
 - name: Ensure .zshrc exists for shell-fallback tasks
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/.zshrc"
+    path: "{{ workstation_dev_user_home }}/.zshrc"
     state: touch
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0644"
     modification_time: preserve
     access_time: preserve
 
 - name: Disable Oh My Zsh theme (using starship instead)
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.zshrc"
+    path: "{{ workstation_dev_user_home }}/.zshrc"
     regexp: '^ZSH_THEME='
     line: 'ZSH_THEME=""'
 
 - name: Configure Oh My Zsh plugins
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.zshrc"
+    path: "{{ workstation_dev_user_home }}/.zshrc"
     regexp: '^plugins=\('
     line: 'plugins=(git kubectl helm terraform aws npm node rust golang zsh-autosuggestions zsh-syntax-highlighting)'
 
 # --- fzf shell integration (keybindings + completion) ---
 - name: Add fzf keybindings to .bashrc (Ctrl+R history, Ctrl+T file finder)
   ansible.builtin.blockinfile:
-    path: "{{ dev_user_home }}/.bashrc"
+    path: "{{ workstation_dev_user_home }}/.bashrc"
     marker: "# {mark} ANSIBLE MANAGED - fzf"
     block: |
       [ -f /usr/share/doc/fzf/examples/key-bindings.bash ] && source /usr/share/doc/fzf/examples/key-bindings.bash
@@ -61,7 +61,7 @@
 
 - name: Add fzf keybindings to .zshrc
   ansible.builtin.blockinfile:
-    path: "{{ dev_user_home }}/.zshrc"
+    path: "{{ workstation_dev_user_home }}/.zshrc"
     marker: "# {mark} ANSIBLE MANAGED - fzf"
     block: |
       [ -f /usr/share/doc/fzf/examples/key-bindings.zsh ] && source /usr/share/doc/fzf/examples/key-bindings.zsh
@@ -71,87 +71,87 @@
 # --- Starship prompt ---
 - name: Add starship init to .bashrc
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.bashrc"
+    path: "{{ workstation_dev_user_home }}/.bashrc"
     line: 'eval "$(starship init bash)"'
     regexp: 'starship init bash'
     create: true
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: '0644'
 
 - name: Add starship init to .zshrc
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.zshrc"
+    path: "{{ workstation_dev_user_home }}/.zshrc"
     line: 'eval "$(starship init zsh)"'
     regexp: 'starship init zsh'
     create: true
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: '0644'
 
 # --- Direnv hooks ---
 - name: Add direnv hook to .bashrc
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.bashrc"
+    path: "{{ workstation_dev_user_home }}/.bashrc"
     line: 'eval "$(direnv hook bash)"'
     regexp: 'direnv hook bash'
 
 - name: Add direnv hook to .zshrc
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.zshrc"
+    path: "{{ workstation_dev_user_home }}/.zshrc"
     line: 'eval "$(direnv hook zsh)"'
     regexp: 'direnv hook zsh'
 
 # --- Zoxide ---
 - name: Add zoxide init to .bashrc
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.bashrc"
+    path: "{{ workstation_dev_user_home }}/.bashrc"
     line: 'eval "$(zoxide init bash)"'
     regexp: 'zoxide init bash'
 
 - name: Add zoxide init to .zshrc
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.zshrc"
+    path: "{{ workstation_dev_user_home }}/.zshrc"
     line: 'eval "$(zoxide init zsh)"'
     regexp: 'zoxide init zsh'
 
 # --- PATH additions ---
 - name: Add PATH additions to .bashrc
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.bashrc"
+    path: "{{ workstation_dev_user_home }}/.bashrc"
     line: 'export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:$HOME/go/bin:$HOME/.krew/bin:/usr/local/go/bin:$PATH"'
     regexp: 'krew/bin'
 
 - name: Add PATH additions to .zshrc
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.zshrc"
+    path: "{{ workstation_dev_user_home }}/.zshrc"
     line: 'export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:$HOME/go/bin:$HOME/.krew/bin:/usr/local/go/bin:$PATH"'
     regexp: 'krew/bin'
 
 # --- SOPS ---
 - name: Set SOPS_AGE_KEY_FILE in .bashrc
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.bashrc"
+    path: "{{ workstation_dev_user_home }}/.bashrc"
     line: 'export SOPS_AGE_KEY_FILE="$HOME/.keys/age.key"'
     regexp: '^export SOPS_AGE_KEY_FILE='
 
 - name: Set SOPS_AGE_KEY_FILE in .zshrc
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.zshrc"
+    path: "{{ workstation_dev_user_home }}/.zshrc"
     line: 'export SOPS_AGE_KEY_FILE="$HOME/.keys/age.key"'
     regexp: '^export SOPS_AGE_KEY_FILE='
 
 # --- Editor ---
 - name: Set EDITOR in .bashrc
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.bashrc"
-    line: 'export EDITOR="{{ preferred_editor }}"'
+    path: "{{ workstation_dev_user_home }}/.bashrc"
+    line: 'export EDITOR="{{ workstation_preferred_editor }}"'
     regexp: '^export EDITOR='
 
 - name: Set EDITOR in .zshrc
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.zshrc"
-    line: 'export EDITOR="{{ preferred_editor }}"'
+    path: "{{ workstation_dev_user_home }}/.zshrc"
+    line: 'export EDITOR="{{ workstation_preferred_editor }}"'
     regexp: '^export EDITOR='
 
 # --- Aliases file ---
@@ -294,15 +294,15 @@
       alias rm='rm -Iv'
       alias chmod='chmod -v'
       alias chown='chown -v'
-    dest: "{{ dev_user_home }}/.bash_aliases"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    dest: "{{ workstation_dev_user_home }}/.bash_aliases"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: '0644'
 
 # --- nvm shell init ---
 - name: Add nvm init to .bashrc
   ansible.builtin.blockinfile:
-    path: "{{ dev_user_home }}/.bashrc"
+    path: "{{ workstation_dev_user_home }}/.bashrc"
     marker: "# {mark} ANSIBLE MANAGED - nvm"
     block: |
       export NVM_DIR="$HOME/.nvm"
@@ -311,7 +311,7 @@
 
 - name: Add nvm init to .zshrc
   ansible.builtin.blockinfile:
-    path: "{{ dev_user_home }}/.zshrc"
+    path: "{{ workstation_dev_user_home }}/.zshrc"
     marker: "# {mark} ANSIBLE MANAGED - nvm"
     block: |
       export NVM_DIR="$HOME/.nvm"
@@ -321,7 +321,7 @@
 # --- pyenv shell init ---
 - name: Add pyenv init to .bashrc
   ansible.builtin.blockinfile:
-    path: "{{ dev_user_home }}/.bashrc"
+    path: "{{ workstation_dev_user_home }}/.bashrc"
     marker: "# {mark} ANSIBLE MANAGED - pyenv"
     block: |
       export PYENV_ROOT="$HOME/.pyenv"
@@ -330,7 +330,7 @@
 
 - name: Add pyenv init to .zshrc
   ansible.builtin.blockinfile:
-    path: "{{ dev_user_home }}/.zshrc"
+    path: "{{ workstation_dev_user_home }}/.zshrc"
     marker: "# {mark} ANSIBLE MANAGED - pyenv"
     block: |
       export PYENV_ROOT="$HOME/.pyenv"
@@ -340,7 +340,7 @@
 # --- SDKMAN shell init ---
 - name: Add SDKMAN init to .bashrc
   ansible.builtin.blockinfile:
-    path: "{{ dev_user_home }}/.bashrc"
+    path: "{{ workstation_dev_user_home }}/.bashrc"
     marker: "# {mark} ANSIBLE MANAGED - sdkman"
     block: |
       export SDKMAN_DIR="$HOME/.sdkman"
@@ -349,7 +349,7 @@
 
 - name: Add SDKMAN init to .zshrc
   ansible.builtin.blockinfile:
-    path: "{{ dev_user_home }}/.zshrc"
+    path: "{{ workstation_dev_user_home }}/.zshrc"
     marker: "# {mark} ANSIBLE MANAGED - sdkman"
     block: |
       export SDKMAN_DIR="$HOME/.sdkman"
@@ -362,13 +362,13 @@
 # can hang. We use a blockinfile to guarantee correct placement.
 - name: Remove default Ubuntu .bash_aliases source block (moved after tool inits)
   ansible.builtin.replace:
-    path: "{{ dev_user_home }}/.bashrc"
+    path: "{{ workstation_dev_user_home }}/.bashrc"
     regexp: '^if \[ -f ~/\.bash_aliases \]; then\n.*bash_aliases.*\nfi\n?'
     replace: ''
 
 - name: Source .bash_aliases after tool inits in .bashrc
   ansible.builtin.blockinfile:
-    path: "{{ dev_user_home }}/.bashrc"
+    path: "{{ workstation_dev_user_home }}/.bashrc"
     marker: "# {mark} ANSIBLE MANAGED - aliases"
     insertafter: "END ANSIBLE MANAGED - sdkman"
     block: |
@@ -378,10 +378,10 @@
 - name: Fix ownership of role-managed dotfiles
   ansible.builtin.file:
     path: "{{ item }}"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
   loop:
-    - "{{ dev_user_home }}/.bashrc"
-    - "{{ dev_user_home }}/.zshrc"
-    - "{{ dev_user_home }}/.bash_aliases"
+    - "{{ workstation_dev_user_home }}/.bashrc"
+    - "{{ workstation_dev_user_home }}/.zshrc"
+    - "{{ workstation_dev_user_home }}/.bash_aliases"
   failed_when: false

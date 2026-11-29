@@ -11,7 +11,7 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/python3 -I /usr/local/sbin/curiosity-mouse-debounce --window-ms {{ developer_workstation_mouse_debounce_ms | int }} --buttons {{ developer_workstation_mouse_debounce_buttons | join(',') }} /dev/input/%i
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/curiosity-mouse-debounce --window-ms {{ workstation_mouse_debounce_ms | int }} --buttons {{ workstation_mouse_debounce_buttons | join(',') }} /dev/input/%i
 Restart=on-failure
 RestartSec=5
 # Exit status 2 is a bad option, which a restart cannot fix.

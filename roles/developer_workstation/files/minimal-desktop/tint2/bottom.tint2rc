@@ -2,7 +2,7 @@
 # are overwritten on the next run.
 #
 # Layout "bottom": dark 32px bottom bar with the desktop-name taskbar, system
-# tray, clock and a "Screens off" button. Select it with minimal_desktop_tint2_layout or a per-user
+# tray, clock and a "Screens off" button. Select it with workstation_minimal_desktop_tint2_layout or a per-user
 # tint2_layout. Every *_background_id below refers to a background block that
 # is defined EARLIER in this file; tint2 17 crashes on an undefined id.
 #

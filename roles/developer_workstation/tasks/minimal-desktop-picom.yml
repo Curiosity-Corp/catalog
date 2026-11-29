@@ -25,7 +25,7 @@
 - name: Mark the compositor as disabled for the Openbox autostart
   ansible.builtin.file:
     path: "{{ dw_user.home }}/.config/picom/compositor-disabled"
-    state: "{{ 'touch' if not (minimal_desktop_compositor_enabled | bool) else 'absent' }}"
+    state: "{{ 'touch' if not (workstation_minimal_desktop_compositor_enabled | bool) else 'absent' }}"
     owner: "{{ dw_user.name }}"
     group: "{{ dw_user.name }}"
     mode: "0644"

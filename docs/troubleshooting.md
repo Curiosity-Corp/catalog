@@ -26,7 +26,7 @@ rather than install it unverified.
 `x-ratelimit-remaining`; a proxy error or timeout points at the network.
 
 **Next.** Give the role a token so it gets the authenticated limit: set
-`github_api_token` from a protected variable, or export `GITHUB_TOKEN` /
+`workstation_github_api_token` from a protected variable, or export `GITHUB_TOKEN` /
 `GH_TOKEN`, or sign in with `gh auth login` as root. Then run again. The role
 does not install an older version instead, on purpose.
 
@@ -51,10 +51,10 @@ this off.
 ## Python package list without ipykernel
 
 ```text
-science_python_packages must be a non-empty list of pip requirements that includes ipykernel (the "Python 3 (Science)" kernel and the jupyter and ipython links depend on it); science_python_upgrade_packages must be a list, science_python_pip_extra_args a string and science_python_venv an absolute path. Requirement specifiers such as 'numpy>=2' are allowed.
+workstation_science_python_packages must be a non-empty list of pip requirements that includes ipykernel (the "Python 3 (Science)" kernel and the jupyter and ipython links depend on it); workstation_science_python_upgrade_packages must be a list, workstation_science_python_pip_extra_args a string and workstation_science_python_venv an absolute path. Requirement specifiers such as 'numpy>=2' are allowed.
 ```
 
-**Likely cause.** A host or group variable replaced `science_python_packages`
+**Likely cause.** A host or group variable replaced `workstation_science_python_packages`
 with a list that leaves out `ipykernel`, or set one of the variables to the
 wrong type (a single string instead of a list, a relative venv path).
 
@@ -137,9 +137,9 @@ package, service or setting (it never starts, stops or restarts StreamStack or
 anything else).
 
 The role installs it at `/usr/local/bin/catalog-tools` when
-`catalog_tools_enabled` is true, from the `catalog-tools` asset of a catalog
-release (`catalog_tools_install_url`, checked against
-`catalog_tools_install_sha256`), together with its check list
+`workstation_catalog_tools_enabled` is true, from the `catalog-tools` asset of a catalog
+release (`workstation_catalog_tools_install_url`, checked against
+`workstation_catalog_tools_install_sha256`), together with its check list
 `/etc/curiosity/diagnostics-checks.json`. Without the role, take the binary
 from the `tools` CI job. Then:
 
@@ -161,9 +161,9 @@ tools are present; see [GPU and accelerator support](gpu-accelerators.md).
 | --- | --- | --- |
 | Managed commands: present, version, release | the manifest's application contracts: the file must exist and be executable; the version comes from the contract's own version query (`--version`, `version`, `-v` and the like, nothing else is run); the release and how it was verified come from the manifest | missing, not executable, or no version answer |
 | Services | `systemctl show` of each unit in the check list (by default `ansible-pull.timer` and `.service` on pulling profiles, `logrotate.timer`, `systemd-tmpfiles-clean.timer`); never `start`, `stop` or `restart` | not installed, failed, or a timer that is not active |
-| Disk space | `df -P -k` of each path in the check list (`/`, `/var`, `/usr/local`, `/tmp`) | less free than `catalog_tools_diagnostics_min_free_mib` (2048 MiB) |
+| Disk space | `df -P -k` of each path in the check list (`/`, `/var`, `/usr/local`, `/tmp`) | less free than `workstation_catalog_tools_diagnostics_min_free_mib` (2048 MiB) |
 | Stale files | the SHA-256 of each file the last update recorded, against what it recorded (after a rollback: what the rollback restored) | changed or gone since the update |
-| Stale record | the last run's finish time | older than `catalog_tools_diagnostics_stale_after_days` (14) |
+| Stale record | the last run's finish time | older than `workstation_catalog_tools_diagnostics_stale_after_days` (14) |
 
 The bounds: five seconds and 64 KiB of output per program, 60 seconds for all
 version queries together, at most 64 commands, 32 services, 8 disks and 256

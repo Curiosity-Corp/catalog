@@ -27,7 +27,7 @@
         # Optional: forward to any incoming-webhook-compatible endpoint
         # (Mattermost/Slack/Teams/generic). No-op if unset — logging above
         # always happens regardless.
-        webhook_url="{{ failed_sweep_webhook_url }}"
+        webhook_url="{{ workstation_failed_sweep_webhook_url }}"
         if [ -n "$webhook_url" ]; then
           summary=$(echo "$failed" | tr '\n' '; ')
           curl -fsS -m 10 -X POST -H 'Content-Type: application/json' \

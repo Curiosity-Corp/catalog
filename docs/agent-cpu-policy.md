@@ -9,11 +9,11 @@ the desktop stutter. The `agent_cpu_policy` task group
 `agent-cpu-policy, system`) bounds the **aggregate** CPU of those processes with
 native systemd and cgroup v2 features and no custom scheduler.
 
-It is **default off** (`agent_cpu_policy_enabled: false`). Enable it per host or
+It is **default off** (`workstation_agent_cpu_policy_enabled: false`). Enable it per host or
 group, for example in `/etc/ansible/local-vars.yml` or group inventory:
 
 ```yaml
-agent_cpu_policy_enabled: true
+workstation_agent_cpu_policy_enabled: true
 ```
 
 It runs on the `desktop`, `thin-client` and `byod-kiosk` profiles on systemd
@@ -46,26 +46,26 @@ the network stack and the DNS resolver, however many agents run.
 
 The slice is per user (an unprivileged user cannot join a system slice). To keep
 the **aggregate over all users** inside the budget, the automatic quota is
-divided by the number of `dev_users`.
+divided by the number of `workstation_dev_users`.
 
 ## Variables
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `agent_cpu_policy_enabled` | `false` | Master switch; `false` also removes everything the group installed |
-| `agent_cpu_policy_quota` | `auto` | `auto`, or an explicit systemd percentage such as `800%` used as written for each user |
-| `agent_cpu_policy_share_percent` | `75` | `auto`: the share of all vCPUs the agents may use |
-| `agent_cpu_policy_reserve_cpus` | `1` | `auto`: whole CPUs always left free (matters on small machines) |
-| `agent_cpu_policy_split_across_users` | `true` | `auto`: divide the budget by `dev_users` |
-| `agent_cpu_policy_min_quota_percent` | `50` | `auto`: lower bound per user (100 = one CPU) |
-| `agent_cpu_policy_weight` | `50` | `CPUWeight` of the slice (1-10000) |
-| `agent_cpu_policy_wrapped_commands` | `[claude]` | Commands that get a shell function; plain identifiers only |
-| `agent_cpu_policy_slice` | `curiosity-agents.slice` | Slice name |
+| `workstation_agent_cpu_policy_enabled` | `false` | Master switch; `false` also removes everything the group installed |
+| `workstation_agent_cpu_policy_quota` | `auto` | `auto`, or an explicit systemd percentage such as `800%` used as written for each user |
+| `workstation_agent_cpu_policy_share_percent` | `75` | `auto`: the share of all vCPUs the agents may use |
+| `workstation_agent_cpu_policy_reserve_cpus` | `1` | `auto`: whole CPUs always left free (matters on small machines) |
+| `workstation_agent_cpu_policy_split_across_users` | `true` | `auto`: divide the budget by `workstation_dev_users` |
+| `workstation_agent_cpu_policy_min_quota_percent` | `50` | `auto`: lower bound per user (100 = one CPU) |
+| `workstation_agent_cpu_policy_weight` | `50` | `CPUWeight` of the slice (1-10000) |
+| `workstation_agent_cpu_policy_wrapped_commands` | `[claude]` | Commands that get a shell function; plain identifiers only |
+| `workstation_agent_cpu_policy_slice` | `curiosity-agents.slice` | Slice name |
 
 ### Sizing the quota (`auto`)
 
 `budget = min(vCPUs x share_percent, (vCPUs - reserve_cpus) x 100)`, divided by
-the number of `dev_users` when splitting, never below `min_quota_percent`:
+the number of `workstation_dev_users` when splitting, never below `min_quota_percent`:
 
 | vCPUs | 1 user | 2 users | 4 users |
 | ---: | ---: | ---: | ---: |
@@ -78,12 +78,12 @@ the number of `dev_users` when splitting, never below `min_quota_percent`:
 Rules of thumb for research workloads:
 
 - Interactive-heavy machine (notebooks, plotting, a remote desktop): lower
-  `agent_cpu_policy_share_percent` to 50 and keep `reserve_cpus` at 2 or more.
+  `workstation_agent_cpu_policy_share_percent` to 50 and keep `reserve_cpus` at 2 or more.
 - Batch/agent-heavy machine nobody sits at: raise the share to 90 or give an
   explicit `quota`.
 - Many accounts on few CPUs: the 50% floor can make the sum of the per-user
-  quotas exceed the budget; set `agent_cpu_policy_split_across_users: false`
-  and a lower explicit `quota` instead, or reduce `dev_users`.
+  quotas exceed the budget; set `workstation_agent_cpu_policy_split_across_users: false`
+  and a lower explicit `quota` instead, or reduce `workstation_dev_users`.
 - Work that is bursty but short (builds): the quota is enforced over 100 ms
   periods, so short bursts above the average are throttled, not queued for
   long. Raise the quota rather than the weight if builds feel slow.
@@ -99,7 +99,7 @@ curiosity-agent-run code --no-sandbox ~/work/project      # an IDE server
 curiosity-agent-run python3 -m pytest -q
 
 # Implicit: login shells read /etc/profile.d/curiosity-agent-cpu.sh, which
-# defines `claude()` (and any other agent_cpu_policy_wrapped_commands) so that
+# defines `claude()` (and any other workstation_agent_cpu_policy_wrapped_commands) so that
 # plain `claude` goes through the launcher. For bash/zsh sessions that are not
 # login shells, add one line to the rc file:
 . /etc/profile.d/curiosity-agent-cpu.sh
@@ -114,9 +114,9 @@ Long-lived services can join the slice without the launcher by adding
   `export CURIOSITY_AGENT_CPU_POLICY=off` in a shell: run outside the slice. The
   shell functions honour it too.
 - `command claude ...` bypasses the shell function for one call.
-- `agent_cpu_policy_wrapped_commands: []` keeps the slice and launcher but
+- `workstation_agent_cpu_policy_wrapped_commands: []` keeps the slice and launcher but
   installs no shell function.
-- An explicit `agent_cpu_policy_quota` per host or group for a bigger or
+- An explicit `workstation_agent_cpu_policy_quota` per host or group for a bigger or
   smaller ceiling.
 - To change the bound of a running slice for the current boot only, without an
   Ansible run: `systemctl --user set-property --runtime curiosity-agents.slice CPUQuota=1200%`.
@@ -147,7 +147,7 @@ Other things that can go wrong:
 | Some processes are not bounded | They were started outside the launcher (an IDE launched from the desktop menu, a daemon) | Start them with `curiosity-agent-run` or `Slice=` |
 | `claude` runs twice nested | Not an issue: a command already inside the slice is run directly | None |
 | A process survives a policy change | Already-running processes keep their cgroup | Restart the tool |
-| Several users each use their share | The slice is per user | Keep `agent_cpu_policy_split_across_users: true` |
+| Several users each use their share | The slice is per user | Keep `workstation_agent_cpu_policy_split_across_users: true` |
 
 Things the policy deliberately does not do: no memory, I/O or task limits, no
 killing, no priority changes to processes outside the slice, no edits to
@@ -156,10 +156,10 @@ command line.
 
 ## Safe disable
 
-1. Set `agent_cpu_policy_enabled: false` (group or host inventory) and let the
+1. Set `workstation_agent_cpu_policy_enabled: false` (group or host inventory) and let the
    next pull converge. The role removes the slice, launcher, shell functions and
    measurement tool, then runs `systemctl --user daemon-reload` for each
-   `dev_users` account that has a running manager. Nothing is restarted.
+   `workstation_dev_users` account that has a running manager. Nothing is restarted.
 2. Shells that still define `claude()` keep working: the function checks that
    `curiosity-agent-run` exists and otherwise runs the tool directly, and the
    launcher itself falls back to a plain run when the slice is gone.

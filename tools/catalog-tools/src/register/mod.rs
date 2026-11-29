@@ -24,8 +24,8 @@ use crate::yaml;
 pub const REGISTER: &str = "ci/dependency-register.yml";
 
 /// Role defaults whose entries are dependencies in their own right.
-pub const VENDOR_REPOS_VAR: &str = "apt_vendor_repos";
-pub const GITHUB_RELEASES_VAR: &str = "latest_github_repositories";
+pub const VENDOR_REPOS_VAR: &str = "workstation_apt_vendor_repos";
+pub const GITHUB_RELEASES_VAR: &str = "workstation_latest_github_repositories";
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

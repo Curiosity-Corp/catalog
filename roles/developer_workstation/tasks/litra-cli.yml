@@ -3,7 +3,7 @@
 # Logitech Litra CLI (timrogers/litra-rs)
 # =============================================================================
 # Makes Litra lightbars (for example the Litra Beam, USB 046d:c901) scriptable
-# from the command line. Included only when `litra_cli_enabled` is true, which
+# from the command line. Included only when `workstation_litra_cli_enabled` is true, which
 # defaults to the selected hardware profile's `litra_cli` flag. The matching
 # udev rule that grants hidraw access ships in the same hardware profile.
 #

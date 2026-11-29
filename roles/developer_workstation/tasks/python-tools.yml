@@ -80,10 +80,10 @@
 
 - name: Ensure the user pipx binary directory exists
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/.local/bin"
+    path: "{{ workstation_dev_user_home }}/.local/bin"
     state: directory
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0750"
   become: true
 
@@ -91,28 +91,28 @@
   ansible.builtin.include_tasks:
     file: pipx-interpreter-repair.yml
   vars:
-    pipx_repair_user: "{{ dev_user }}"
-    pipx_repair_home: "{{ dev_user_home }}"
+    pipx_repair_user: "{{ workstation_dev_user }}"
+    pipx_repair_home: "{{ workstation_dev_user_home }}"
 
 - name: Install or update uv from PyPI in the user's pipx scope
   community.general.pipx:
     name: uv
     state: latest
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
-    PATH: "/usr/local/bin:{{ dev_user_home }}/.local/bin:/usr/bin:/bin"
+    HOME: "{{ workstation_dev_user_home }}"
+    PATH: "/usr/local/bin:{{ workstation_dev_user_home }}/.local/bin:/usr/bin:/bin"
 
 - name: Install Python tools via pipx
   community.general.pipx:
     name: "{{ item }}"
     state: latest
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
-    PATH: "/usr/local/bin:{{ dev_user_home }}/.local/bin:/usr/bin:/bin"
+    HOME: "{{ workstation_dev_user_home }}"
+    PATH: "/usr/local/bin:{{ workstation_dev_user_home }}/.local/bin:/usr/bin:/bin"
   loop:
     - ruff
     - poetry

@@ -14,25 +14,25 @@ FOUNDATION = yaml.safe_load((ROLE / "tasks/update-foundation.yml").read_text())
 MANIFEST = (ROLE / "tasks/update-manifest.yml").read_text()
 
 CONTRACTS = {
-    **DEFAULTS["latest_release_contracts"],
+    **DEFAULTS["workstation_latest_release_contracts"],
     **DEFAULTS["workstation_application_contracts"],
 }
 # Contract name -> the feature flag that controls whether the app is installed.
 EXPECTED_CONDITIONS = {
-    "sunshine": "sunshine_enabled",
-    "coder": "coder_cli_enabled",
-    "aws": "cloud_clis_enabled",
-    "glab": "cloud_clis_enabled",
-    "codex": "codex_standalone_enabled",
-    "claude": "claude_native_enabled",
-    "litra": "litra_cli_enabled",
-    "bitwarden_desktop": "bitwarden_desktop_enabled",
-    "slack_desktop": "slack_desktop_enabled",
-    "jellyfin_desktop": "jellyfin_desktop_enabled",
+    "sunshine": "workstation_sunshine_enabled",
+    "coder": "workstation_coder_cli_enabled",
+    "aws": "workstation_cloud_clis_enabled",
+    "glab": "workstation_cloud_clis_enabled",
+    "codex": "workstation_codex_standalone_enabled",
+    "claude": "workstation_claude_native_enabled",
+    "litra": "workstation_litra_cli_enabled",
+    "bitwarden_desktop": "workstation_bitwarden_desktop_enabled",
+    "slack_desktop": "workstation_slack_desktop_enabled",
+    "jellyfin_desktop": "workstation_jellyfin_desktop_enabled",
 }
 # Flags derived from other configuration (a template string) rather than a
 # literal boolean; tests/test_litra_cli.py evaluates the litra expression.
-DERIVED_FLAGS = {"litra_cli_enabled"}
+DERIVED_FLAGS = {"workstation_litra_cli_enabled"}
 
 
 def _task(tasks: list[dict], name: str) -> dict:
@@ -73,7 +73,7 @@ def _definitions(contracts: dict, variables: dict) -> list[dict]:
                 **variables,
                 "workstation_update_healthcheck_definitions": out,
                 "item": {"key": key, "value": value},
-                "dev_user_home": "/home/dev",
+                "workstation_dev_user_home": "/home/dev",
             },
         )
     return out
@@ -106,16 +106,16 @@ def test_opt_in_application_contracts_name_their_feature_flag() -> None:
 def test_sunshine_condition_matches_its_install_gate() -> None:
     gates = (ROLE / "tasks/managed-updates.yml").read_text() + (ROLE / "tasks/main.yml").read_text()
     assert "streaming.yml" in gates
-    assert "sunshine_enabled | default(false)" in gates
-    assert DEFAULTS["sunshine_enabled"] is False
+    assert "workstation_sunshine_enabled | default(false)" in gates
+    assert DEFAULTS["workstation_sunshine_enabled"] is False
 
 
 def test_contract_validation_accepts_only_bare_variable_names() -> None:
     base = {"installer": "x", "verification": "y", "healthcheck": ["/bin/true"]}
     assert _contract_is_valid(base)
-    assert _contract_is_valid({**base, "enabled_when": "sunshine_enabled"})
-    assert not _contract_is_valid({**base, "enabled_when": "sunshine_enabled and other"})
-    assert not _contract_is_valid({**base, "enabled_when": "{{ sunshine_enabled }}"})
+    assert _contract_is_valid({**base, "enabled_when": "workstation_sunshine_enabled"})
+    assert not _contract_is_valid({**base, "enabled_when": "workstation_sunshine_enabled and other"})
+    assert not _contract_is_valid({**base, "enabled_when": "{{ workstation_sunshine_enabled }}"})
     assert not _contract_is_valid({**base, "enabled_when": True})
 
 

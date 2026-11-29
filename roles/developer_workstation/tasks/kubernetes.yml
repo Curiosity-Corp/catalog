@@ -280,8 +280,8 @@
   ansible.builtin.file:
     path: "/tmp/curiosity-krew-{{ _krew_latest_asset.digest | regex_replace('^sha256:', '') }}"
     state: directory
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0750"
   become: true
 
@@ -297,8 +297,8 @@
 - name: Make the verified Krew installer executable
   ansible.builtin.file:
     path: "/tmp/curiosity-krew-{{ _krew_latest_asset.digest | regex_replace('^sha256:', '') }}/krew-linux_amd64"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0755"
 
 - name: Install Krew if absent
@@ -308,11 +308,11 @@
       - install
       - krew
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
   args:
-    creates: "{{ dev_user_home }}/.krew/bin/kubectl-krew"
+    creates: "{{ workstation_dev_user_home }}/.krew/bin/kubectl-krew"
 
 - name: Remove Krew staging directory
   ansible.builtin.file:
@@ -320,22 +320,22 @@
     state: absent
 
 - name: Update Krew plugin index
-  ansible.builtin.command: "{{ dev_user_home }}/.krew/bin/kubectl-krew update"
+  ansible.builtin.command: "{{ workstation_dev_user_home }}/.krew/bin/kubectl-krew update"
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
-    PATH: "{{ dev_user_home }}/.krew/bin:{{ dev_user_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+    HOME: "{{ workstation_dev_user_home }}"
+    PATH: "{{ workstation_dev_user_home }}/.krew/bin:{{ workstation_dev_user_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
   changed_when: true
   failed_when: false
 
 - name: Update Krew itself
-  ansible.builtin.command: "{{ dev_user_home }}/.krew/bin/kubectl-krew upgrade"
+  ansible.builtin.command: "{{ workstation_dev_user_home }}/.krew/bin/kubectl-krew upgrade"
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
-    PATH: "{{ dev_user_home }}/.krew/bin:{{ dev_user_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+    HOME: "{{ workstation_dev_user_home }}"
+    PATH: "{{ workstation_dev_user_home }}/.krew/bin:{{ workstation_dev_user_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
   changed_when: true
   failed_when: false
 

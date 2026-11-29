@@ -1,6 +1,6 @@
 ---
 # =============================================================================
-# Assistive technology packages (variable: accessibility_packages)
+# Assistive technology packages (variable: workstation_accessibility_packages)
 # =============================================================================
 # Decision record 0003 (docs/decisions/0003-opt-in-assistive-technology-packages.md).
 # main.yml includes this only when the list is non-empty, on the desktop
@@ -23,7 +23,7 @@
 - name: Look up the install candidate of each assistive technology package
   ansible.builtin.command:
     argv: [apt-cache, policy, "{{ item }}"]
-  loop: "{{ accessibility_packages | unique }}"
+  loop: "{{ workstation_accessibility_packages | unique }}"
   register: _accessibility_policy
   changed_when: false
   check_mode: false
@@ -36,7 +36,7 @@
     that:
       - _accessibility_unavailable | length == 0
     fail_msg: >-
-      accessibility_packages lists {{ _accessibility_unavailable | join(', ') }}, which
+      workstation_accessibility_packages lists {{ _accessibility_unavailable | join(', ') }}, which
       the package manager cannot install on this host (no install candidate).
       {% if ansible_facts.distribution | default('') == 'Ubuntu' %}On Ubuntu,
       espeak-ng, onboard and xkbset come from the universe component: enable
@@ -52,5 +52,5 @@
 
 - name: Install the requested assistive technology packages
   ansible.builtin.apt:
-    name: "{{ accessibility_packages | unique }}"
+    name: "{{ workstation_accessibility_packages | unique }}"
     state: present

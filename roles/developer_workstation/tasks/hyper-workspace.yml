@@ -9,11 +9,11 @@
 
 - name: Add tmux configuration for hyper-workspace
   ansible.builtin.blockinfile:
-    path: "{{ dev_user_home }}/.tmux.conf"
+    path: "{{ workstation_dev_user_home }}/.tmux.conf"
     create: true
     mode: "0644"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     marker: "# {mark} ANSIBLE MANAGED: hyper-workspace tmux config"
     block: |
       # -- hyper-workspace requirements --

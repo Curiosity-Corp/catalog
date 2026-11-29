@@ -32,7 +32,7 @@ Pin a reviewed tag or commit (`v0.1.0` above) rather than a moving branch.
 ## 2. Set your variables
 
 Copy [`examples/laptop.yml`](../../examples/laptop.yml) next to your checkout,
-change `dev_user` and `dev_user_home` to your account, and keep it outside the
+change `workstation_dev_user` and `workstation_dev_user_home` to your account, and keep it outside the
 repository if it will ever hold anything personal:
 
 ```bash
@@ -43,10 +43,10 @@ What the example switches off and why:
 
 | Variable | Value | Reason |
 | --- | --- | --- |
-| `cloud_clis_enabled` | `false` | Skips the Azure, AWS and GitLab CLI baseline |
-| `bitwarden_browser_extensions_enabled`, `bitwarden_desktop_enabled` | `false` | No forced password-manager install |
-| `coder_cli_enabled`, `keycloak_sso_enabled`, `ziti_enabled` | `false` | No organization services (already the default) |
-| `sunshine_enabled`, `profile_cleanup_enabled`, `tmp_hygiene_enabled` | `false` | No streaming and no automatic cleanup (already the default) |
+| `workstation_cloud_clis_enabled` | `false` | Skips the Azure, AWS and GitLab CLI baseline |
+| `workstation_bitwarden_browser_extensions_enabled`, `workstation_bitwarden_desktop_enabled` | `false` | No forced password-manager install |
+| `workstation_coder_cli_enabled`, `workstation_keycloak_sso_enabled`, `workstation_ziti_enabled` | `false` | No organization services (already the default) |
+| `workstation_sunshine_enabled`, `workstation_profile_cleanup_enabled`, `workstation_tmp_hygiene_enabled` | `false` | No streaming and no automatic cleanup (already the default) |
 
 `workstation_update_ring: general` makes the laptop wait 24 hours after an
 upstream release is published before it installs it
@@ -134,8 +134,8 @@ your own backups for those.
 | Symptom | Cause and fix |
 | --- | --- |
 | `This role must run as root` | Run with `--become`, or `sudo -E env "PATH=$PATH" ansible-playbook ...` |
-| **Verify the managed user exists** fails with `One or more supplied key could not be found in the database` | `dev_user` (or a `dev_users` name) is not an account on this laptop. Create the account, or set `dev_user` and `dev_user_home` in `laptop-vars.yml` to your own |
-| `Home directory <path> does not exist for user <name>` | Set `dev_user_home` to the account's real home directory |
+| **Verify the managed user exists** fails with `One or more supplied key could not be found in the database` | `workstation_dev_user` (or a `workstation_dev_users` name) is not an account on this laptop. Create the account, or set `workstation_dev_user` and `workstation_dev_user_home` in `laptop-vars.yml` to your own |
+| `Home directory <path> does not exist for user <name>` | Set `workstation_dev_user_home` to the account's real home directory |
 | `Could not resolve a current upstream release for <tool>` | No network, a proxy, or a GitHub rate limit. The role refuses to install a stale or unverified binary. Retry later, or see [restricted networks](restricted-networks.md). Export `GITHUB_TOKEN` to raise the rate limit and never commit it |
 | `GitHub returned no SHA-256 asset digests` | Same family: the run stops rather than install an artifact without a digest |
 | The run says the ring is "holding the newest upstream release(s)" | Working as designed for `early` and `general`; nothing was installed for those tools and the run still succeeds |
@@ -156,7 +156,7 @@ sudo systemctl disable --now ansible-pull.timer   # only exists if the ansible-p
 
 The example's tag list does not include `ansible-pull`, so the nightly timer is
 not installed. A full run with no `--tags` on a `desktop` machine does install
-it; it pulls `ansible_pull_repo` (public GitHub `main` by default) every night.
+it; it pulls `workstation_ansible_pull_repo` (public GitHub `main` by default) every night.
 
 To go back to the previous state, restore the VM snapshot or backup. To remove
 individual leftovers by hand:

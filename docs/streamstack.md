@@ -38,7 +38,7 @@ git subtree pull --prefix roles/developer_workstation/files/streamstack \
 
 The vendored copy is held at 0.0.32, the last release with the Python app and
 the `packaging/bin` launchers this install runs. 0.0.33 and later are Rust-only
-and come through the signed apt repository instead (`streamstack_source: apt`,
+and come through the signed apt repository instead (`workstation_streamstack_source: apt`,
 catalog#183). This hold expires on 2027-02-28 or when catalog#183 retires the
 vendored install, whichever comes first.
 
@@ -48,7 +48,7 @@ vendored install, whichever comes first.
 with a host-local variable in `/etc/ansible/local-vars.yml`:
 
 ```yaml
-streamstack_enabled: true
+workstation_streamstack_enabled: true
 ```
 
 The next `ansible-pull` run (or `ansible-playbook --tags streamstack`)
@@ -61,12 +61,12 @@ installs:
 | v4l-utils, qv4l2, guvcview | camera formats and UVC controls (exposure, white balance) |
 | gphoto2, ffmpeg | Canon live view bridge, `ffplay` previews |
 | StreamStack | `/usr/local/lib/streamstack`, with `streamstack`, `streamstack-auto`, `streamstack-console` and `streamstack-tray` in `/usr/local/bin` |
-| `streamstack-console.service` | a user service that runs the Console without a window for the accounts in `streamstack_console_users` (default `[mrh]`): it hosts the native video engine, the only writer of `/dev/video43`, and starts the voice chain, so both exist at login |
+| `streamstack-console.service` | a user service that runs the Console without a window for the accounts in `workstation_streamstack_console_users` (default `[mrh]`): it hosts the native video engine, the only writer of `/dev/video43`, and starts the voice chain, so both exist at login |
 | `streamstack-camera-publish.service` | a one-shot user service after the Console: `streamstack camera-publish` restarts WirePlumber once so PipeWire (Firefox, the camera portal) lists StreamStack Camera, which WirePlumber probed at boot before anything fed it; it never runs while an app holds the camera or captures audio |
 | `curiosity-streamstack-console-restart` | the call-safe Console restart (catalog#137). When a catalog run replaces the StreamStack package it restarts `streamstack-console.service` at once if no call is on. A call is on when a call app (Teams, Zoom, Edge, Chrome, Brave, Firefox and the rest StreamStack's `callstate` knows) holds the camera or captures the microphone, or when that cannot be read. During a call the run defers instead: it writes `$XDG_RUNTIME_DIR/streamstack/console-restart-pending`, starts the user timer `curiosity-streamstack-console-restart.timer`, and reports the deferral. Once a minute the timer checks again, restarts the Console once two looks a few seconds apart find no call, then removes the marker and stops itself. Read the decisions with `journalctl --user -t curiosity-streamstack-console-restart`. A new login starts the new Console anyway. |
 
 A host that still has OBS Studio, Easy Effects or the obs-backgroundremoval
-plugin from an earlier role release gets them removed (`streamstack_retired_packages`,
+plugin from an earlier role release gets them removed (`workstation_streamstack_retired_packages`,
 packages only: users' own settings stay in their homes) and the Easy Effects
 autostart entry deleted; the role stops a running Easy Effects only after the
 Console has started the voice chain. Run it between calls: the program camera
@@ -81,8 +81,8 @@ that flag and only while something is feeding it.
 
 The raw camera node (`video42`, the Canon bridge's output and the engine's input) used to be called "Canon EOS 50D", and
 Firefox and Chromium listed it next to StreamStack Camera. Firefox and Chromium list any fed capture node whatever its
-name, so the role names it for what it is: `streamstack_camera_card_label` (default `StreamStack RAW - not for calls`,
-31 characters at most) goes into `/etc/modprobe.d/curiosity-streamstack-v4l2loopback.conf`. `streamstack_camera_label`
+name, so the role names it for what it is: `workstation_streamstack_camera_card_label` (default `StreamStack RAW - not for calls`,
+31 characters at most) goes into `/etc/modprobe.d/curiosity-streamstack-v4l2loopback.conf`. `workstation_streamstack_camera_label`
 (`Canon EOS 50D`) stays the camera's name inside StreamStack.
 
 A card name only changes when v4l2loopback reloads, and **the role never reloads it**. A catalog run calls the bring-up
@@ -102,27 +102,27 @@ runs this in a planned window:
 
 The same steps, with the evidence for what hides a node, are in StreamStack's `docs/camera-delivery.md`.
 
-Role variables map onto the app's settings file: `streamstack_microphone` is
-`STREAMSTACK_MICROPHONE`, `streamstack_auto_backend` is
+Role variables map onto the app's settings file: `workstation_streamstack_microphone` is
+`STREAMSTACK_MICROPHONE`, `workstation_streamstack_auto_backend` is
 `STREAMSTACK_AUTO_BACKEND`, and so on (see the app README's Configuration
 table). Users can override any of them in
 `~/.config/streamstack/streamstack.env`.
 
 ## Install from the apt repository
 
-By default the role installs the vendored release above (`streamstack_source: vendored`), and
+By default the role installs the vendored release above (`workstation_streamstack_source: vendored`), and
 a host that sets nothing else is converged exactly as before. A host can instead take the native
 StreamStack build from StreamStack's signed apt repository (catalog#183): one `host_vars` line,
-`streamstack_source: apt`, plus the GitLab host that serves the repository.
+`workstation_streamstack_source: apt`, plus the GitLab host that serves the repository.
 
 ```yaml
-streamstack_source: apt
-streamstack_apt_gitlab_host: <gitlab host>
-# streamstack_apt_release: "0.0.33"   # the default; the package is pinned to it
+workstation_streamstack_source: apt
+workstation_streamstack_apt_gitlab_host: <gitlab host>
+# workstation_streamstack_apt_release: "0.0.33"   # the default; the package is pinned to it
 ```
 
 The repository is a flat apt repository in the StreamStack project's GitLab Generic Package
-Registry (`streamstack_apt_project_id`, default `2122`; `streamstack_apt_repo_url` builds the URL),
+Registry (`workstation_streamstack_apt_project_id`, default `2122`; `workstation_streamstack_apt_repo_url` builds the URL),
 readable only with a read-only deploy token (`read_package_registry`). Give each host the token
 once, before its first apt run, as an operator logged in to Azure:
 
@@ -141,9 +141,9 @@ On an apt host the role:
 
 | Step | What |
 | --- | --- |
-| signing key | copies `files/streamstack-apt-public.gpg` to `/etc/apt/keyrings/streamstack.gpg` (`streamstack_apt_keyring`); `tests/test_streamstack_apt.py` proves it is StreamStack's `packaging/apt-public.asc`, one primary key, fingerprint `F3AA4E82E815D695089DB4D2456BDF83CAB0C1E8` (`packaging/apt-public.fingerprint`) |
+| signing key | copies `files/streamstack-apt-public.gpg` to `/etc/apt/keyrings/streamstack.gpg` (`workstation_streamstack_apt_keyring`); `tests/test_streamstack_apt.py` proves it is StreamStack's `packaging/apt-public.asc`, one primary key, fingerprint `F3AA4E82E815D695089DB4D2456BDF83CAB0C1E8` (`packaging/apt-public.fingerprint`) |
 | source | `/etc/apt/sources.list.d/streamstack.list`, `deb [signed-by=/etc/apt/keyrings/streamstack.gpg] <repository> ./` |
-| package | `apt install streamstack=<streamstack_apt_release>` (downgrades allowed, so the pin wins); the cache is refreshed only when the version is unknown or the source or key changed |
+| package | `apt install streamstack=<workstation_streamstack_apt_release>` (downgrades allowed, so the pin wins); the cache is refreshed only when the version is unknown or the source or key changed |
 | vendored install | removes `/usr/local/lib/streamstack`, every `/usr/local/bin/streamstack*` launcher and the vendored icons |
 | package files | installs no udev rule, modules-load file, WirePlumber drop-in, packaged user unit (audio chain, auto, lights, Canon), icon, menu or panel entry of its own: the package ships them. The role removes the copies the vendored release left in `/etc/systemd/user` and the vendored WirePlumber drop-ins (once, before the package first installs, so dpkg puts its own conffile in place), and masks the package's `/usr/lib/modprobe.d/streamstack-v4l2loopback.conf` with an empty file of the same name in `/etc/modprobe.d` so the role's loopback options stay the only ones |
 | kept | the loopback nodes and options, udev access, `/etc/streamstack/streamstack.env`, the Console, camera publish and deck user units (pointing at `/usr/bin/streamstack`), the Canon bridge, auto mode and lights links (now to `/usr/lib/systemd/user`), the panel icon autostart (a link to the package's entry) and per-user seeding |
@@ -199,7 +199,7 @@ execp_rclick_command = streamstack-tray --menu
 execp_mclick_command = streamstack preview canon
 ```
 
-`streamstack_tray_autostart: true` also starts it as a system tray icon (red:
+`workstation_streamstack_tray_autostart: true` also starts it as a system tray icon (red:
 graded camera live, green: raw camera, amber: needs attention). It is off by
 default because some tint2 builds crash when a GTK status icon docks.
 
@@ -230,7 +230,7 @@ away on the Console's Audio page (EQ band 0 is bass, band 3 is air).
 | StreamStack Voice Deep | pitch down 2 semitones, extra body |
 | StreamStack Voice Minimal | only high-pass, gentle compression and the limiter |
 
-Set the preset every session starts with through `streamstack_voice_preset`.
+Set the preset every session starts with through `workstation_streamstack_voice_preset`.
 Your own tweaks are never overwritten by the role; the first `streamstack setup`
 imports an Easy Effects voice preset you had saved, and `streamstack setup --force`
 restores the shipped defaults.
@@ -269,14 +269,14 @@ streamstack auto off
 ```
 
 A local loop keeps exposure (metering the face once Claude has found it) and
-microphone gain right every `streamstack_auto_interval` seconds; every
-`streamstack_auto_ai_interval` seconds one still of the graded camera (never
+microphone gain right every `workstation_streamstack_auto_interval` seconds; every
+`workstation_streamstack_auto_ai_interval` seconds one still of the graded camera (never
 audio) and the measured statistics go to Claude, whose bounded,
 schema-validated proposal is ramped in. The default `claude-cli` backend runs
 the signed-in Claude Code CLI restricted to reading that one still, so passes
 use the person's Claude subscription; `api` uses `ANTHROPIC_API_KEY` from a
 mode-600 `~/.config/streamstack/auto.env`; `local` never calls Claude.
-`streamstack_auto_autostart: true` starts it at every login.
+`workstation_streamstack_auto_autostart: true` starts it at every login.
 
 The limits, what leaves the host and the backends are documented in the app's
 [docs/auto-mode.md](../roles/developer_workstation/files/streamstack/docs/auto-mode.md).
@@ -286,7 +286,7 @@ The limits, what leaves the host and the backends are documented in the app's
 `streamstack-lights.service` (a user service in `/etc/systemd/user`) switches
 the Litra lights on while any app uses the camera, off after a grace period,
 and sets brightness and colour temperature by time of day. It starts at every
-desktop login while `streamstack_lights_autostart` is true (the default); each
+desktop login while `workstation_streamstack_lights_autostart` is true (the default); each
 person tunes it on the Console's Lighting page, and only the person at the
 active seat can reach the light. See the app's
 [docs/lighting.md](../roles/developer_workstation/files/streamstack/docs/lighting.md).
@@ -298,9 +298,9 @@ for Greenwich. For the exact sunrise and sunset, also set where the property is
 (host_vars or a host-local override):
 
 ```yaml
-streamstack_property: "Main office"
-streamstack_latitude: "40.7128"    # decimal degrees, north positive
-streamstack_longitude: "-74.0060"  # decimal degrees, east positive
+workstation_streamstack_property: "Main office"
+workstation_streamstack_latitude: "40.7128"    # decimal degrees, north positive
+workstation_streamstack_longitude: "-74.0060"  # decimal degrees, east positive
 ```
 
 ## Laptops: graded or raw
@@ -315,7 +315,7 @@ can make the fan, the call and the picture stutter under load.
   Style, Kelvin white balance and fixed exposure cost nothing.
 - Keep the studio for calls that need a LUT, framing or background blur.
 - Match the engine's canvas to the camera instead of upscaling, for example
-  `streamstack_width: 1280`, `streamstack_height: 720`, `streamstack_fps: 20`
+  `workstation_streamstack_width: 1280`, `workstation_streamstack_height: 720`, `workstation_streamstack_fps: 20`
   for a 720p20 PTP feed.
 - Each stage is also one more thing that can stop mid-call: if the Console
   exits, the StreamStack Camera disappears from Teams (the user service restarts it). The raw camera has fewer moving
@@ -348,12 +348,12 @@ zoom.us/test) before anything important.
 
 ## Canon bridge
 
-`streamstack_canon_bridge: gphoto2` (default) streams live view through
+`workstation_streamstack_canon_bridge: gphoto2` (default) streams live view through
 `gphoto2 --capture-movie | ffmpeg`, cropped to 16:9 at the configured size and
-frame rate. Set `streamstack_canon_bridge: command` and
-`streamstack_canon_bridge_command` to use another tool (for example a PTP tool
+frame rate. Set `workstation_streamstack_canon_bridge: command` and
+`workstation_streamstack_canon_bridge_command` to use another tool (for example a PTP tool
 that also controls exposure); it runs with `STREAMSTACK_CAMERA_DEVICE` set.
-`streamstack_canon_bridge: none` is for HDMI-only cameras through the Cam
+`workstation_streamstack_canon_bridge: none` is for HDMI-only cameras through the Cam
 Link.
 
 ### A camera another tool already owns
@@ -363,10 +363,10 @@ Some hosts already have a service that owns the Canon (its own
 node). Adopt that camera instead of replacing it:
 
 ```yaml
-streamstack_enabled: true
-streamstack_camera_external: true
-streamstack_camera_video_nr: 10              # the node that tool feeds
-streamstack_camera_label: Canon EOS 50D Webcam
+workstation_streamstack_enabled: true
+workstation_streamstack_camera_external: true
+workstation_streamstack_camera_video_nr: 10              # the node that tool feeds
+workstation_streamstack_camera_label: Canon EOS 50D Webcam
 ```
 
 StreamStack then writes no module options (and removes its own), never
@@ -375,7 +375,7 @@ reloads the module, runs no Canon bridge, and only adds its program node
 reads the adopted node like any other camera.
 
 The bridge is the `streamstack-canon` user service. `streamstack studio`
-starts it; set `streamstack_canon_bridge_autostart: true` to start it at
+starts it; set `workstation_streamstack_canon_bridge_autostart: true` to start it at
 login.
 
 ## AI helper dependencies
@@ -387,8 +387,8 @@ System page).
 
 | Group | Variable (default) | Tag | What it installs |
 |---|---|---|---|
-| Auto-framing and blur | `streamstack_framing_enabled` (`true`) | `streamstack-framing` | `python3-numpy`, `python3-opencv`, `python3-packaging`, `python3-pip`; the OpenVINO runtime and `openvino-telemetry` from pinned, checksummed wheels installed with `pip --target /usr/local/lib/streamstack` (the one directory the isolated `python3 -I` launcher adds; Ubuntu has no OpenVINO package and PEP 668 blocks system pip); and, per user in `dev_users`, the YuNet face model in `~/.local/share/streamstack/models/` (commit-pinned URL, sha256 checked, the same file `streamstack framing --fetch` verifies). |
-| Noise remover | `streamstack_deepfilter_enabled` (`true`) | `streamstack-deepfilter` | `libdeep_filter_ladspa.so` from [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) (MIT or Apache-2.0), the upstream x86_64 release asset pinned by version and sha256 (`streamstack_deepfilter_*`), installed to `/usr/local/lib/ladspa/`, one of the directories the voice chain searches; Ubuntu does not ship it. The release is recorded in `/usr/local/share/streamstack/libdeep_filter_ladspa.release`; a newer or unrecorded library is left alone. Nothing is restarted: the voice chain loads the library when it starts. |
+| Auto-framing and blur | `workstation_streamstack_framing_enabled` (`true`) | `streamstack-framing` | `python3-numpy`, `python3-opencv`, `python3-packaging`, `python3-pip`; the OpenVINO runtime and `openvino-telemetry` from pinned, checksummed wheels installed with `pip --target /usr/local/lib/streamstack` (the one directory the isolated `python3 -I` launcher adds; Ubuntu has no OpenVINO package and PEP 668 blocks system pip); and, per user in `workstation_dev_users`, the YuNet face model in `~/.local/share/streamstack/models/` (commit-pinned URL, sha256 checked, the same file `streamstack framing --fetch` verifies). |
+| Noise remover | `workstation_streamstack_deepfilter_enabled` (`true`) | `streamstack-deepfilter` | `libdeep_filter_ladspa.so` from [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) (MIT or Apache-2.0), the upstream x86_64 release asset pinned by version and sha256 (`streamstack_deepfilter_*`), installed to `/usr/local/lib/ladspa/`, one of the directories the voice chain searches; Ubuntu does not ship it. The release is recorded in `/usr/local/share/streamstack/libdeep_filter_ladspa.release`; a newer or unrecorded library is left alone. Nothing is restarted: the voice chain loads the library when it starts. |
 
 The Intel GPU compute runtime (`intel-opencl-icd`, `libze-intel-gpu1`,
 `libze1`, `libigdgmm12`, `ocl-icd-libopencl1`) is installed, and the desktop
@@ -414,7 +414,7 @@ re-downloads, verifies the checksum, and replaces the old version.
 
 ## Low latency
 
-`streamstack_low_latency` (default `true` on StreamStack hosts) applies
+`workstation_streamstack_low_latency` (default `true` on StreamStack hosts) applies
 `tasks/streamstack-low-latency.yml`. Every rule matches by USB id, PipeWire
 node name or detected GPU, so a property with a Focusrite Scarlett 2i2 instead
 of the Wave XLR, or without the Arc card, gets only what applies and nothing
@@ -423,7 +423,7 @@ WirePlumber pick the files up the next time they start (log out and in, or
 `systemctl --user restart pipewire wireplumber pipewire-pulse` between calls).
 
 Apply only this part: `ansible-playbook playbooks/site.yml --tags streamstack-low-latency`
-(with the host's usual `-e workstation_profile=desktop -e hardware_profile=...`).
+(with the host's usual `-e workstation_profile=desktop -e workstation_hardware_profile=...`).
 
 ### Audio clock and interface
 
@@ -440,10 +440,10 @@ Apply only this part: `ansible-playbook playbooks/site.yml --tags streamstack-lo
 Files: `/etc/pipewire/pipewire.conf.d/50-curiosity-streamstack-low-latency.conf`,
 `/etc/pipewire/pipewire-pulse.conf.d/50-...conf` and
 `/etc/wireplumber/wireplumber.conf.d/50-curiosity-streamstack-alsa.conf`.
-Override with `streamstack_audio_rate`, `_quantum`, `_min_quantum`,
+Override with `workstation_streamstack_audio_rate`, `_quantum`, `_min_quantum`,
 `_max_quantum`, `_period_size`, `_headroom` and `_node_patterns` (anchored
 regexes on the node name), or with a later-sorting drop-in of your own. If a
-property hears crackles, raise `streamstack_audio_headroom` first, then the
+property hears crackles, raise `workstation_streamstack_audio_headroom` first, then the
 quantum; verify with `pw-top` (ERR column) or `pw-metadata -n settings`.
 
 ### One WirePlumber per studio card
@@ -461,10 +461,10 @@ WirePlumber 0.5 has no seat or logind switch for the ALSA monitor (only the
 bluez monitor has `monitor.bluez.seat-monitoring`; checked in
 `/usr/share/wireplumber/wireplumber.conf`), so the role switches the device
 monitors off for the other users instead (StreamStack #127, ADR 0007; owner
-decision 2026-11-01). Every `dev_users` account that is not in
-`streamstack_audio_owner_users` (default `mrh`) gets
+decision 2026-11-01). Every `workstation_dev_users` account that is not in
+`workstation_streamstack_audio_owner_users` (default `mrh`) gets
 `~/.config/wireplumber/wireplumber.conf.d/90-streamstack-seat-guest.conf`
-(`streamstack_seat_guest_dropin`), which sets `hardware.audio`,
+(`workstation_streamstack_seat_guest_dropin`), which sets `hardware.audio`,
 `hardware.video-capture`, `monitor.alsa`, `monitor.alsa-midi`, `monitor.v4l2`
 and `monitor.libcamera` to `disabled` in the `main` profile. That user's
 PipeWire and WirePlumber keep running (filter-chains, anything not on hardware)
@@ -476,13 +476,13 @@ control config loaded `monitors/alsa.lua`, `alsa-midi.lua`, `v4l2/*` and
 `libcamera/*`; with the drop-in only the bluez monitors loaded.
 
 For each such user the role also writes a root-owned marker
-`/etc/streamstack/seat-guarded.d/<user>` (`streamstack_seat_marker_dir`) with
+`/etc/streamstack/seat-guarded.d/<user>` (`workstation_streamstack_seat_marker_dir`) with
 the drop-in's name and checksum. `streamstack doctor` cannot read another
 user's home, so it reads the marker to report the policy as satisfied, and
 compares the marker's mtime with that user's WirePlumber start time to say
 whether the WirePlumber still has to be restarted.
 
-- `streamstack_audio_exclusive: false` removes the drop-ins and markers again.
+- `workstation_streamstack_audio_exclusive: false` removes the drop-ins and markers again.
 - The retired per-card rule `50-curiosity-streamstack-exclusive-audio.conf` is
   removed from every account on each run.
 - Accounts that are not on the host are skipped, and nothing is applied when no
@@ -502,7 +502,7 @@ and WirePlumber then ignores the whole file ("section 'monitor.alsa.rules' has
 no value"): the period and keep-awake rules in
 `50-curiosity-streamstack-alsa.conf` were silently not applied from at least
 2026-10-24 to 2026-10-27. Write a literal dot as `[.]` in
-`streamstack_audio_node_patterns`; the
+`workstation_streamstack_audio_node_patterns`; the
 role refuses patterns with a backslash or quote, and
 `tests/test_streamstack_low_latency.py` renders both drop-ins and validates them
 (with `spa-json-dump` from PipeWire when it is installed). Check a live host
@@ -521,14 +521,14 @@ who has that unit, the role writes
 `always`): a bridge stopped by hand or by SIGINT stays stopped, and an unplugged
 camera costs at most one start attempt a minute. The running bridge is not
 restarted; the drop-in applies at the next `systemctl --user daemon-reload` or
-login. Switch off with `streamstack_canonctl_webcam_resilience: false`.
+login. Switch off with `workstation_streamstack_canonctl_webcam_resilience: false`.
 
 ### Realtime
 
 `rtkit` is installed and the `audio` group gets `rtprio 95`, `memlock
 unlimited` and `nice -19` (`/etc/security/limits.d/95-curiosity-streamstack-realtime.conf`).
 The `pipewire` package already ships the equivalent for the `pipewire` group.
-Managed users (`dev_users`) that exist on the host join `audio`; the role never
+Managed users (`workstation_dev_users`) that exist on the host join `audio`; the role never
 creates an account. Group membership and limits apply at the next login.
 
 ### USB power
@@ -537,16 +537,16 @@ creates an account. Group membership and limits apply at the next login.
 `power/control=on` (no autosuspend) for Focusrite `1235:*`, Elgato Wave XLR
 `0fd9:007d`, Cam Link 4K `0fd9:0066` and Canon `04a9:*`, and the role writes
 the same value to devices that are plugged in now. It replays no udev events,
-so nothing rebinds or re-enumerates. Edit `streamstack_usb_no_autosuspend_ids`
+so nothing rebinds or re-enumerates. Edit `workstation_streamstack_usb_no_autosuspend_ids`
 to change the list.
 
 ### Intel Arc media stack
 
 On a host with an Intel GPU the role keeps these current from the Ubuntu
-archive (`streamstack_media_package_state: latest`; `present` stops upgrades):
+archive (`workstation_streamstack_media_package_state: latest`; `present` stops upgrades):
 `linux-firmware` (GuC/HuC), `intel-media-va-driver` (iHD), `libvpl2`,
 `libmfx-gen1.2` (the oneVPL GPU runtime), `vainfo`, `intel-gpu-tools`,
-`intel-opencl-icd` and `libze-intel-gpu1`. Set `streamstack_intel_media_non_free: true`
+`intel-opencl-icd` and `libze-intel-gpu1`. Set `workstation_streamstack_intel_media_non_free: true`
 for `intel-media-va-driver-non-free` (HEVC encode, VC-1 decode; it replaces the
 free build). Check with `vainfo` and `clinfo`. i915 stays the driver:
 the `xe` module is installed on Ubuntu 26.04 but the Arc A380 is bound to
@@ -573,7 +573,7 @@ The desktop `performance_mode` hardware-profile flag already selects
 power-profiles-daemon's `performance` profile (reversible with
 `powerprofilesctl set balanced`); nothing more is added. The stock kernel is
 `PREEMPT_DYNAMIC` with `PREEMPT_LAZY`, `HZ=1000` and `NO_HZ_FULL`, which is
-already low latency. `streamstack_kernel_args: [threadirqs, preempt=full]`
+already low latency. `workstation_streamstack_kernel_args: [threadirqs, preempt=full]`
 opts in to extra arguments through
 `/etc/default/grub.d/93-curiosity-streamstack.cfg` (appended to the existing
 line, `update-grub` run, active after a reboot); an empty list removes the file.
@@ -591,7 +591,7 @@ v4l2loopback releases; Ubuntu 26.04 package archive.
   another `/etc/modprobe.d/*.conf` sets v4l2loopback options (the role warns
   about these). Remove that file and its service, then reboot.
 - Only one account may feed `/dev/video43`. The Console service therefore runs
-  for `streamstack_console_users` only (default `mrh`); a second logged-in
+  for `workstation_streamstack_console_users` only (default `mrh`); a second logged-in
   account opens the raw camera or starts its own Console on demand.
 - An open camera keeps the module loaded, so a changed device layout applies
   at the next reboot rather than in the middle of a call.

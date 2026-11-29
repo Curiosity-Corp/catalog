@@ -8,8 +8,8 @@ tunnel starts, not only when Ansible happens to run (Curiosity-Corp/catalog#1).
 
 ## Private hostnames stay host-local
 
-The public defaults name no host: `ziti_etc_hosts_pins` and `ziti_intercept_domains` are
-empty, and so are `ziti_health_check_probe_hosts` and `ziti_health_check_identities`.
+The public defaults name no host: `workstation_ziti_etc_hosts_pins` and `workstation_ziti_intercept_domains` are
+empty, and so are `workstation_ziti_health_check_probe_hosts` and `workstation_ziti_health_check_identities`.
 Set your pins only where the machine that needs them is configured:
 
 - `host_vars/<host>.yml` or `group_vars/<group>.yml` of a **private** inventory,
@@ -23,34 +23,34 @@ the list into `/etc/curiosity/ziti-pins.env` on the host itself (mode 0644, host
 
 ## What the role installs
 
-With `ziti_enabled: true` and a non-empty `ziti_etc_hosts_pins`:
+With `workstation_ziti_enabled: true` and a non-empty `workstation_ziti_etc_hosts_pins`:
 
 | Piece | Path | Purpose |
 | --- | --- | --- |
-| Helper | `/usr/local/sbin/curiosity-ziti-pins` (`ziti_pin_script_path`) | `refresh`, `invalidate`, `check`; edits only the marked `ANSIBLE MANAGED BLOCK: Ziti DNS pins` block |
-| Pin list | `/etc/curiosity/ziti-pins.env` (`ziti_pin_env_path`) | host-local names and resolver |
-| Service | `/etc/systemd/system/curiosity-ziti-pins.service` | oneshot, `After=` the tunnel unit, `refresh --wait ziti_pin_wait` |
-| Drop-in | `/etc/systemd/system/<ziti_service_name>.d/20-curiosity-ziti-pins.conf` | `ExecStartPost=-systemctl --no-block restart curiosity-ziti-pins.service` |
+| Helper | `/usr/local/sbin/curiosity-ziti-pins` (`workstation_ziti_pin_script_path`) | `refresh`, `invalidate`, `check`; edits only the marked `ANSIBLE MANAGED BLOCK: Ziti DNS pins` block |
+| Pin list | `/etc/curiosity/ziti-pins.env` (`workstation_ziti_pin_env_path`) | host-local names and resolver |
+| Service | `/etc/systemd/system/curiosity-ziti-pins.service` | oneshot, `After=` the tunnel unit, `refresh --wait workstation_ziti_pin_wait` |
+| Drop-in | `/etc/systemd/system/<workstation_ziti_service_name>.d/20-curiosity-ziti-pins.conf` | `ExecStartPost=-systemctl --no-block restart curiosity-ziti-pins.service` |
 
 Every start of the tunnel unit, including systemd's automatic restart after a crash,
 runs the drop-in, which starts the service. The service:
 
-1. resolves each pin against the tunnel's own resolver (`ziti_pin_resolver`, `100.64.0.2`),
+1. resolves each pin against the tunnel's own resolver (`workstation_ziti_pin_resolver`, `100.64.0.2`),
 2. **removes at once any pin the resolver cannot answer**, because a missing pin falls
    back to ordinary DNS and fails visibly, while a stale one reaches the wrong service,
-3. keeps polling for up to `ziti_pin_wait` seconds (default 120) while the identities
+3. keeps polling for up to `workstation_ziti_pin_wait` seconds (default 120) while the identities
    load, adding each pin as soon as it resolves,
 4. accepts only addresses in `100.64.0.0/10`.
 
 It never delays or fails the tunnel (`--no-block`, `-` prefix, no `Before=`), never
 restarts it, and the role never restarts it for this change: the drop-in is read at the
 tunnel's next start, so live ssh sessions riding it are not closed. The Ansible run also
-does one refresh pass itself, and an emptied `ziti_etc_hosts_pins` removes the block, the
+does one refresh pass itself, and an emptied `workstation_ziti_etc_hosts_pins` removes the block, the
 helper, the list and the hooks.
 
 ## Unit name and opt-out
 
-`ziti_service_name` (default `ziti-edge-tunnel.service`) names the tunnel unit for the
+`workstation_ziti_service_name` (default `ziti-edge-tunnel.service`) names the tunnel unit for the
 drop-in, the service ordering, the health check and the split-DNS drop-ins. It must be
 the full unit name with its `.service` suffix (systemd reads `<name>.d` drop-ins only
 under that name), and the configuration validation stops the run before any change when
@@ -61,12 +61,12 @@ To keep a tunnel unit (for example an operator-managed identity unit) free of th
 role's drop-in, set in that host's vars:
 
 ```yaml
-ziti_pin_lifecycle_enabled: false
+workstation_ziti_pin_lifecycle_enabled: false
 ```
 
 The role then deletes only its own `20-curiosity-ziti-pins.conf` and
 `curiosity-ziti-pins.service`, restarts nothing, and still refreshes the pins during each
-run (so pins can again go stale between runs, as before). `ziti_manage_service: false`
+run (so pins can again go stale between runs, as before). `workstation_ziti_manage_service: false`
 separately stops the role from enabling or starting the unit. A masked unit is skipped,
 not fought.
 
@@ -96,8 +96,8 @@ $H check            # exit 0 = no drift, 1 = drift
 
 # Cause a reallocation in a maintenance window, from a console (not over ssh through
 # Ziti, which this closes):
-#   systemctl restart <ziti_service_name>
-# Without the lifecycle hook (ziti_pin_lifecycle_enabled: false) `check` now reports
+#   systemctl restart <workstation_ziti_service_name>
+# Without the lifecycle hook (workstation_ziti_pin_lifecycle_enabled: false) `check` now reports
 # the stale pins; they stay until the next Ansible run.
 
 # AFTER (hook installed): wait for the service, then compare.

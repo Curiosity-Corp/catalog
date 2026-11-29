@@ -1,15 +1,39 @@
 ---
-# Collection-scoped variable names (catalog#32, decision 0008,
-# docs/variable-names.md): a renamed variable resolves the new name first, then
-# the old one, then the default, and the role warns while the old name is set.
+# Collection-scoped variable names (catalog#32, catalog#188, decisions 0008 and
+# 0010, docs/variable-names.md): a renamed variable resolves the new name first,
+# then the old one (carried over to the new name while the new name keeps its
+# default), then the default, and the role warns while the old name is set.
 # Each play sets play variables, which rank above the role's defaults as host
 # and group variables do, includes the role's tasks/deprecated-variables.yml and
 # checks the result. scripts/config_validation_check.sh runs it in the
 # config-validation CI job. It needs no root, writes nothing and never targets
 # a real host or inventory.
+#
+# A set_fact stays on its host for the rest of the run, so a value one play
+# carries over would leak into the next. Each play therefore runs on its own
+# in-memory host, added by the first play and run locally.
+
+- name: Add one local host per case
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Add the case hosts
+      ansible.builtin.add_host:
+        name: "varnames_{{ item }}"
+        ansible_connection: local
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
+      loop:
+        - neither
+        - old_only
+        - new_only
+        - both_differ
+        - both_same
+        - old_list_profile
+        - new_at_default
 
 - name: "Neither name set: the default applies and nothing is deprecated"
-  hosts: localhost
+  hosts: varnames_neither
   connection: local
   gather_facts: false
   tasks:
@@ -31,7 +55,7 @@
         quiet: true
 
 - name: "Only the old names set: they still apply, with a warning each"
-  hosts: localhost
+  hosts: varnames_old_only
   connection: local
   gather_facts: false
   vars:
@@ -52,6 +76,7 @@
           - workstation_logrotate_rotate_count | int == 7
           - workstation_deprecated_variables_in_use | map(attribute='old') | sort == ['logrotate_maxsize', 'rsyslog_ratelimit_burst']
           - workstation_deprecated_variables_in_use | selectattr('conflict') | list == []
+          - workstation_deprecated_variables_in_use | rejectattr('carried') | list == []
           - workstation_deprecated_variables_in_use | map(attribute='removed_in') | unique == ['1.0.0']
           - >-
             "maxsize 200M" in lookup('ansible.builtin.template', playbook_dir ~ '/../../roles/developer_workstation/templates/curiosity-rsyslog-logrotate.j2')
@@ -60,7 +85,7 @@
         quiet: true
 
 - name: "Only the new name set: it applies and nothing is deprecated"
-  hosts: localhost
+  hosts: varnames_new_only
   connection: local
   gather_facts: false
   vars:
@@ -80,7 +105,7 @@
         quiet: true
 
 - name: "Both names set to different values: the new name wins and the conflict is reported"
-  hosts: localhost
+  hosts: varnames_both_differ
   connection: local
   gather_facts: false
   vars:
@@ -99,10 +124,11 @@
           - workstation_logrotate_maxsize == '300M'
           - workstation_deprecated_variables_in_use | map(attribute='old') | list == ['logrotate_maxsize']
           - workstation_deprecated_variables_in_use | map(attribute='conflict') | list == [true]
+          - workstation_deprecated_variables_in_use | map(attribute='carried') | list == [false]
         quiet: true
 
 - name: "Both names set to the same value: a warning, no conflict"
-  hosts: localhost
+  hosts: varnames_both_same
   connection: local
   gather_facts: false
   vars:
@@ -120,4 +146,49 @@
         that:
           - workstation_rsyslog_ratelimit_interval | int == 9
           - workstation_deprecated_variables_in_use | map(attribute='conflict') | list == [false]
+        quiet: true
+
+- name: "An old list and an old hardware profile: types survive and derived defaults follow"
+  hosts: varnames_old_list_profile
+  connection: local
+  gather_facts: false
+  vars:
+    firewall_ssh_interfaces: [eth9]
+    hardware_profile: deskmeet-b760
+  tasks:
+    - name: Run the role's deprecated-variable check
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../roles/developer_workstation"
+        tasks_from: deprecated-variables.yml
+        public: true
+
+    - name: Check the resolved names and the warnings
+      ansible.builtin.assert:
+        that:
+          - workstation_firewall_ssh_interfaces == ['eth9']
+          - workstation_hardware_profile == 'deskmeet-b760'
+          - "'brave-browser' in workstation_pia_tunnel_apps"
+          - workstation_deprecated_variables_in_use | map(attribute='old') | sort == ['firewall_ssh_interfaces', 'hardware_profile']
+          - workstation_deprecated_variables_in_use | rejectattr('carried') | list == []
+        quiet: true
+
+- name: "The new name set to exactly its default: the old name's value is carried over (the documented limit)"
+  hosts: varnames_new_at_default
+  connection: local
+  gather_facts: false
+  vars:
+    logrotate_rotate_count: 3
+    workstation_logrotate_rotate_count: 7
+  tasks:
+    - name: Run the role's deprecated-variable check
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../roles/developer_workstation"
+        tasks_from: deprecated-variables.yml
+        public: true
+
+    - name: Check the resolved names and the warnings
+      ansible.builtin.assert:
+        that:
+          - workstation_logrotate_rotate_count | int == 3
+          - workstation_deprecated_variables_in_use | map(attribute='carried') | list == [true]
         quiet: true

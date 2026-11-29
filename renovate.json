@@ -93,7 +93,7 @@
         "roles/developer_workstation/files/streamstack is a squashed git subtree of a StreamStack release tag (docs/streamstack.md).",
         "Its pins move upstream and arrive with the next `git subtree pull`; a bump here would be overwritten.",
         "StreamStack runs its own Renovate.",
-        "Held at 0.0.32 on purpose: 0.0.33 is Rust-only and drops the Python app and packaging/bin launchers the vendored install runs; the Rust build arrives through the signed apt repository (streamstack_source: apt, catalog#183).",
+        "Held at 0.0.32 on purpose: 0.0.33 is Rust-only and drops the Python app and packaging/bin launchers the vendored install runs; the Rust build arrives through the signed apt repository (workstation_streamstack_source: apt, catalog#183).",
         "Expires 2027-02-28 or when catalog#183 retires the vendored install, whichever comes first."
       ],
       "matchFileNames": [

@@ -22,7 +22,7 @@ TASKS = ROLE / "tasks"
 FILES = ROLE / "files"
 I915 = FILES / "i915-pcon-frl-444"
 DEFAULTS = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-PROFILES = DEFAULTS["hardware_profiles"]
+PROFILES = DEFAULTS["workstation_hardware_profiles"]
 BUILD_SCRIPT = I915 / "i915-pcon-frl-444-build"
 
 
@@ -49,13 +49,13 @@ def _named(tasks: list[dict], fragment: str) -> dict:
     return next(task for task in _flatten(tasks) if fragment in task.get("name", ""))
 
 
-def _derived(variable: str, profiles: dict, hardware_profile: str) -> str:
+def _derived(variable: str, profiles: dict, workstation_hardware_profile: str) -> str:
     from ansible.plugins.filter.core import FilterModule
 
     env = jinja2.Environment()
     env.filters.update(FilterModule().filters())
     rendered = env.from_string(DEFAULTS[variable]).render(
-        hardware_profiles=profiles, hardware_profile=hardware_profile
+        workstation_hardware_profiles=profiles, workstation_hardware_profile=workstation_hardware_profile
     )
     return rendered.strip()
 
@@ -87,7 +87,7 @@ def test_the_retired_i915_modprobe_option_is_removed_not_written() -> None:
             assert "pcon_frl_444" not in option["content"]
             assert "pcon_max_frl_gbps" not in option["content"]
             assert option["name"] != "curiosity-i915-pcon-frl-444"
-    assert "curiosity-i915-pcon-frl-444" in DEFAULTS["retired_modprobe_options"]
+    assert "curiosity-i915-pcon-frl-444" in DEFAULTS["workstation_retired_modprobe_options"]
     removal = next(
         task for task in _tasks("hardware-drivers.yml")
         if task.get("name") == "Remove retired modprobe options"
@@ -96,11 +96,11 @@ def test_the_retired_i915_modprobe_option_is_removed_not_written() -> None:
         "path": "/etc/modprobe.d/{{ item }}.conf",
         "state": "absent",
     }
-    assert removal["loop"] == "{{ retired_modprobe_options | default([]) }}"
+    assert removal["loop"] == "{{ workstation_retired_modprobe_options | default([]) }}"
     # It must run before the options are (re)installed.
     names = [task.get("name", "") for task in _tasks("hardware-drivers.yml")]
     assert names.index("Remove retired modprobe options") < names.index(
-        "Load hardware-specific kernel modules at boot ({{ hardware_profile }})"
+        "Load hardware-specific kernel modules at boot ({{ workstation_hardware_profile }})"
     )
 
 
@@ -158,15 +158,15 @@ def test_the_patch_leaves_the_sink_dsc_frl_limit_to_upstream() -> None:
 
 
 def test_derived_variables_follow_the_profile_and_default_off() -> None:
-    assert _derived("i915_pcon_frl_444_enabled", PROFILES, "deskmeet-b760") == "True"
-    assert _derived("minimal_desktop_display_scale", PROFILES, "deskmeet-b760") == "2.25"
-    assert _derived("minimal_desktop_display_broadcast_rgb", PROFILES, "deskmeet-b760") == "Full"
-    assert _derived("minimal_desktop_display_outputs_preferred", PROFILES, "deskmeet-b760") == "['DP-4']"
+    assert _derived("workstation_i915_pcon_frl_444_enabled", PROFILES, "deskmeet-b760") == "True"
+    assert _derived("workstation_minimal_desktop_display_scale", PROFILES, "deskmeet-b760") == "2.25"
+    assert _derived("workstation_minimal_desktop_display_broadcast_rgb", PROFILES, "deskmeet-b760") == "Full"
+    assert _derived("workstation_minimal_desktop_display_outputs_preferred", PROFILES, "deskmeet-b760") == "['DP-4']"
     for name in set(PROFILES) - {"deskmeet-b760"} | {"no-such-profile"}:
-        assert _derived("minimal_desktop_display_outputs_preferred", PROFILES, name) == "[]", name
-        assert _derived("i915_pcon_frl_444_enabled", PROFILES, name) == "False", name
-        assert _derived("minimal_desktop_display_scale", PROFILES, name) == "1", name
-        assert _derived("minimal_desktop_display_broadcast_rgb", PROFILES, name) == "", name
+        assert _derived("workstation_minimal_desktop_display_outputs_preferred", PROFILES, name) == "[]", name
+        assert _derived("workstation_i915_pcon_frl_444_enabled", PROFILES, name) == "False", name
+        assert _derived("workstation_minimal_desktop_display_scale", PROFILES, name) == "1", name
+        assert _derived("workstation_minimal_desktop_display_broadcast_rgb", PROFILES, name) == "", name
 
 
 def test_the_i915_tasks_are_included_for_hardware_workstations() -> None:
@@ -280,7 +280,7 @@ def test_postinst_hook_never_fails_the_kernel_install() -> None:
 def test_ansible_tasks_install_gate_and_stay_non_fatal() -> None:
     tasks = _tasks("i915-pcon-frl-444.yml")
     block = next(task for task in tasks if task.get("block"))
-    assert block["when"] == "i915_pcon_frl_444_enabled | bool"
+    assert block["when"] == "workstation_i915_pcon_frl_444_enabled | bool"
     flat = _flatten(tasks)
     destinations = {
         task["ansible.builtin.copy"]["dest"]
@@ -306,7 +306,7 @@ def test_ansible_tasks_install_gate_and_stay_non_fatal() -> None:
         assert forbidden not in text, forbidden
     # Disabling removes the hooks and the build script.
     removal = _named(tasks, "Remove the i915 PCON 4:4:4 hooks")
-    assert removal["when"] == "not (i915_pcon_frl_444_enabled | bool)"
+    assert removal["when"] == "not (workstation_i915_pcon_frl_444_enabled | bool)"
     assert "/etc/kernel/postinst.d/zz-i915-pcon-frl-444" in removal["loop"]
 
 
@@ -397,8 +397,8 @@ def _display_outputs_file(preferred: list[str], outputs: list[str]) -> str:
     env = jinja2.Environment(keep_trailing_newline=True, trim_blocks=True)
     env.filters.update(FilterModule().filters())
     return env.from_string(copy["ansible.builtin.copy"]["content"]).render(
-        minimal_desktop_display_outputs_preferred=preferred,
-        minimal_desktop_display_outputs=outputs,
+        workstation_minimal_desktop_display_outputs_preferred=preferred,
+        workstation_minimal_desktop_display_outputs=outputs,
     )
 
 
@@ -483,8 +483,8 @@ def test_display_setup_tasks_manage_the_broadcast_config() -> None:
     record = _named(tasks, "Record the output range")
     assert record["ansible.builtin.copy"]["dest"] == "/etc/curiosity/display-broadcast-rgb"
     assert "Managed by Ansible" in record["ansible.builtin.copy"]["content"]
-    assert "minimal_desktop_display_broadcast_rgb | length > 0" in record["when"]
-    assert "minimal_desktop_display_broadcast_rgb | length == 0" in _named(tasks, "Remove the output range")["when"]
+    assert "workstation_minimal_desktop_display_broadcast_rgb | length > 0" in record["when"]
+    assert "workstation_minimal_desktop_display_broadcast_rgb | length == 0" in _named(tasks, "Remove the output range")["when"]
     find = _named(tasks, "Find role-managed display setup files")["ansible.builtin.find"]
     assert "display-broadcast-rgb" in find["patterns"]
 
@@ -503,10 +503,10 @@ def test_display_scale_is_wired_per_user() -> None:
         task for task in _tasks("minimal-desktop.yml")
         if _include_file(task) == "minimal-desktop-display-scale.yml"
     )
-    assert include["loop"] == "{{ dev_users }}"
+    assert include["loop"] == "{{ workstation_dev_users }}"
     assert include["loop_control"]["loop_var"] == "dw_user"
     text = (TASKS / "minimal-desktop-display-scale.yml").read_text()
-    assert "dev_user" not in text.replace("dev_users", "")
+    assert "workstation_dev_user" not in text.replace("workstation_dev_users", "")
     assert "dw_user" in text
 
 
@@ -535,13 +535,13 @@ def test_scaled_desktop_matches_the_hand_made_files_and_is_idempotent(tmp_path: 
             - hosts: localhost
               gather_facts: false
               vars:
-                minimal_desktop_tint2_layout: bottom
+                workstation_minimal_desktop_tint2_layout: bottom
               tasks:
                 - ansible.builtin.include_role:
                     name: developer_workstation
                     tasks_from: "{{{{ item.file }}}}"
                   vars:
-                    minimal_desktop_display_scale: "{{{{ item.scale }}}}"
+                    workstation_minimal_desktop_display_scale: "{{{{ item.scale }}}}"
                     dw_user: "{{{{ item.user }}}}"
                   loop:
                     - {{file: minimal-desktop-display-scale.yml, scale: 2, user: {{name: {user}, home: {homes['top']}, tint2_layout: top}}}}
@@ -646,7 +646,7 @@ def _scale_template(expression: str, scale: object) -> str:
     env = jinja2.Environment()
     env.filters.update(FilterModule().filters())
     env.tests.update(TestModule().tests())
-    return env.from_string(expression).render(minimal_desktop_display_scale=scale).strip()
+    return env.from_string(expression).render(workstation_minimal_desktop_display_scale=scale).strip()
 
 
 def _scale_is_valid(scale: object) -> bool:
@@ -700,7 +700,7 @@ CONSOLE_VIDEO_RE = re.compile(r"^[A-Za-z0-9-]+:[0-9]{3,5}x[0-9]{3,5}@[0-9]{1,3}\
 def _console_video_dropin(value: str = CONSOLE_VIDEO_VALUE) -> str:
     copy = next(t for t in _flatten(_tasks("console-video.yml")) if "ansible.builtin.copy" in t)
     content = copy["ansible.builtin.copy"]["content"]
-    return jinja2.Environment(keep_trailing_newline=True).from_string(content).render(console_video=value)
+    return jinja2.Environment(keep_trailing_newline=True).from_string(content).render(workstation_console_video=value)
 
 
 def _grub_cmdline_after(dropin: str, earlier: str | None) -> str:
@@ -743,17 +743,17 @@ def test_console_video_is_a_cta_8k_mode_on_the_8k60_output() -> None:
 
 
 def test_console_video_and_tuning_are_derived_and_default_off() -> None:
-    assert _derived("console_video", PROFILES, "deskmeet-b760") == CONSOLE_VIDEO_VALUE
-    assert _derived("console_tuning_enabled", PROFILES, "deskmeet-b760") == "True"
-    assert _derived("console_tuning_font", PROFILES, "deskmeet-b760") == "Uni3-Terminus32x16.psf.gz"
-    assert _derived("console_tuning_ttys", PROFILES, "deskmeet-b760") == "[1, 2, 3, 4, 5, 6, 7, 8, 9]"
-    assert _derived("console_tuning_manage_console_setup", PROFILES, "deskmeet-b760") == "True"
+    assert _derived("workstation_console_video", PROFILES, "deskmeet-b760") == CONSOLE_VIDEO_VALUE
+    assert _derived("workstation_console_tuning_enabled", PROFILES, "deskmeet-b760") == "True"
+    assert _derived("workstation_console_tuning_font", PROFILES, "deskmeet-b760") == "Uni3-Terminus32x16.psf.gz"
+    assert _derived("workstation_console_tuning_ttys", PROFILES, "deskmeet-b760") == "[1, 2, 3, 4, 5, 6, 7, 8, 9]"
+    assert _derived("workstation_console_tuning_manage_console_setup", PROFILES, "deskmeet-b760") == "True"
     for name in set(PROFILES) - {"deskmeet-b760"} | {"no-such-profile"}:
-        assert _derived("console_video", PROFILES, name) == "", name
-        assert _derived("console_tuning_enabled", PROFILES, name) == "False", name
-        assert _derived("console_tuning_font", PROFILES, name) == "", name
-        assert _derived("console_tuning_ttys", PROFILES, name) == "[1, 2, 3, 4, 5, 6]", name
-        assert _derived("console_tuning_manage_console_setup", PROFILES, name) == "False", name
+        assert _derived("workstation_console_video", PROFILES, name) == "", name
+        assert _derived("workstation_console_tuning_enabled", PROFILES, name) == "False", name
+        assert _derived("workstation_console_tuning_font", PROFILES, name) == "", name
+        assert _derived("workstation_console_tuning_ttys", PROFILES, name) == "[1, 2, 3, 4, 5, 6]", name
+        assert _derived("workstation_console_tuning_manage_console_setup", PROFILES, name) == "False", name
 
 
 def test_the_console_font_exists_in_the_distribution_and_is_a_512_glyph_psf2() -> None:
@@ -802,7 +802,7 @@ def test_the_task_validates_with_the_same_regex_and_fails_loudly() -> None:
     assert pattern and pattern.group(1) == CONSOLE_VIDEO_RE.pattern
     assert "fail_msg" in validate["ansible.builtin.assert"]
     assert "reduced-blanking" in validate["ansible.builtin.assert"]["fail_msg"]
-    assert validate["when"] == "console_video | string | length > 0"
+    assert validate["when"] == "workstation_console_video | string | length > 0"
     # Validation precedes any change to the system.
     assert tasks.index(validate) == 0
 
@@ -821,8 +821,8 @@ def test_the_dropin_appends_and_preserves_earlier_command_line_arguments() -> No
 
 
 def test_the_dropin_sorts_after_the_autoboot_dropin_and_never_touches_etc_default_grub() -> None:
-    assert DEFAULTS["console_video_dropin_path"] == "/etc/default/grub.d/92-curiosity-console-video.cfg"
-    assert DEFAULTS["grub_autoboot_dropin_path"] < DEFAULTS["console_video_dropin_path"]
+    assert DEFAULTS["workstation_console_video_dropin_path"] == "/etc/default/grub.d/92-curiosity-console-video.cfg"
+    assert DEFAULTS["workstation_grub_autoboot_dropin_path"] < DEFAULTS["workstation_console_video_dropin_path"]
     text = CONSOLE_VIDEO.read_text()
     for task in _flatten(_tasks("console-video.yml")):
         for module in ("ansible.builtin.copy", "ansible.builtin.file", "ansible.builtin.lineinfile", "ansible.builtin.blockinfile"):
@@ -834,15 +834,15 @@ def test_the_dropin_sorts_after_the_autoboot_dropin_and_never_touches_etc_defaul
 def test_grub_is_regenerated_only_on_change_and_the_dropin_is_removed_when_disabled() -> None:
     tasks = _tasks("console-video.yml")
     install_block = next(task for task in tasks if "Install the console video GRUB drop-in" == task["name"] and "block" in task)
-    assert "console_video | string | length > 0" in install_block["when"]
+    assert "workstation_console_video | string | length > 0" in install_block["when"]
     copy = _named(install_block["block"], "Install the console video GRUB drop-in")
     assert copy["register"] == "_console_video_installed"
-    assert copy["ansible.builtin.copy"]["dest"] == "{{ console_video_dropin_path }}"
+    assert copy["ansible.builtin.copy"]["dest"] == "{{ workstation_console_video_dropin_path }}"
     assert copy["ansible.builtin.copy"]["mode"] == "0644"
 
     removal = _named(tasks, "Remove the console video GRUB drop-in")
-    assert removal["ansible.builtin.file"] == {"path": "{{ console_video_dropin_path }}", "state": "absent"}
-    assert removal["when"] == "console_video | string | length == 0"
+    assert removal["ansible.builtin.file"] == {"path": "{{ workstation_console_video_dropin_path }}", "state": "absent"}
+    assert removal["when"] == "workstation_console_video | string | length == 0"
     assert removal["register"] == "_console_video_removed"
 
     regenerate = next(task for task in tasks if task.get("name", "").startswith("Regenerate GRUB after"))
@@ -865,6 +865,6 @@ def test_main_includes_console_video_on_the_same_hosts_as_grub_autoboot() -> Non
     include = _named(tasks, "Include console video")
     autoboot = _named(tasks, "Include GRUB autoboot")
     assert include["ansible.builtin.include_tasks"]["file"] == "console-video.yml"
-    # Not gated on console_video itself: an empty value must reach the removal task.
-    assert not any("console_video" in str(condition) for condition in include["when"])
-    assert [c for c in include["when"]] == [c for c in autoboot["when"] if "grub_autoboot_enabled" not in c]
+    # Not gated on workstation_console_video itself: an empty value must reach the removal task.
+    assert not any("workstation_console_video" in str(condition) for condition in include["when"])
+    assert [c for c in include["when"]] == [c for c in autoboot["when"] if "workstation_grub_autoboot_enabled" not in c]

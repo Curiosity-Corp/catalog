@@ -49,11 +49,11 @@ def main() -> None:
 
     # Every API-backed binary installer must be covered by the common latest
     # release discovery task, and every discovered repository must be consumed.
-    repositories = defaults.get("latest_github_repositories", {})
+    repositories = defaults.get("workstation_latest_github_repositories", {})
     if not repositories:
-        raise SystemExit("latest_github_repositories must not be empty")
+        raise SystemExit("workstation_latest_github_repositories must not be empty")
 
-    contracts = defaults.get("latest_release_contracts", {})
+    contracts = defaults.get("workstation_latest_release_contracts", {})
     if set(repositories) != set(contracts):
         raise SystemExit(
             "Every latest release source must have exactly one application contract"
@@ -160,18 +160,18 @@ def main() -> None:
         "tasks/m365-cli.yml",
     ):
         text = (ROLE / relative).read_text()
-        if 'become_user: "{{ dev_user }}"' not in text:
+        if 'become_user: "{{ workstation_dev_user }}"' not in text:
             raise SystemExit(f"{relative} is not user-scoped")
-        if 'NPM_CONFIG_PREFIX: "{{ npm_global_prefix }}"' not in text:
-            raise SystemExit(f"{relative} does not target npm_global_prefix")
+        if 'NPM_CONFIG_PREFIX: "{{ workstation_npm_global_prefix }}"' not in text:
+            raise SystemExit(f"{relative} does not target workstation_npm_global_prefix")
         if "state: latest" not in text:
             raise SystemExit(f"{relative} does not request latest packages")
 
-    if "npm" not in set(defaults.get("npm_global_packages", [])):
+    if "npm" not in set(defaults.get("workstation_npm_global_packages", [])):
         raise SystemExit("npm must be in the user-scoped latest package set")
     required_npm_links = {
         (entry.get("package"), entry.get("command"), entry.get("relative_path"))
-        for entry in defaults.get("npm_global_command_links", [])
+        for entry in defaults.get("workstation_npm_global_command_links", [])
     }
     for required_link in (
         ("npm", "npm", "bin/npm-cli.js"),
@@ -194,33 +194,33 @@ def main() -> None:
         ROLE / "tasks/node-packages.yml"
     ).read_text():
         raise SystemExit("Repaired package-manager launchers must be executable")
-    # m365-cli is deliberately NOT in npm_global_packages: it lives in its own
-    # m365_cli_packages list (installed by tasks/m365-cli.yml, tag: m365) so a
+    # m365-cli is deliberately NOT in workstation_npm_global_packages: it lives in its own
+    # workstation_m365_cli_packages list (installed by tasks/m365-cli.yml, tag: m365) so a
     # consumer can select it independently of the rest of the Node toolchain.
-    if "@pnp/cli-microsoft365" in set(defaults.get("npm_global_packages", [])):
+    if "@pnp/cli-microsoft365" in set(defaults.get("workstation_npm_global_packages", [])):
         raise SystemExit(
-            "m365-cli must not be folded into npm_global_packages; "
-            "it belongs in m365_cli_packages (tag: m365) instead"
+            "m365-cli must not be folded into workstation_npm_global_packages; "
+            "it belongs in workstation_m365_cli_packages (tag: m365) instead"
         )
-    if "@pnp/cli-microsoft365" not in set(defaults.get("m365_cli_packages", [])):
-        raise SystemExit("m365-cli must be in the user-scoped latest m365_cli_packages set")
+    if "@pnp/cli-microsoft365" not in set(defaults.get("workstation_m365_cli_packages", [])):
+        raise SystemExit("m365-cli must be in the user-scoped latest workstation_m365_cli_packages set")
     # Codex is intentionally NOT in the npm refresh: the registry package and
     # the official standalone binary both provide a `codex` command, and PATH
     # order decided which one ran. The standalone install is the only managed
     # Codex; a second npm copy made the user's command fail on every pull
     # where the npm refresh was missing or broken.
-    if "@openai/codex" in defaults.get("ai_assistant_packages", []):
+    if "@openai/codex" in defaults.get("workstation_ai_assistant_packages", []):
         raise SystemExit("Codex must not be refreshed through the npm package set")
-    ai_command_links = defaults.get("ai_assistant_command_links", [])
+    ai_command_links = defaults.get("workstation_ai_assistant_command_links", [])
     linked_packages = {entry.get("package") for entry in ai_command_links}
-    if linked_packages != set(defaults.get("ai_assistant_packages", [])):
+    if linked_packages != set(defaults.get("workstation_ai_assistant_packages", [])):
         raise SystemExit("Every AI package must have an explicit user command launcher")
     if any(entry.get("command") == "codex" for entry in ai_command_links):
         raise SystemExit("Codex must not have an npm command launcher")
     # catalog#171: Codex installs from its GitHub release (the install.sh
     # asset, checked against its digest), so its contract is a release contract.
     if "codex" in additional_contracts:
-        raise SystemExit("Codex installs from its GitHub release; keep its contract in latest_release_contracts")
+        raise SystemExit("Codex installs from its GitHub release; keep its contract in workstation_latest_release_contracts")
     codex_contract = contracts.get("codex", {})
     if codex_contract.get("installer") != "codex-standalone":
         raise SystemExit("The Codex contract must use the standalone installer")
@@ -233,7 +233,7 @@ def main() -> None:
     # Claude Code follows the same rule: the npm package next to the native
     # install made Claude Code report a duplicate installation on every
     # launch. The native installer is the only managed Claude Code.
-    if "@anthropic-ai/claude-code" in defaults.get("ai_assistant_packages", []):
+    if "@anthropic-ai/claude-code" in defaults.get("workstation_ai_assistant_packages", []):
         raise SystemExit("Claude Code must not be refreshed through the npm package set")
     if any(entry.get("command") == "claude" for entry in ai_command_links):
         raise SystemExit("Claude Code must not have an npm command launcher")
@@ -245,20 +245,20 @@ def main() -> None:
             "The Claude Code healthcheck must target the user-scoped native launcher"
         )
     # Decision D910 (2026-10-23): always the latest channel, never "stable".
-    if defaults.get("claude_native_channel") != "latest":
-        raise SystemExit("claude_native_channel must be 'latest' (decision D910)")
-    if ".npm-global/bin/claude" not in defaults.get("claude_retired_user_launchers", []):
+    if defaults.get("workstation_claude_native_channel") != "latest":
+        raise SystemExit("workstation_claude_native_channel must be 'latest' (decision D910)")
+    if ".npm-global/bin/claude" not in defaults.get("workstation_claude_retired_user_launchers", []):
         raise SystemExit("The npm Claude Code launcher must be a retired launcher")
     if "'@anthropic-ai/claude-code'" not in (ROLE / "tasks/node-packages.yml").read_text():
         raise SystemExit("Root-scoped npm Claude Code copies must be removed")
-    # Claude Code is converged for every dev_users account, not only dev_user:
+    # Claude Code is converged for every workstation_dev_users account, not only workstation_dev_user:
     # a second desktop user kept an unmanaged, outdated install. Accounts in
-    # claude_native_users (ssh-only people) go through the same task file.
+    # workstation_claude_native_users (ssh-only people) go through the same task file.
     ai_assistants_text = (ROLE / "tasks/ai-assistants.yml").read_text()
-    if "file: claude-code-user.yml" not in ai_assistants_text or 'loop: "{{ dev_users + (claude_native_users' not in ai_assistants_text:
-        raise SystemExit("Claude Code must be converged for every dev_users and claude_native_users account")
-    if defaults.get("claude_native_users") != []:
-        raise SystemExit("claude_native_users must default to no account")
+    if "file: claude-code-user.yml" not in ai_assistants_text or 'loop: "{{ workstation_dev_users + (workstation_claude_native_users' not in ai_assistants_text:
+        raise SystemExit("Claude Code must be converged for every workstation_dev_users and workstation_claude_native_users account")
+    if defaults.get("workstation_claude_native_users") != []:
+        raise SystemExit("workstation_claude_native_users must default to no account")
     ai_assistants_text += (ROLE / "tasks/claude-code-user.yml").read_text()
     # catalog#178: Codex installs from codex-standalone.yml, after release discovery.
     ai_assistants_text += (ROLE / "tasks/codex-standalone.yml").read_text()
@@ -357,9 +357,9 @@ def main() -> None:
     login_end = ziti_text.index("- name: Deploy OIDC logout script", login_start)
     login_task = ziti_text[login_start:login_end]
     if "content: !unsafe |" in login_task:
-        raise SystemExit("ziti.yml must template ziti_oidc_provider in the OIDC login script")
-    if 'PROVIDER="{{ ziti_oidc_provider }}"' not in login_task:
-        raise SystemExit("ziti.yml OIDC login script must render ziti_oidc_provider")
+        raise SystemExit("ziti.yml must template workstation_ziti_oidc_provider in the OIDC login script")
+    if 'PROVIDER="{{ workstation_ziti_oidc_provider }}"' not in login_task:
+        raise SystemExit("ziti.yml OIDC login script must render workstation_ziti_oidc_provider")
 
     if "Guard the optional Rust environment after chezmoi applies workspace dotfiles" not in (
         ROLE / "tasks/dotfiles.yml"
@@ -439,15 +439,15 @@ def main() -> None:
 
     rollback_exclusions = defaults.get("workstation_update_rollback_excluded_paths", [])
     for path in rollback_exclusions + defaults.get("workstation_update_managed_paths", []):
-        if path == "{{ npm_global_prefix }}/bin/claude":
+        if path == "{{ workstation_npm_global_prefix }}/bin/claude":
             raise SystemExit("The retired npm Claude Code launcher must not be a managed path")
-    if "{{ dev_user_home }}/.local/bin/claude" not in rollback_exclusions:
+    if "{{ workstation_dev_user_home }}/.local/bin/claude" not in rollback_exclusions:
         raise SystemExit(
             "The native Claude Code launcher must be excluded from binary rollback"
         )
-    if '"{{ dev_user_home }}/.local/bin/codex"' not in defaults_text:
+    if '"{{ workstation_dev_user_home }}/.local/bin/codex"' not in defaults_text:
         raise SystemExit("The standalone Codex launcher must be a managed workstation path")
-    if "{{ dev_user_home }}/.local/bin/codex" not in rollback_exclusions:
+    if "{{ workstation_dev_user_home }}/.local/bin/codex" not in rollback_exclusions:
         raise SystemExit(
             "The standalone Codex launcher must be excluded from binary rollback"
         )

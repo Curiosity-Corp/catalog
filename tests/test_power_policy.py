@@ -66,6 +66,6 @@ def test_desktop_performance_mode_uses_power_profiles_daemon() -> None:
 
 
 def test_deskmeet_profile_opts_in() -> None:
-    profiles = yaml.safe_load((ROLE / "defaults/main.yml").read_text())["hardware_profiles"]
+    profiles = yaml.safe_load((ROLE / "defaults/main.yml").read_text())["workstation_hardware_profiles"]
     assert profiles["deskmeet-b760"]["disable_sleep"] is True
     assert profiles["deskmeet-b760"]["performance_mode"] is True

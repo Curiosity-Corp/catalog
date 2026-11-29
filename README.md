@@ -66,8 +66,8 @@ ansible-playbook \
   -i localhost, \
   -c local \
   playbooks/site.yml \
-  -e "dev_user=$USER" \
-  -e "dev_user_home=$HOME" \
+  -e "workstation_dev_user=$USER" \
+  -e "workstation_dev_user_home=$HOME" \
   --become
 ```
 
@@ -110,35 +110,35 @@ The most important variables are:
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `workstation_profile` | `desktop` | `desktop`, `workspace`, `thin-client`, or `byod-kiosk` |
-| `dev_user` / `dev_user_home` | `curiosity` / `/home/curiosity` | Account that owns user-scoped tools |
-| `apt_upgrade_enabled` | `true` | Enable safe APT maintenance |
-| `coder_cli_enabled` | `false` | Opt into a configured Coder deployment |
-| `cloud_clis_enabled` | `true` | Install the desktop/workspace Azure, AWS, and GitLab CLI baseline |
-| `keycloak_sso_enabled` | `false` | Opt into Keycloak login integration |
-| `ziti_enabled` | `false` | Opt into OpenZiti and supply local domains/provider |
-| `sunshine_enabled` | `false` | Opt into remote desktop streaming |
-| `hypersystem_desktop_enabled` | `false` | Install a suite's web apps for the person's roles as PWAs in one Chromium-family browser, with launchers and a dedicated suite profile, reached through the `ziti` task group's tunnel ([docs](docs/hypersystem-desktop.md)) |
-| `streamstack_enabled` | profile flag | Teams/Zoom/OBS studio: DSLR + capture card cameras, voice chain, `streamstack doctor` ([docs](docs/streamstack.md)) |
-| `bitwarden_browser_extensions_enabled` | `true` | Force-install the Bitwarden extension in Chrome, Edge and Brave (one managed-policy file per installed browser; `bitwarden_chromium_extension_targets` lists them). Firefox is covered by its own policy. Set `false` where automation-driven browsers must not see the first-run tab |
-| `chromium_removed_extensions` | `[]` | Chromium store ids removed from every Chrome, Edge and Brave profile (managed `ExtensionSettings`, `installation_mode: removed`, in `25-removed-extensions.json` per installed browser). The browser also refuses to reinstall them. Empty: the policy file is deleted |
-| `bitwarden_desktop_enabled` | `true` | Install the official Bitwarden desktop `.deb` system-wide on x86_64 `desktop` workstations (users sign in themselves) and its polkit unlock policy, so the app never runs `pkexec` itself |
-| `litra_cli_enabled` | from hardware profile (`false` unless the profile sets `litra_cli: true`, as `deskmeet-b760` does) | Install the `litra` CLI to control Logitech Litra lightbars |
-| `logitech_g604_enabled` | from hardware profile (`false` unless the profile sets `logitech_g604: true`, as `deskmeet-b760` does) | Map the G604 wheel tilt to copy/paste and thumb button 3 to a Litra lightbar toggle while the mouse is attached |
-| `samsung_tv_cli_enabled` | from hardware profile (`false` unless the profile sets `samsung_tv_cli: true`, as `deskmeet-b760` does) | Install `curiosity-tv`, a CLI that controls the Samsung Tizen TV used as the monitor (power, keys, volume, apps, browser) without the remote |
-| `minimal_desktop_double_click_ms` | from hardware profile (`500` unless the profile sets `double_click_ms`, as `deskmeet-b760` does with `200`) | Openbox and GTK double-click interval |
-| `i915_pcon_frl_444_enabled` | from hardware profile (`false` unless the profile sets `i915_pcon_frl_444: true`, as `deskmeet-b760` does) | Build a patched Intel i915 module for each installed kernel so an HDMI 2.1 PCON keeps RGB 4:4:4 (see `docs/configuration.md`) |
-| `developer_workstation_cpu_max_perf_pct` | from hardware profile (empty = no cap unless the profile sets `cpu_max_perf_pct`, as `deskmeet-b760` does with `70`) | Cap `intel_pstate/max_perf_pct` at boot with a oneshot unit that skips cleanly without intel_pstate (see `docs/configuration.md`) |
-| `developer_workstation_cpu_thermal_log` | from hardware profile (`false` unless the profile sets `cpu_thermal_log`, as `deskmeet-b760` does) | Run `curiosity-thermal-log.service`: CPU temperatures, throttle events, fans and frequency to the journal every minute (`journalctl -t curiosity-thermal-log`) |
-| `developer_workstation_mouse_debounce_ms` | from hardware profile (`0` = off unless the profile sets `mouse_debounce_ms`, as `deskmeet-b760` does with `80`) | Debounce a chattering mouse button through a uinput clone: a release is held for this many ms and dropped with a press of the same button inside the window (`journalctl -t curiosity-mouse-debounce`); optional profile keys `mouse_debounce_buttons` and `mouse_debounce_devices` |
-| `developer_workstation_crash_diagnostics` | from hardware profile (empty = off unless the profile sets `crash_diagnostics`, as `deskmeet-b760` does) | Panic and reboot on a hard or soft lockup, keep the panic log in EFI pstore, sync journald often, and optionally arm a hardware watchdog (see `docs/configuration.md`) |
-| `minimal_desktop_display_scale` | from hardware profile (`1` unless the profile sets `display_scale`, as `deskmeet-b760` does with `2.25`) | Render `~/.Xresources` and scale the tint2 panel for a high-DPI display (1 to 4 in steps of 0.25) |
-| `minimal_desktop_display_broadcast_rgb` | from hardware profile (empty unless the profile sets `broadcast_rgb`, as `deskmeet-b760` does with `Full`) | xrandr `Broadcast RGB` value `curiosity-display-setup` applies to its output |
-| `profile_cleanup_enabled` | `false` | Opt into shared-machine profile cleanup |
-| `focuspass_screenlock_enabled` | `false` | Opt into the locally authenticated FocusPass-branded XScreenSaver package (requires a supplied `.deb` URL and SHA-256) |
-| `t460_console_diagnostics_enabled` | `true` | Install the read-only T460 DRM/fbcon status helper when a T460 hardware profile is selected |
-| `t460_fbcon_horizontal_enabled` | `false` | Write an explicit, operator-reviewed fbcon test command line; never changes GRUB automatically |
-| `console_tuning_enabled` | `false` | Opt into full-screen text console, bitmap font, and soft palette tuning ([guide](docs/console-tuning.md)) |
-| `custom_ca_certificates` | `[]` | Controller-local private CA files, kept outside Git |
+| `workstation_dev_user` / `workstation_dev_user_home` | `curiosity` / `/home/curiosity` | Account that owns user-scoped tools |
+| `workstation_apt_upgrade_enabled` | `true` | Enable safe APT maintenance |
+| `workstation_coder_cli_enabled` | `false` | Opt into a configured Coder deployment |
+| `workstation_cloud_clis_enabled` | `true` | Install the desktop/workspace Azure, AWS, and GitLab CLI baseline |
+| `workstation_keycloak_sso_enabled` | `false` | Opt into Keycloak login integration |
+| `workstation_ziti_enabled` | `false` | Opt into OpenZiti and supply local domains/provider |
+| `workstation_sunshine_enabled` | `false` | Opt into remote desktop streaming |
+| `workstation_hypersystem_desktop_enabled` | `false` | Install a suite's web apps for the person's roles as PWAs in one Chromium-family browser, with launchers and a dedicated suite profile, reached through the `ziti` task group's tunnel ([docs](docs/hypersystem-desktop.md)) |
+| `workstation_streamstack_enabled` | profile flag | Teams/Zoom/OBS studio: DSLR + capture card cameras, voice chain, `streamstack doctor` ([docs](docs/streamstack.md)) |
+| `workstation_bitwarden_browser_extensions_enabled` | `true` | Force-install the Bitwarden extension in Chrome, Edge and Brave (one managed-policy file per installed browser; `workstation_bitwarden_chromium_extension_targets` lists them). Firefox is covered by its own policy. Set `false` where automation-driven browsers must not see the first-run tab |
+| `workstation_chromium_removed_extensions` | `[]` | Chromium store ids removed from every Chrome, Edge and Brave profile (managed `ExtensionSettings`, `installation_mode: removed`, in `25-removed-extensions.json` per installed browser). The browser also refuses to reinstall them. Empty: the policy file is deleted |
+| `workstation_bitwarden_desktop_enabled` | `true` | Install the official Bitwarden desktop `.deb` system-wide on x86_64 `desktop` workstations (users sign in themselves) and its polkit unlock policy, so the app never runs `pkexec` itself |
+| `workstation_litra_cli_enabled` | from hardware profile (`false` unless the profile sets `litra_cli: true`, as `deskmeet-b760` does) | Install the `litra` CLI to control Logitech Litra lightbars |
+| `workstation_logitech_g604_enabled` | from hardware profile (`false` unless the profile sets `logitech_g604: true`, as `deskmeet-b760` does) | Map the G604 wheel tilt to copy/paste and thumb button 3 to a Litra lightbar toggle while the mouse is attached |
+| `workstation_samsung_tv_cli_enabled` | from hardware profile (`false` unless the profile sets `samsung_tv_cli: true`, as `deskmeet-b760` does) | Install `curiosity-tv`, a CLI that controls the Samsung Tizen TV used as the monitor (power, keys, volume, apps, browser) without the remote |
+| `workstation_minimal_desktop_double_click_ms` | from hardware profile (`500` unless the profile sets `double_click_ms`, as `deskmeet-b760` does with `200`) | Openbox and GTK double-click interval |
+| `workstation_i915_pcon_frl_444_enabled` | from hardware profile (`false` unless the profile sets `i915_pcon_frl_444: true`, as `deskmeet-b760` does) | Build a patched Intel i915 module for each installed kernel so an HDMI 2.1 PCON keeps RGB 4:4:4 (see `docs/configuration.md`) |
+| `workstation_cpu_max_perf_pct` | from hardware profile (empty = no cap unless the profile sets `cpu_max_perf_pct`, as `deskmeet-b760` does with `70`) | Cap `intel_pstate/max_perf_pct` at boot with a oneshot unit that skips cleanly without intel_pstate (see `docs/configuration.md`) |
+| `workstation_cpu_thermal_log` | from hardware profile (`false` unless the profile sets `cpu_thermal_log`, as `deskmeet-b760` does) | Run `curiosity-thermal-log.service`: CPU temperatures, throttle events, fans and frequency to the journal every minute (`journalctl -t curiosity-thermal-log`) |
+| `workstation_mouse_debounce_ms` | from hardware profile (`0` = off unless the profile sets `mouse_debounce_ms`, as `deskmeet-b760` does with `80`) | Debounce a chattering mouse button through a uinput clone: a release is held for this many ms and dropped with a press of the same button inside the window (`journalctl -t curiosity-mouse-debounce`); optional profile keys `mouse_debounce_buttons` and `mouse_debounce_devices` |
+| `workstation_crash_diagnostics` | from hardware profile (empty = off unless the profile sets `crash_diagnostics`, as `deskmeet-b760` does) | Panic and reboot on a hard or soft lockup, keep the panic log in EFI pstore, sync journald often, and optionally arm a hardware watchdog (see `docs/configuration.md`) |
+| `workstation_minimal_desktop_display_scale` | from hardware profile (`1` unless the profile sets `display_scale`, as `deskmeet-b760` does with `2.25`) | Render `~/.Xresources` and scale the tint2 panel for a high-DPI display (1 to 4 in steps of 0.25) |
+| `workstation_minimal_desktop_display_broadcast_rgb` | from hardware profile (empty unless the profile sets `broadcast_rgb`, as `deskmeet-b760` does with `Full`) | xrandr `Broadcast RGB` value `curiosity-display-setup` applies to its output |
+| `workstation_profile_cleanup_enabled` | `false` | Opt into shared-machine profile cleanup |
+| `workstation_focuspass_screenlock_enabled` | `false` | Opt into the locally authenticated FocusPass-branded XScreenSaver package (requires a supplied `.deb` URL and SHA-256) |
+| `workstation_t460_console_diagnostics_enabled` | `true` | Install the read-only T460 DRM/fbcon status helper when a T460 hardware profile is selected |
+| `workstation_t460_fbcon_horizontal_enabled` | `false` | Write an explicit, operator-reviewed fbcon test command line; never changes GRUB automatically |
+| `workstation_console_tuning_enabled` | `false` | Opt into full-screen text console, bitmap font, and soft palette tuning ([guide](docs/console-tuning.md)) |
+| `workstation_custom_ca_certificates` | `[]` | Controller-local private CA files, kept outside Git |
 
 See [`docs/configuration.md`](docs/configuration.md) for examples and the
 full safety model. [`docs/reference.md`](docs/reference.md) is the generated

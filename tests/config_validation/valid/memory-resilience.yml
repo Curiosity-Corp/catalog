@@ -3,15 +3,15 @@
 # earlyoom levels as TERM,KILL pairs or one percent, regexes with spaces, no
 # journal reports, and the capped browser launcher with sizes, a percentage
 # of RAM and infinity.
-zram_swap_enabled: true
-earlyoom_mem_percent: "8,4"
-earlyoom_swap_percent: "50"
-earlyoom_report_interval: 0
-earlyoom_prefer_regex: '^(brave|firefox|Web Content|Isolated Web Co)$'
-earlyoom_avoid_regex: '^(claude|tmux.*|streamstack.*|sunshine)$'
-browser_memory_cap_enabled: true
-browser_memory_cap_slice: app-browser.slice
-browser_memory_cap_browsers:
+workstation_zram_swap_enabled: true
+workstation_earlyoom_mem_percent: "8,4"
+workstation_earlyoom_swap_percent: "50"
+workstation_earlyoom_report_interval: 0
+workstation_earlyoom_prefer_regex: '^(brave|firefox|Web Content|Isolated Web Co)$'
+workstation_earlyoom_avoid_regex: '^(claude|tmux.*|streamstack.*|sunshine)$'
+workstation_browser_memory_cap_enabled: true
+workstation_browser_memory_cap_slice: app-browser.slice
+workstation_browser_memory_cap_browsers:
   - name: brave-browser
     command: /usr/bin/brave-browser-stable
     desktop_id: brave-browser.desktop

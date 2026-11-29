@@ -48,8 +48,8 @@ It checks three layers:
 1. **Types and allowed values.** Each role's `meta/argument_specs.yml` gives the
    type of every public variable (`str`, `bool`, `int`, `list`, `dict`, `raw`)
    and the allowed values of the enums (`workstation_profile`,
-   `workstation_update_ring`, `catalog_integrity_mode`, `display_manager_mode`,
-   `minimal_desktop_greeter`, `minimal_desktop_tint2_layout`). Ansible checks
+   `workstation_update_ring`, `workstation_catalog_integrity_mode`, `workstation_display_manager_mode`,
+   `workstation_minimal_desktop_greeter`, `workstation_minimal_desktop_tint2_layout`). Ansible checks
    the spec automatically before the role starts, and `validate_argument_spec`
    checks it again once `local-vars.yml` has loaded. `workstation_storage` has
    its own spec, which Ansible checks automatically. Variables whose default is
@@ -57,18 +57,18 @@ It checks three layers:
    the three whose defaults need host facts are not.
 2. **Shapes the type check lets through.** A list must really be a list (Ansible
    would quietly split `"a,b"`), and a mapping must be a mapping. A `*_url` must
-   be empty or `https://` with no login part before an `@`. `jellyfin_web_url`
-   and `kiosk_target_url` may also use `http://`. A `*_sha256` must be 64 hex
+   be empty or `https://` with no login part before an `@`. `workstation_jellyfin_web_url`
+   and `workstation_kiosk_target_url` may also use `http://`. A `*_sha256` must be 64 hex
    digits and a `*_fingerprint` 16 or 40. A path-like name (`*_path`, `*_dir`,
    `*_home`, `*_bin`, `*_file`, `*_venv` and so on) must be empty or an absolute
    path.
 3. **Rules between variables:**
-   - `hardware_profile` must name a profile in `hardware_profiles`.
+   - `workstation_hardware_profile` must name a profile in `workstation_hardware_profiles`.
    - The update ring needs an age and a delay policy, and its numbers must be
      whole numbers.
-   - `catalog_integrity_mode: enforce` needs a 40-digit fingerprint.
-   - An enabled integration needs the values it uses: `coder_cli_enabled` needs
-     `coder_deployment_url`; the byod-kiosk profile needs `kiosk_target_url`;
+   - `workstation_catalog_integrity_mode: enforce` needs a 40-digit fingerprint.
+   - An enabled integration needs the values it uses: `workstation_coder_cli_enabled` needs
+     `workstation_coder_deployment_url`; the byod-kiosk profile needs `workstation_kiosk_target_url`;
      missionctl needs its URL and checksum on thin-client; focuspass and
      catalog-tools need their URL and checksum; Keycloak SSO needs its host,
      realm and client ID; WeeChat Teams needs its client ID; Jellyfin needs its
@@ -77,31 +77,31 @@ It checks three layers:
      external-auth provider, client command and user name, each in a form that
      is safe in a shell script and `/etc/gitconfig`
      ([remote workspaces](workspace-providers.md)).
-   - `pia_tunnel_apps` cannot be combined with a hardware profile that already
+   - `workstation_pia_tunnel_apps` cannot be combined with a hardware profile that already
      routes everything through PIA.
    - The [agent CPU policy](agent-cpu-policy.md) values must be usable:
-     `agent_cpu_policy_quota` is `auto` or a percentage such as `800%`, the
+     `workstation_agent_cpu_policy_quota` is `auto` or a percentage such as `800%`, the
      share is 1 to 100 percent, the weight 1 to 10000, and each
-     `agent_cpu_policy_wrapped_commands` entry and `agent_cpu_policy_slice` is
+     `workstation_agent_cpu_policy_wrapped_commands` entry and `workstation_agent_cpu_policy_slice` is
      a name that is safe as a shell function and a systemd unit.
-   - `accessibility_packages` must be empty on the workspace profile, which has
+   - `workstation_accessibility_packages` must be empty on the workspace profile, which has
      no desktop session; its names come from a fixed list (layer 1).
-   - `user_dotfiles_apply: review` with a `user_dotfiles_repo` needs
-     `user_dotfiles_review_argv`, the repo's own review gate as an argv list
+   - `workstation_user_dotfiles_apply: review` with a `workstation_user_dotfiles_repo` needs
+     `workstation_user_dotfiles_review_argv`, the repo's own review gate as an argv list
      starting with an absolute path ([user dotfiles](#user-dotfiles)).
    - The [memory resilience](memory-resilience.md) values must be usable:
      each earlyoom level is 1 to 100 or a `TERM,KILL` pair with KILL not above
      TERM, the report interval a whole number, and the prefer/avoid regexes
-     carry no quote, backslash or line break; with `browser_memory_cap_enabled`,
+     carry no quote, backslash or line break; with `workstation_browser_memory_cap_enabled`,
      the slice is a `.slice` unit name and each browser has a unique lowercase
      `name`, an absolute `command`, a `.desktop` `desktop_id` and systemd sizes
      with `memory_high` not above `memory_max`.
    - [hypersystem-desktop](hypersystem-desktop.md), when enabled, needs exactly
-     one source of apps (`hypersystem_desktop_catalog_src`, an https URL
-     without a login or an absolute path, or `hypersystem_desktop_apps`), the
+     one source of apps (`workstation_hypersystem_desktop_catalog_src`, an https URL
+     without a login or an absolute path, or `workstation_hypersystem_desktop_apps`), the
      desktop or thin-client profile, at least one of `beta` and `ga` in
-     `hypersystem_desktop_statuses`, a browser that is `auto` or a key of
-     `hypersystem_desktop_browser_targets`, and, with the hyperharness hook, its
+     `workstation_hypersystem_desktop_statuses`, a browser that is `auto` or a key of
+     `workstation_hypersystem_desktop_browser_targets`, and, with the hyperharness hook, its
      argv and an absolute `creates` path. Whether it is on or off, the Ziti
      identity and service names must be file-safe names, the tunnel command a
      command name or absolute path, the DNS range an IPv4 CIDR, and an
@@ -115,8 +115,8 @@ Every problem the check finds is reported in one failed task:
 ```text
 The public configuration is invalid and nothing on this host was changed.
 Fix these setting(s), then run the role again (docs/configuration.md#validation):
-- coder_deployment_url must be empty or an https:// URL without login details before an @, such as https://host.example.org/path; got "http://***@coder.example.org".
-- hardware_profile must name an entry of hardware_profiles, one of generic, arm-thin-client, x86-byod-laptop, z590, deskmeet-b760, t460 (use generic when no hardware-specific profile applies); got "z591".
+- workstation_coder_deployment_url must be empty or an https:// URL without login details before an @, such as https://host.example.org/path; got "http://***@coder.example.org".
+- workstation_hardware_profile must name an entry of workstation_hardware_profiles, one of generic, arm-thin-client, x86-byod-laptop, z590, deskmeet-b760, t460 (use generic when no hardware-specific profile applies); got "z591".
 ```
 
 A wrong type or enum value stops the run one step earlier, with Ansible's own
@@ -125,7 +125,7 @@ messages, for example:
 ```text
 Validation of arguments failed:
 value of workstation_profile must be one of: desktop, workspace, thin-client, byod-kiosk, got: lab
-argument 'swap_size_gb' is of type str and we were unable to convert to int: "'lots'" cannot be converted to an int
+argument 'workstation_swap_size_gb' is of type str and we were unable to convert to int: "'lots'" cannot be converted to an int
 ```
 
 Secrets are never printed. A variable marked `no_log` in the spec (tokens, the
@@ -157,10 +157,10 @@ invalid case under `tests/config_validation/` (see its README). The
 
 ```yaml
 ---
-dev_user: researcher
-dev_user_home: /home/researcher
+workstation_dev_user: researcher
+workstation_dev_user_home: /home/researcher
 workstation_profile: desktop
-hardware_profile: generic
+workstation_hardware_profile: generic
 
 # Optional: permanently mask obsolete user-scoped systemd units. Keep this in
 # protected host/group inventory when the names identify private applications.
@@ -187,17 +187,17 @@ An unknown zone fails the run before the clock changes. Apply it alone with
 
 ## Hardware profile opt-ins
 
-A hardware profile in `hardware_profiles` may set `litra_cli: true` to install
+A hardware profile in `workstation_hardware_profiles` may set `litra_cli: true` to install
 the upstream `litra` CLI (`timrogers/litra-rs`) to `/usr/local/bin/litra` so a
 Logitech Litra lightbar is controllable from software. The derived
-`litra_cli_enabled` variable follows the selected profile (`deskmeet-b760`
+`workstation_litra_cli_enabled` variable follows the selected profile (`deskmeet-b760`
 opts in; every other profile is `false`) and can be overridden per host. The
 release asset is verified against its GitHub SHA-256 digest, the binary is part
 of the update rollback inventory, and the `litra --version` healthcheck only
 warns on hosts where the flag is off. The profile's udev rule must still grant
 the user hidraw access to the lightbar.
 
-A profile may set `logitech_g604: true` (derived `logitech_g604_enabled`;
+A profile may set `logitech_g604: true` (derived `workstation_logitech_g604_enabled`;
 `deskmeet-b760` opts in) to install a Logitech G604 mouse button profile. The
 role installs `xbindkeys` and `xdotool`, renders
 `/etc/curiosity/g604-xbindkeys.rc` and installs `/usr/local/bin/curiosity-g604`,
@@ -210,24 +210,24 @@ top thumb button 3 = `litra toggle` for the lightbar (it needs `litra_cli`). The
 thumb buttons 1-3 on the top of the side are not mouse buttons: they are key
 presses (keycodes 10, 11, 12) from the G604's own keyboard device. The launcher
 floats that device so the buttons stop typing digits, and runs the lightbar
-command on `logitech_g604_lightbar_keycode` (12). Change
-`logitech_g604_copy_button`, `logitech_g604_paste_button`,
-`logitech_g604_lightbar_keycode` or `logitech_g604_lightbar_command` to remap;
+command on `workstation_logitech_g604_lightbar_keycode` (12). Change
+`workstation_logitech_g604_copy_button`, `workstation_logitech_g604_paste_button`,
+`workstation_logitech_g604_lightbar_keycode` or `workstation_logitech_g604_lightbar_command` to remap;
 `xinput test <id>` on the G604 keyboard device shows a button's keycode.
 
-The launcher autostarts in any Openbox (X11) session via `/etc/xdg/autostart/curiosity-g604.desktop`; on GNOME/Wayland it does nothing, so set `logitech_g604_onboard_buttons: false` there to keep the thumb buttons from typing digits (the `logitech_g604_dpi` pointer speed still applies).
+The launcher autostarts in any Openbox (X11) session via `/etc/xdg/autostart/curiosity-g604.desktop`; on GNOME/Wayland it does nothing, so set `workstation_logitech_g604_onboard_buttons: false` there to keep the thumb buttons from typing digits (the `workstation_logitech_g604_dpi` pointer speed still applies).
 
 Solaar also stores a DPI per device and re-applies it whenever it starts or the
-mouse reconnects, which overrode the onboard `logitech_g604_dpi` (a saved 1600
+mouse reconnects, which overrode the onboard `workstation_logitech_g604_dpi` (a saved 1600
 replaced 3200). The role installs `/usr/local/bin/curiosity-solaar-g604-dpi` and,
-for each `dev_users` account, `~/.config/autostart/solaar.desktop` (it takes the
+for each `workstation_dev_users` account, `~/.config/autostart/solaar.desktop` (it takes the
 place of the packaged `/etc/xdg/autostart/solaar.desktop`). At login, `curiosity-solaar-g604-dpi --launch` marks
-Solaar's `dpi` setting for the G604 as `ignore` (and records `logitech_g604_dpi`
+Solaar's `dpi` setting for the G604 as `ignore` (and records `workstation_logitech_g604_dpi`
 there) and then starts `solaar --window=hide` (even if the config cannot be read), so the onboard profile is the only
 source of the pointer speed. It changes nothing while Solaar has no G604 entry
 yet, and only edits the file while Solaar is not running.
 
-The lower right thumb button (keycode 13) toggles the microphone (`logitech_g604_mic_keycode`) and the button that sends KEY_5 (keycode 14) toggles the focused window between its place and the middle zone (`logitech_g604_zone_keycode`, `openbox-zone toggle`).
+The lower right thumb button (keycode 13) toggles the microphone (`workstation_logitech_g604_mic_keycode`) and the button that sends KEY_5 (keycode 14) toggles the focused window between its place and the middle zone (`workstation_logitech_g604_zone_keycode`, `openbox-zone toggle`).
 Rollback: remove the `curiosity-g604` line from `~/.config/openbox/autostart`
 and `pkill -f curiosity-g604; pkill xbindkeys`.
 
@@ -242,7 +242,7 @@ the onboard profile sets to `KEY_6` is back (`Alt+Left`). To give the top button
 `... button 10 action set resolution-up`.
 
 A profile may also set `double_click_ms` (default `500`), which feeds
-`minimal_desktop_double_click_ms` for Openbox's `doubleClickTime` and GTK's
+`workstation_minimal_desktop_double_click_ms` for Openbox's `doubleClickTime` and GTK's
 `gtk-double-click-time`. A lower value needs a quicker, more deliberate
 double-click (`deskmeet-b760` uses `200`, because its G604 switch chatters; a
 shorter interval does not filter chatter, so replacing the switch is the real
@@ -251,7 +251,7 @@ fix).
 A profile may also set `display_scale` (a number from `1` to `4` in steps of
 `0.25`, such as `1.5`, `2` or `2.25`; default `1`) and
 `broadcast_rgb` (`Full`, `Limited 16:235` or `Automatic`, default unset), which
-feed `minimal_desktop_display_scale` and `minimal_desktop_display_broadcast_rgb`.
+feed `workstation_minimal_desktop_display_scale` and `workstation_minimal_desktop_display_broadcast_rgb`.
 At a scale above 1 the role renders each managed user's `~/.Xresources`
 (`Xft.dpi` of 96 times the scale, `Xcursor.size` of 24 times the scale, plus
 the font rendering keys; the 0.25 steps keep both whole numbers), the Openbox
@@ -270,7 +270,7 @@ out a PC desktop on a TV; `Full` fixes that. `deskmeet-b760` sets
 `broadcast_rgb: Full`.
 
 A profile may set `compositor_enabled: false` (derived
-`minimal_desktop_compositor_enabled`, default `true`, so every other machine
+`workstation_minimal_desktop_compositor_enabled`, default `true`, so every other machine
 keeps picom). The role then leaves the marker
 `~/.config/picom/compositor-disabled` for each managed user, the Openbox
 autostart checks it before the `picom --config ...` line, and the session runs
@@ -282,7 +282,7 @@ fading/opacity, which made the pointer and dense-text areas laggy on the Arc
 A380 (stopping picom fixed it).
 
 A profile may also set `pointer_accel_speed` (a number from `-1` to `1`, default
-unset; derived `logitech_g604_accel_speed`). It is written to
+unset; derived `workstation_logitech_g604_accel_speed`). It is written to
 `/etc/curiosity/g604.env` and `curiosity-g604` applies it to the Logitech G604
 with `xinput set-prop "Logitech G604" "libinput Accel Speed" <value>` once each
 time the mouse appears on the X display (a replugged mouse gets it again),
@@ -298,7 +298,7 @@ Kensington Pro Fit Ergo (`MG Pro Fit Ergo Keyboard & Mouse`), so a desk of that
 profile moves the same with either mouse.
 
 `monitor_off_minutes` (whole minutes, `0` to `1440`, default `0` = off;
-derived `monitor_sleep_minutes`) turns the screens off after that idle time:
+derived `workstation_monitor_sleep_minutes`) turns the screens off after that idle time:
 XScreenSaver gets `dpmsStandby`, `dpmsSuspend` and `dpmsOff` at that value, and
 a GRUB drop-in (`/etc/default/grub.d/93-curiosity-console-blank.cfg`) appends
 `consoleblank=<seconds>` so an idle text console blanks too (next boot). `0`
@@ -308,7 +308,7 @@ removes the drop-in and leaves XScreenSaver's DPMS alone. `deskmeet-b760` sets
 ### Samsung TV remote control
 
 A profile that sets `samsung_tv_cli: true` (`deskmeet-b760`; derived variable
-`samsung_tv_cli_enabled`) installs `python3-websocket` and
+`workstation_samsung_tv_cli_enabled`) installs `python3-websocket` and
 `/usr/local/bin/curiosity-tv`, which controls the Samsung QN55QN700B (Tizen) TV
 (MAC `70:09:71:93:5A:20`; found by MAC through the shared `/usr/local/lib/curiosity/curiosity_tv_locate.py`, also used by the display guard, because DHCP moved it from `.250` to `.5`) without the physical remote. It uses
 the REST API (`:8001/api/v2/`), the WebSocket remote (`wss://:8002`), UPnP
@@ -344,8 +344,8 @@ is only reachable while the TV is awake.
 Everything over the WebSocket needs the pairing token. It is read from
 `$CURIOSITY_TV_TOKEN`, else the cache `$XDG_STATE_HOME/curiosity-tv/token`
 (mode 0600, default `~/.local/state`), else Azure Key Vault through `az keyvault secret show` (the value is then
-cached). Set `samsung_tv_key_vault` (default empty, so no private name is in
-this repository; `samsung_tv_key_vault_secret` defaults to
+cached). Set `workstation_samsung_tv_key_vault` (default empty, so no private name is in
+this repository; `workstation_samsung_tv_key_vault_secret` defaults to
 `deskmeet-samsung-tv-ws-token`) and the role renders the names, not the value,
 into `/etc/curiosity/samsung-tv.env`; `CURIOSITY_TV_KEY_VAULT` and
 `CURIOSITY_TV_KEY_VAULT_SECRET` override them per user. The token is never printed, logged or passed on a command
@@ -359,7 +359,7 @@ its ports are closed, so run `curiosity-tv on` first.
 ### Patched i915 for an HDMI 2.1 PCON
 
 A profile that sets `i915_pcon_frl_444: true` (`deskmeet-b760`; derived variable
-`i915_pcon_frl_444_enabled`) keeps RGB 4:4:4 on a DisplayPort to HDMI 2.1 PCON
+`workstation_i915_pcon_frl_444_enabled`) keeps RGB 4:4:4 on a DisplayPort to HDMI 2.1 PCON
 cable at 8 bpc. At 8K30 stock i915 fits the mode into HBR3 without DSC by
 dropping to 6 bpc RGB with dithering. The role installs
 `/usr/local/share/i915-pcon-frl-444/i915-pcon-frl-444.patch` (only
@@ -396,7 +396,7 @@ off without a rebuild. Until 2026-11-03 `deskmeet-b760` set it to `0` (and
 That option is retired: the 7.0.0-42 i915 rejects both parameters as unknown at
 every boot, so the profile no longer writes it and the role removes
 `/etc/modprobe.d/curiosity-i915-pcon-frl-444.conf` from every host
-(`retired_modprobe_options`, `state: absent`). Background: on its Samsung 8K TV,
+(`workstation_retired_modprobe_options`, `state: absent`). Background: on its Samsung 8K TV,
 8K30 RGB 4:4:4 runs FRL at 40G (the TV's maximum) and the TV lost the signal
 about once a minute while the PCON still reported the HDMI link up with no FRL
 errors. With the parameter at `0`, i915 sends 8K30 the stock way (HBR3, no DSC)
@@ -432,14 +432,14 @@ i.e. the next modeset or hotplug.
 
 ### CPU thermal guard (intel_pstate cap)
 
-`developer_workstation_cpu_max_perf_pct` (derived from the hardware profile's
+`workstation_cpu_max_perf_pct` (derived from the hardware profile's
 optional `cpu_max_perf_pct`; empty, meaning off, everywhere except
 `deskmeet-b760`, which sets `70`) caps `intel_pstate/max_perf_pct` at boot.
 deskmeet1 (ASRock B760-ITX DeskMeet, i7-14700) ran 83-92 C at modest load and
 had growing memory corruption and freezes; its BIOS locks RAPL (MSR 0x610 bit 63
 set, powercap `constraint_*_power_limit_uw` writes return `ENODATA`), so the
 performance-state cap is the only OS-side lever. To tune one host, set
-`developer_workstation_cpu_max_perf_pct: 60` in `/etc/ansible/local-vars.yml`
+`workstation_cpu_max_perf_pct: 60` in `/etc/ansible/local-vars.yml`
 (a whole number from 1 to 100); an empty string turns the cap off.
 
 When set, the role installs `/usr/local/sbin/curiosity-cpu-max-perf` and
@@ -455,7 +455,7 @@ Check with `cat /sys/devices/system/cpu/intel_pstate/max_perf_pct`.
 Nuvoton hwmon driver (fan and temperature sensors) is loaded now and at boot
 through `/etc/modules-load.d/curiosity-hardware.conf`.
 
-`developer_workstation_cpu_thermal_log` (hardware-profile flag `cpu_thermal_log`,
+`workstation_cpu_thermal_log` (hardware-profile flag `cpu_thermal_log`,
 off by default, on for `deskmeet-b760`) runs `curiosity-thermal-log.service`
 (`/usr/local/sbin/curiosity-thermal-log`, a sandboxed `DynamicUser` service). It
 samples the coretemp sensors every 2 s and writes one journal line a minute:
@@ -477,18 +477,18 @@ rasterization and decode all `disabled_software` on an ANGLE llvmpipe renderer):
    it, and the modesetting driver provides it only through glamor, so the
    hardware profile's `xorg_accel_method` must not be `none` (`deskmeet-b760`
    sets `glamor`; it is read at the next X start).
-2. The VA-API driver exposes the codec. `developer_workstation_intel_media_non_free`
+2. The VA-API driver exposes the codec. `workstation_intel_media_non_free`
    (hardware-profile flag `intel_media_non_free`, off by default, on for
    `deskmeet-b760`) installs `intel-media-va-driver-non-free` (multiverse) when an
    Intel GPU is present; apt replaces the conflicting free
    `intel-media-va-driver`. It is the build that lists AV1 decode on an Arc A380.
    A profile that sets it must not list `intel-media-va-driver` in `packages`,
    and StreamStack's media task follows the same flag.
-3. Chrome starts with the VA-API decode feature. `developer_workstation_browser_hw_video_decode`
+3. Chrome starts with the VA-API decode feature. `workstation_browser_hw_video_decode`
    (hardware-profile flag `browser_hw_video_decode`, off by default, on for
    `deskmeet-b760`) writes `/usr/local/bin/google-chrome` and
    `/usr/local/bin/google-chrome-stable` (they run Chrome with
-   `--enable-features=` the list in `developer_workstation_browser_hw_decode_features`,
+   `--enable-features=` the list in `workstation_browser_hw_decode_features`,
    default `AcceleratedVideoDecodeLinuxGL`) and a
    `/usr/local/share/applications/google-chrome.desktop` copy of the packaged
    entry that points at the wrapper, when Chrome and an Intel GPU are present.
@@ -502,7 +502,7 @@ background Chrome apps) of the profile, then start it again. Check with
 
 ### Mouse button debounce (chattering switch)
 
-`developer_workstation_mouse_debounce_ms` (hardware-profile key
+`workstation_mouse_debounce_ms` (hardware-profile key
 `mouse_debounce_ms`; `0`, meaning off, everywhere except `deskmeet-b760`, which
 uses `80`) fixes a worn mouse switch that sends one click as two (catalog#143).
 A 2 h recording of deskmeet1's Logitech G604 showed 67 of 372 left presses
@@ -540,23 +540,23 @@ instances and removes the rule, unit, script and module list.
 
 ### PIA tunnel for chosen apps
 
-Hardware-profile key `pia_tunnel_apps` (derived `pia_tunnel_apps`; empty, meaning
+Hardware-profile key `pia_tunnel_apps` (derived `workstation_pia_tunnel_apps`; empty, meaning
 off, everywhere except `deskmeet-b760`, which lists `brave-browser` and
 `qbittorrent`) runs the
 listed apps inside a fail-closed network namespace whose only way out is a PIA
-WireGuard tunnel (catalog#145). The other settings are `pia_tunnel_region`,
-`pia_tunnel_login_file`, `pia_tunnel_netns`, `pia_tunnel_interface`,
-`pia_tunnel_mtu`, `pia_tunnel_keepalive`, `pia_tunnel_max_handshake_age`,
-`pia_tunnel_session_max_hours`, `pia_tunnel_watchdog_interval`,
-`pia_tunnel_port_forward` (on when a routed app takes PIA's forwarded port, which
-limits the tunnel to port-forwarding regions), `pia_tunnel_bind_interval` and
-`pia_tunnel_users`. Adding an app is a one-line profile change plus an entry in
-`pia_tunnel_app_definitions`. It cannot be combined with `pia_vpn`. See
+WireGuard tunnel (catalog#145). The other settings are `workstation_pia_tunnel_region`,
+`workstation_pia_tunnel_login_file`, `workstation_pia_tunnel_netns`, `workstation_pia_tunnel_interface`,
+`workstation_pia_tunnel_mtu`, `workstation_pia_tunnel_keepalive`, `workstation_pia_tunnel_max_handshake_age`,
+`workstation_pia_tunnel_session_max_hours`, `workstation_pia_tunnel_watchdog_interval`,
+`workstation_pia_tunnel_port_forward` (on when a routed app takes PIA's forwarded port, which
+limits the tunnel to port-forwarding regions), `workstation_pia_tunnel_bind_interval` and
+`workstation_pia_tunnel_users`. Adding an app is a one-line profile change plus an entry in
+`workstation_pia_tunnel_app_definitions`. It cannot be combined with `pia_vpn`. See
 `docs/pia-tunnel.md` for the design, the login provisioning and how to add an app.
 
 ### Crash diagnostics (lockup panics, pstore, hardware watchdog)
 
-`developer_workstation_crash_diagnostics` (derived from the hardware profile's
+`workstation_crash_diagnostics` (derived from the hardware profile's
 optional `crash_diagnostics` mapping; empty, meaning off, everywhere except
 `deskmeet-b760`) turns a silent hard freeze into a logged panic and an automatic
 reboot (catalog#139). deskmeet1 froze hard seven times between 2026-10-10 and
@@ -589,43 +589,43 @@ files, restores the kernel defaults and disarms the watchdog.
 
 ### StreamStack call and stream studio
 
-`streamstack_enabled` (from the hardware profile's `streamstack` flag; only
+`workstation_streamstack_enabled` (from the hardware profile's `streamstack` flag; only
 `deskmeet-b760` sets it) installs the camera tools and StreamStack's own
 packages, creates two `exclusive_caps` loopback cameras
-(`streamstack_camera_video_nr`/`_label` for the camera bridge,
-`streamstack_program_video_nr`/`_label` for the program camera the native
+(`workstation_streamstack_camera_video_nr`/`_label` for the camera bridge,
+`workstation_streamstack_program_video_nr`/`_label` for the program camera the native
 video engine writes) and installs the vendored StreamStack app (`streamstack`,
 `streamstack-console`, `streamstack-tray`, `streamstack-auto`). OBS Studio and
 Easy Effects are not installed and are removed where an earlier release put
-them (`streamstack_retired_packages`). `streamstack_console_users` (default
+them (`workstation_streamstack_retired_packages`). `workstation_streamstack_console_users` (default
 `[mrh]`) lists the accounts that run the Console headless at login: it hosts the
 video engine and starts the voice chain "StreamStack Mic", which the role makes
-that account's default microphone. `streamstack_microphone` names the call
+that account's default microphone. `workstation_streamstack_microphone` names the call
 microphone (part of its PipeWire name; empty picks an Elgato Wave, then the
 default input). Enable it on any other desktop with
-`streamstack_enabled: true` in `/etc/ansible/local-vars.yml`. The Canon bridge
-is `streamstack_canon_bridge` (`gphoto2`, `command` with
-`streamstack_canon_bridge_command`, or `none`); `streamstack_width`,
-`streamstack_height` and `streamstack_fps` set the engine's canvas and bridge frame.
-`streamstack_camera_external: true` adopts a camera node another tool on the
+`workstation_streamstack_enabled: true` in `/etc/ansible/local-vars.yml`. The Canon bridge
+is `workstation_streamstack_canon_bridge` (`gphoto2`, `command` with
+`workstation_streamstack_canon_bridge_command`, or `none`); `workstation_streamstack_width`,
+`workstation_streamstack_height` and `workstation_streamstack_fps` set the engine's canvas and bridge frame.
+`workstation_streamstack_camera_external: true` adopts a camera node another tool on the
 host already configures and feeds: StreamStack then adds only its program node.
-Auto mode (off until `streamstack auto on`) is set by `streamstack_auto_backend`
-(`claude-cli`, `api` or `local`), `streamstack_auto_model`,
-`streamstack_auto_interval` (seconds, at least 5), `streamstack_auto_ai_interval`
-(seconds, at least 60), `streamstack_auto_video`, `streamstack_auto_audio`,
-`streamstack_auto_notify` and `streamstack_auto_autostart`.
-`streamstack_framing_enabled` and `streamstack_deepfilter_enabled` (both
+Auto mode (off until `streamstack auto on`) is set by `workstation_streamstack_auto_backend`
+(`claude-cli`, `api` or `local`), `workstation_streamstack_auto_model`,
+`workstation_streamstack_auto_interval` (seconds, at least 5), `workstation_streamstack_auto_ai_interval`
+(seconds, at least 60), `workstation_streamstack_auto_video`, `workstation_streamstack_auto_audio`,
+`workstation_streamstack_auto_notify` and `workstation_streamstack_auto_autostart`.
+`workstation_streamstack_framing_enabled` and `workstation_streamstack_deepfilter_enabled` (both
 `true`) install the DeepFilterNet LADSPA library for the voice chain, and the auto-framing
 and background-blur dependencies (OpenVINO, OpenCV, the Intel GPU compute runtime where an Intel GPU
 exists, the YuNet face model); the pinned versions and checksums are the
 `streamstack_openvino_*`, `streamstack_deepfilter_*` and
 `streamstack_framing_model_*` variables.
-`streamstack_source` (default `vendored`) picks where StreamStack comes from:
+`workstation_streamstack_source` (default `vendored`) picks where StreamStack comes from:
 `vendored` installs the release in the role, exactly as before; `apt` installs
 the native build from StreamStack's signed apt repository instead
-(`streamstack_apt_gitlab_host`, required, `streamstack_apt_project_id`,
-`streamstack_apt_repo_url`, `streamstack_apt_release` (the pinned package
-version), `streamstack_apt_keyring` and `streamstack_apt_auth_file`). An apt
+(`workstation_streamstack_apt_gitlab_host`, required, `workstation_streamstack_apt_project_id`,
+`workstation_streamstack_apt_repo_url`, `workstation_streamstack_apt_release` (the pinned package
+version), `workstation_streamstack_apt_keyring` and `workstation_streamstack_apt_auth_file`). An apt
 host needs the repository's deploy token written once by
 `scripts/bootstrap-streamstack-apt.sh`; see
 [Install from the apt repository](streamstack.md#install-from-the-apt-repository).
@@ -637,73 +637,73 @@ Keep these values out of the repository:
 
 ```yaml
 ---
-coder_cli_enabled: true
-coder_deployment_url: https://coder.example.edu
+workstation_coder_cli_enabled: true
+workstation_coder_deployment_url: https://coder.example.edu
 
-keycloak_sso_enabled: true
-keycloak_host: login.example.edu
-keycloak_realm: research
-keycloak_desktop_client_id: workstation-login
+workstation_keycloak_sso_enabled: true
+workstation_keycloak_host: login.example.edu
+workstation_keycloak_realm: research
+workstation_keycloak_desktop_client_id: workstation-login
 
-ziti_enabled: true
-ziti_oidc_provider: lab-oidc
-ziti_intercept_domains:
+workstation_ziti_enabled: true
+workstation_ziti_oidc_provider: lab-oidc
+workstation_ziti_intercept_domains:
   - registry.lab.example.edu
   - notebooks.lab.example.edu
-ziti_etc_hosts_pins:
+workstation_ziti_etc_hosts_pins:
   - registry.lab.example.edu
 ```
 
-Use `ziti_service_name` and `ziti_manage_service: false` when a separate
+Use `workstation_ziti_service_name` and `workstation_ziti_manage_service: false` when a separate
 operator-managed tunnel unit owns the interface. Pins are refreshed only for
 names explicitly supplied by the operator, and those names belong in host-local
 variables (host_vars, a host-local vars file or `-e`), never in public defaults.
-A pin is re-resolved on every start of `ziti_service_name` through an
+A pin is re-resolved on every start of `workstation_ziti_service_name` through an
 `ExecStartPost` drop-in, and one the tunnel cannot answer is removed rather than
-left stale; `ziti_pin_lifecycle_enabled: false` opts out. See
+left stale; `workstation_ziti_pin_lifecycle_enabled: false` opts out. See
 [`ziti-pin-lifecycle.md`](ziti-pin-lifecycle.md) for the lifecycle, the opt-out
 and the redacted before/after check.
 
 ### Tunnel health check
 
-With `ziti_enabled`, or on a host whose tunnel is managed by hand
-(`ziti_enabled: false` but the `ziti_service_name` unit exists, so the guard needs no
+With `workstation_ziti_enabled`, or on a host whose tunnel is managed by hand
+(`workstation_ziti_enabled: false` but the `workstation_ziti_service_name` unit exists, so the guard needs no
 catalog-managed tunnel and a host without Ziti is left alone), `curiosity-ziti-health.timer` (every
-`ziti_health_check_interval`, default 2 minutes) runs a root check that restarts
-`ziti_service_name` when `ziti-edge-tunnel tunnel_status` shows a watched identity
-Active but not Loaded for at least `ziti_health_check_grace` seconds (60), or when an
-identity is Loaded yet a host in `ziti_health_check_probe_hosts` (empty by default,
+`workstation_ziti_health_check_interval`, default 2 minutes) runs a root check that restarts
+`workstation_ziti_service_name` when `ziti-edge-tunnel tunnel_status` shows a watched identity
+Active but not Loaded for at least `workstation_ziti_health_check_grace` seconds (60), or when an
+identity is Loaded yet a host in `workstation_ziti_health_check_probe_hosts` (empty by default,
 because the public role knows no private names; set it per host, for example
 `[registry.lab.example.edu]`) does not resolve. Restarts are limited to
-one per `ziti_health_check_min_interval` seconds (600), so a tunnel that cannot
-authenticate is not restarted in a loop. `ziti_health_check_identities` limits the
+one per `workstation_ziti_health_check_min_interval` seconds (600), so a tunnel that cannot
+authenticate is not restarted in a loop. `workstation_ziti_health_check_identities` limits the
 watched identities (empty means all the system tunnel reports). The check queries
 only the system tunnel's default IPC socket and restarts only the one unit; a
 hand-started tunneler with its own IPC prefix is never touched. The unit passes
-`ziti_health_check_tunnel_bin` (`/opt/openziti/bin/ziti-edge-tunnel`, the package
+`workstation_ziti_health_check_tunnel_bin` (`/opt/openziti/bin/ziti-edge-tunnel`, the package
 path, which systemd's PATH lacks) as `ZITI_HEALTH_TUNNEL_BIN`; without it the script
 tries `ziti-edge-tunnel` on PATH, then that same path, and a missing binary is a
 one-line failed check naming where it looked (nothing is restarted). Set
-`ziti_health_check_enabled: false` to remove it. Activity:
+`workstation_ziti_health_check_enabled: false` to remove it. Activity:
 `journalctl -u curiosity-ziti-health --since today`.
 
 ### Suite web apps on a laptop (hypersystem-desktop)
 
-`hypersystem_desktop_enabled: true` reads a suite app catalog
-(`hypersystem_desktop_catalog_src`, or `hypersystem_desktop_apps`), keeps the apps
-`hypersystem_desktop_roles` allow, and force-installs each as a web app in one
+`workstation_hypersystem_desktop_enabled: true` reads a suite app catalog
+(`workstation_hypersystem_desktop_catalog_src`, or `workstation_hypersystem_desktop_apps`), keeps the apps
+`workstation_hypersystem_desktop_roles` allow, and force-installs each as a web app in one
 Chromium-family browser with a launcher and a dedicated suite profile, plus
 `ssh <app>` entries for apps with a terminal UI. It relies on the tunnel above
-and fails with the setting to change when `ziti_enabled` is off (and no
-hand-managed tunnel exists) or an app host is outside `ziti_intercept_domains`.
-Given `hypersystem_desktop_ziti_identity_name` and, once, a one-time
-`hypersystem_desktop_ziti_enrollment_jwt` from Vault, it enrols the laptop's
-device identity; given `hypersystem_desktop_ziti_services`, it checks the tunnel
+and fails with the setting to change when `workstation_ziti_enabled` is off (and no
+hand-managed tunnel exists) or an app host is outside `workstation_ziti_intercept_domains`.
+Given `workstation_hypersystem_desktop_ziti_identity_name` and, once, a one-time
+`workstation_hypersystem_desktop_ziti_enrollment_jwt` from Vault, it enrols the laptop's
+device identity; given `workstation_hypersystem_desktop_ziti_services`, it checks the tunnel
 offers them. See [hypersystem-desktop](hypersystem-desktop.md).
 
 ## Fleet agent (fleetd)
 
-`fleetd_enabled` (default `false`) installs a site-built fleetd package
+`workstation_fleetd_enabled` (default `false`) installs a site-built fleetd package
 (Fleet's orbit, osquery and Fleet Desktop, made with `fleetctl package`) on a
 Debian-family amd64 or arm64 host and enrolls it with the site's Fleet server.
 The role names no server, package host or secret; set everything per host in
@@ -711,40 +711,40 @@ protected inventory or `/etc/ansible/local-vars.yml`:
 
 ```yaml
 ---
-fleetd_enabled: true
-fleetd_registry_id: lab-ws-17          # the id in the site's device registry
-fleetd_device_class: workstation       # written to /etc/curiosity/device-class
-fleetd_package_class: workstation      # which recipe: fleetd-<class>-<orbit>-<arch>.deb
-fleetd_package_base_url: https://packages.lab.example.edu/fleetd
-fleetd_package_release: 1.62.1-osquery5.24.0-0123456789ab
-fleetd_package_netrc_file: /etc/lab/fleetd-package.netrc   # optional, root 0600
-fleetd_signing_certificate: |
+workstation_fleetd_enabled: true
+workstation_fleetd_registry_id: lab-ws-17          # the id in the site's device registry
+workstation_fleetd_device_class: workstation       # written to /etc/curiosity/device-class
+workstation_fleetd_package_class: workstation      # which recipe: fleetd-<class>-<orbit>-<arch>.deb
+workstation_fleetd_package_base_url: https://packages.lab.example.edu/fleetd
+workstation_fleetd_package_release: 1.62.1-osquery5.24.0-0123456789ab
+workstation_fleetd_package_netrc_file: /etc/lab/fleetd-package.netrc   # optional, root 0600
+workstation_fleetd_signing_certificate: |
   -----BEGIN CERTIFICATE-----
   ...the site's public package signing certificate...
   -----END CERTIFICATE-----
 ```
 
 The package host serves one directory per recipe version under
-`fleetd_package_base_url`, holding the packages, a `SHA256SUMS` list and its
+`workstation_fleetd_package_base_url`, holding the packages, a `SHA256SUMS` list and its
 detached Notation (COSE) signature `SHA256SUMS.cose.sig`. Each run:
 
 1. Downloads `SHA256SUMS` and the signature (with the netrc file's credentials
-   when `fleetd_package_netrc_file` is set; the role checks the file is root
+   when `workstation_fleetd_package_netrc_file` is set; the role checks the file is root
    0600 or 0400 and never reads it), verifies the signature with a pinned
-   Notation release whose trust store holds only `fleetd_signing_certificate`,
+   Notation release whose trust store holds only `workstation_fleetd_signing_certificate`,
    and only then takes the package checksum from that list. A missing entry,
    a bad signature or a checksum mismatch fails the run before anything is
-   installed. `fleetd_signature_verify: false` skips the signature (not
-   recommended); `fleetd_sha256sums_sha256` adds a pin on the list itself.
+   installed. `workstation_fleetd_signature_verify: false` skips the signature (not
+   recommended); `workstation_fleetd_sha256sums_sha256` adds a pin on the list itself.
 2. Writes `/etc/curiosity/device-class` and `/etc/curiosity/registry-id`.
 3. Makes sure the enroll secret is in place before the package is installed,
    because the package carries only Fleet's placeholder and its postinst starts
-   orbit at once. The secret lives in `fleetd_enroll_secret_env_file`
+   orbit at once. The secret lives in `workstation_fleetd_enroll_secret_env_file`
    (`/etc/fleetd/enroll-secret.env`, root, 0600, one
    `ORBIT_ENROLL_SECRET=<secret>` line), loaded by the drop-in
    `/etc/systemd/system/orbit.service.d/10-enroll-secret.conf` after the
    package's `/etc/default/orbit`. Deliver that file out of band (the
-   recommended way), or set `fleetd_enroll_secret` from a vault and the role
+   recommended way), or set `workstation_fleetd_enroll_secret` from a vault and the role
    writes it with `no_log`. The role checks the file's owner, mode and shape
    with `grep` and never reads the value into the play.
 4. Installs the package with `dpkg` when it is missing or the recipe changed
@@ -755,13 +755,13 @@ detached Notation (COSE) signature `SHA256SUMS.cose.sig`. Each run:
    orbit; no other service is restarted.
 
 orbit then keeps orbit, osquery and Fleet Desktop on the update channels the
-package was built with. Turning `fleetd_enabled` off stops managing the agent
+package was built with. Turning `workstation_fleetd_enabled` off stops managing the agent
 but does not uninstall it.
 
 ### Converge stamp
 
 Where fleetd is enabled (`workstation_converge_stamp_enabled`, default
-`fleetd_enabled`), `site.yml` writes `/var/lib/curiosity/converged.json`
+`workstation_fleetd_enabled`), `site.yml` writes `/var/lib/curiosity/converged.json`
 (`workstation_converge_stamp_path`) as its last step. Only a run that got
 through every role reaches it, so the file's modification time is the last
 complete converge, and a Fleet policy can fail a host whose catalog stopped
@@ -890,7 +890,7 @@ The source path is local to the Ansible controller. With `ansible-pull`, that
 means a root-readable path on the managed machine, outside the checkout:
 
 ```yaml
-custom_ca_certificates:
+workstation_custom_ca_certificates:
   - name: research-registry
     src: /etc/ansible/private/research-registry.crt
     nss_name: Research registry
@@ -923,15 +923,15 @@ the user session to revoke an existing session immediately.
 
 A host can turn the automatic lock off for one account while keeping blanking
 and DPMS, for example a display whose signed-in browser sessions agents use.
-Set `screen_lock: false` on that account's `dev_users` item, or
-`minimal_desktop_screen_lock: false` for every listed account (default
+Set `screen_lock: false` on that account's `workstation_dev_users` item, or
+`workstation_minimal_desktop_screen_lock: false` for every listed account (default
 `true`). The managed block in `~/.xscreensaver` then writes `lock: False`
 and the unlockable-password check is skipped for that account; Light Locker
 and `xfce4-screensaver` stay hidden, so no other locker starts. A running
 XScreenSaver applies the new file when it re-reads it or restarts.
 
 ```yaml
-dev_users:
+workstation_dev_users:
   - { name: user-a, home: /home/user-a, screen_lock: false }
 ```
 
@@ -944,7 +944,7 @@ locking and never changes account passwords.
 For the `desktop` profile, this Openbox setup is opt-in:
 
 ```yaml
-minimal_desktop_enabled: true
+workstation_minimal_desktop_enabled: true
 ```
 
 The `thin-client` profile includes the minimal desktop automatically. The
@@ -961,44 +961,44 @@ session keeps its already-started processes until it restarts.
 
 ## Shared workstations
 
-`dev_user` stays the primary account for every user-scoped task that is not
+`workstation_dev_user` stays the primary account for every user-scoped task that is not
 listed here. To converge the desktop for several interactive accounts, list
-them in `dev_users` (the primary account must be included):
+them in `workstation_dev_users` (the primary account must be included):
 
 ```yaml
-dev_users:
+workstation_dev_users:
   - { name: user-a, home: /home/user-a }
   - { name: user-b, home: /home/user-b }
 workstation_user_linger: [user-a]
 ```
 
-The default is a one-item list built from `dev_user` and `dev_user_home`, so
+The default is a one-item list built from `workstation_dev_user` and `workstation_dev_user_home`, so
 single-user hosts are unchanged. An entry may add `group` when the account's
 primary group is not named after the account. Per-user home checks, ownership repair, the
 user-systemd mask policy, the Openbox, picom, tint2, dunst, rofi, GTK and
 Firefox configuration, and the XScreenSaver settings (including the unlockable
 password check) run once for each listed account. Everything else, including
 LightDM autologin, remains primary-account or system-wide; set
-`minimal_desktop_autologin: false` on hosts where several people log in.
+`workstation_minimal_desktop_autologin: false` on hosts where several people log in.
 `workstation_user_linger` enables `loginctl enable-linger` for the named users.
 
 ### LightDM
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `minimal_desktop_greeter` | `gtk` | `slick` installs and configures slick-greeter instead of the GTK greeter. |
-| `minimal_desktop_lightdm_minimum_vt` | `8` | First VT LightDM may use. |
-| `minimal_desktop_lightdm_vtswitch_wrapper` | `false` | Installs `/usr/local/bin/lightdm-xserver-wrapper`, which drops `-novtswitch` so Ctrl+Alt+Fn keeps working. |
-| `minimal_desktop_lightdm_remove_dropins` | `[]` | File names to delete from `/etc/lightdm/lightdm.conf.d`. |
-| `minimal_desktop_xorg_accel_method` | `''` (profile key `xorg_accel_method`) | `none` or `glamor` sets the modesetting driver's `AccelMethod` through `/etc/X11/xorg.conf.d/20-curiosity-modesetting-accel.conf`; empty removes the file. `none` removes X's DRI3 extension, which leaves Chrome on llvmpipe (catalog#144); `deskmeet-b760` sets `glamor` (it had used `none` for the catalog#122 greeter SIGBUS, whose root cause was corrupted RAM, not glamor). |
-| `minimal_desktop_xorg_auto_add_gpu` | `''` (profile key `xorg_auto_add_gpu`) | `true`/`false` sets the X server flag `AutoAddGPU` in `/etc/X11/xorg.conf.d/20-curiosity-server-flags.conf`; empty removes the file. `deskmeet-b760` sets `false` so X does not drive the display-less iGPU as a second GPU (catalog#122). |
-| `minimal_desktop_xorg_preferred_modes` | `{}` (profile key `xorg_preferred_modes`) | Connector to mode map written as `PreferredMode` Monitor sections in `/etc/X11/xorg.conf.d/20-curiosity-preferred-modes.conf`; empty removes the file. `deskmeet-b760` starts `DP-3` at `3840x2160` while the 8K60 DP-4 path is down (catalog#122). |
-| `minimal_desktop_lightdm_restart_sec` | `10` | `RestartSec` of the `lightdm.service` drop-in. The packaged unit restarts with no delay, so an X server that dies at start was relaunched every ~3 s. |
-| `minimal_desktop_integrity_enabled` | `true` | Installs `curiosity-display-integrity.timer`, which reinstalls a display package whose installed (non-conffile) files fail dpkg's md5 check. Guards against page-cache corruption on non-ECC hosts (catalog#122). `false` removes the timer and helper. |
-| `minimal_desktop_integrity_interval` | `10min` | How often the integrity timer runs (systemd time span). |
-| `minimal_desktop_integrity_packages` | X server, pixman, libdrm, libxfont2, LightDM and both greeters | Packages the integrity timer verifies; ones not installed are skipped. |
-| `minimal_desktop_lightdm_start_limit_burst` | `10` | Failures inside the interval after which systemd stops restarting LightDM. The next pull (`state: started`) or a reboot tries again. |
-| `minimal_desktop_lightdm_start_limit_interval_sec` | `600` | Window for the start limit (must cover burst x restart_sec). |
+| `workstation_minimal_desktop_greeter` | `gtk` | `slick` installs and configures slick-greeter instead of the GTK greeter. |
+| `workstation_minimal_desktop_lightdm_minimum_vt` | `8` | First VT LightDM may use. |
+| `workstation_minimal_desktop_lightdm_vtswitch_wrapper` | `false` | Installs `/usr/local/bin/lightdm-xserver-wrapper`, which drops `-novtswitch` so Ctrl+Alt+Fn keeps working. |
+| `workstation_minimal_desktop_lightdm_remove_dropins` | `[]` | File names to delete from `/etc/lightdm/lightdm.conf.d`. |
+| `workstation_minimal_desktop_xorg_accel_method` | `''` (profile key `xorg_accel_method`) | `none` or `glamor` sets the modesetting driver's `AccelMethod` through `/etc/X11/xorg.conf.d/20-curiosity-modesetting-accel.conf`; empty removes the file. `none` removes X's DRI3 extension, which leaves Chrome on llvmpipe (catalog#144); `deskmeet-b760` sets `glamor` (it had used `none` for the catalog#122 greeter SIGBUS, whose root cause was corrupted RAM, not glamor). |
+| `workstation_minimal_desktop_xorg_auto_add_gpu` | `''` (profile key `xorg_auto_add_gpu`) | `true`/`false` sets the X server flag `AutoAddGPU` in `/etc/X11/xorg.conf.d/20-curiosity-server-flags.conf`; empty removes the file. `deskmeet-b760` sets `false` so X does not drive the display-less iGPU as a second GPU (catalog#122). |
+| `workstation_minimal_desktop_xorg_preferred_modes` | `{}` (profile key `xorg_preferred_modes`) | Connector to mode map written as `PreferredMode` Monitor sections in `/etc/X11/xorg.conf.d/20-curiosity-preferred-modes.conf`; empty removes the file. `deskmeet-b760` starts `DP-3` at `3840x2160` while the 8K60 DP-4 path is down (catalog#122). |
+| `workstation_minimal_desktop_lightdm_restart_sec` | `10` | `RestartSec` of the `lightdm.service` drop-in. The packaged unit restarts with no delay, so an X server that dies at start was relaunched every ~3 s. |
+| `workstation_minimal_desktop_integrity_enabled` | `true` | Installs `curiosity-display-integrity.timer`, which reinstalls a display package whose installed (non-conffile) files fail dpkg's md5 check. Guards against page-cache corruption on non-ECC hosts (catalog#122). `false` removes the timer and helper. |
+| `workstation_minimal_desktop_integrity_interval` | `10min` | How often the integrity timer runs (systemd time span). |
+| `workstation_minimal_desktop_integrity_packages` | X server, pixman, libdrm, libxfont2, LightDM and both greeters | Packages the integrity timer verifies; ones not installed are skipped. |
+| `workstation_minimal_desktop_lightdm_start_limit_burst` | `10` | Failures inside the interval after which systemd stops restarting LightDM. The next pull (`state: started`) or a reboot tries again. |
+| `workstation_minimal_desktop_lightdm_start_limit_interval_sec` | `600` | Window for the start limit (must cover burst x restart_sec). |
 
 The role starts the Openbox user session, selects the greeter explicitly, and
 keeps `lightdm.service` enabled and running. It does not restart LightDM, so
@@ -1007,8 +1007,8 @@ an active session survives a pull; reboot to apply a greeter or VT change.
 ### Pinned per-user VT sessions
 
 ```yaml
-minimal_desktop_lightdm_minimum_vt: 10
-minimal_desktop_pinned_vt_sessions:
+workstation_minimal_desktop_lightdm_minimum_vt: 10
+workstation_minimal_desktop_pinned_vt_sessions:
   - { user: user-a, vt: 8 }
   - { user: user-b, vt: 9 }
 ```
@@ -1017,8 +1017,8 @@ Each VT gets a getty that skips the user-name prompt and starts `login` for the
 pinned account, which still asks for the password. The account's login shell
 then runs `startx /usr/bin/openbox-session -- vtN -keeptty`, but only on that
 user's own VT and outside SSH or an existing graphical session. Every pinned VT
-must be below `minimal_desktop_lightdm_minimum_vt`, and every pinned user must be
-listed in `dev_users`, so the per-user Openbox autostart starts the same PAM
+must be below `workstation_minimal_desktop_lightdm_minimum_vt`, and every pinned user must be
+listed in `workstation_dev_users`, so the per-user Openbox autostart starts the same PAM
 screen locker as a LightDM session. The hook is a `/etc/profile.d` script and
 therefore needs a POSIX or bash login shell. The getty is enabled but not
 started during the pull: reboot or run `systemctl start getty@ttyN` to use a
@@ -1039,19 +1039,19 @@ environment, so the keyring prompt opens on the session's own display.
 ### Display setup
 
 ```yaml
-minimal_desktop_display_setup_enabled: true
-minimal_desktop_display_outputs: [DP-1, HDMI-A-1]
+workstation_minimal_desktop_display_setup_enabled: true
+workstation_minimal_desktop_display_outputs: [DP-1, HDMI-A-1]
 ```
 
 A hardware profile can also set `display_outputs` (derived variable
-`minimal_desktop_display_outputs_preferred`, empty by default): those names are
-written first and the host's `minimal_desktop_display_outputs` follow without
+`workstation_minimal_desktop_display_outputs_preferred`, empty by default): those names are
+written first and the host's `workstation_minimal_desktop_display_outputs` follow without
 repeats, so the profile's connector wins on that hardware and other hosts' files
 do not change. `deskmeet-b760` sets `display_outputs: [DP-4]`, so its 8K60 DSC
 output beats the 8K30 DP-3 fallback when both cables are connected.
 
 A hardware profile can also set `display_guard` (`output`, `mode`, `rate`,
-`lane_count`, `tv_host`, `tv_mac`; derived variable `minimal_desktop_display_guard`, empty
+`lane_count`, `tv_host`, `tv_mac`; derived variable `workstation_minimal_desktop_display_guard`, empty
 by default). It pins that output and mode in `/etc/curiosity/display-guard.conf`
 and installs `curiosity-display-guard`: a watch service (TV PowerState edge,
 EDID, DPMS, idle wake and a slow link/mode watchdog), a drm change udev rule and
@@ -1071,12 +1071,12 @@ never blocks a login. Disabling the option removes the helper and its hooks.
 ### Declared display layout and touch panels
 
 ```yaml
-minimal_desktop_display_setup_enabled: true
-minimal_desktop_display_layout:
+workstation_minimal_desktop_display_setup_enabled: true
+workstation_minimal_desktop_display_layout:
   - {output: DP-2, mode: 3840x2160, rate: 60, pos: "0x0", primary: true}
   - {output: DP-3, mode: 3840x2160, rate: 60, pos: "3840x0"}
   - {output: HDMI-2, mode: auto, pos: "0x2160"}
-minimal_desktop_touch_outputs:
+workstation_minimal_desktop_touch_outputs:
   - {device: "PIXCIR Inc. PIXC65 Touch", output: HDMI-2}
 ```
 
@@ -1091,10 +1091,10 @@ primary. Quote positions (`pos: "0x2160"`): YAML reads a bare `0x2160` as a hex
 number, which the role refuses. With an empty layout, or none of its outputs connected, the
 single-output logic above runs unchanged. A layout cannot be combined with a
 `display_guard` pin, which drives one output only; a host whose hardware
-profile pins a guard it does not use sets `minimal_desktop_display_guard: {}`
+profile pins a guard it does not use sets `workstation_minimal_desktop_display_guard: {}`
 in its host values, and the role then stops, disables and removes the guard.
 
-`minimal_desktop_touch_outputs` maps each touch panel to its screen with
+`workstation_minimal_desktop_touch_outputs` maps each touch panel to its screen with
 `xinput map-to-output`, by the exact xinput device name (the X device id
 changes with every plug). Only pointers with absolute axes are mapped, so the
 relative mouse interface some panels also expose keeps working normally, and a
@@ -1114,12 +1114,12 @@ connector status, so it cannot loop; it exits with the X server.
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `minimal_desktop_tint2_layout` | `bottom` | tint2 layout deployed to each user's `~/.config/tint2/tint2rc`. |
-| `dev_users[].tint2_layout` | unset | Per-user override of the variable above. |
+| `workstation_minimal_desktop_tint2_layout` | `bottom` | tint2 layout deployed to each user's `~/.config/tint2/tint2rc`. |
+| `workstation_dev_users[].tint2_layout` | unset | Per-user override of the variable above. |
 
 ```yaml
-minimal_desktop_tint2_layout: bottom
-dev_users:
+workstation_minimal_desktop_tint2_layout: bottom
+workstation_dev_users:
   - { name: user-a, home: /home/user-a }
   - { name: user-b, home: /home/user-b, tint2_layout: top }
 ```
@@ -1148,12 +1148,12 @@ entries in `/etc/xdg/autostart` that are not restricted to other desktops, and
 those in `~/.config/autostart` (for example device helpers such as Solaar or a
 user's own entries). The `byod-kiosk` profile keeps XDG autostart off. The Openbox autostart already starts
 nm-applet, blueman, pasystray and picom itself, and XScreenSaver handles
-locking, so each `dev_users` account gets a managed
+locking, so each `workstation_dev_users` account gets a managed
 `~/.config/autostart/<id>.desktop` with `Hidden=true` for every id in
-`minimal_desktop_xdg_autostart_hidden`:
+`workstation_minimal_desktop_xdg_autostart_hidden`:
 
 ```yaml
-minimal_desktop_xdg_autostart_hidden:
+workstation_minimal_desktop_xdg_autostart_hidden:
   - nm-applet
   - blueman
   - pasystray
@@ -1181,7 +1181,7 @@ policy and the app would otherwise install it by running `pkexec`. In a
 startx/Openbox session that is a background process group on the console tty,
 so with no agent running `pkexec` prompts on the tty and the kernel stops the
 whole session's process group; every window freezes while Xorg and Openbox stay
-up. With `bitwarden_desktop_enabled`, the role installs
+up. With `workstation_bitwarden_desktop_enabled`, the role installs
 `/usr/share/polkit-1/actions/com.bitwarden.Bitwarden.policy` itself (root-owned,
 `0644`: `allow_active` is `auth_self`, `allow_any` and `allow_inactive` are `no`)
 and fails the run unless `pkaction --action-id com.bitwarden.Bitwarden.unlock`
@@ -1203,12 +1203,12 @@ Bitwarden's first-run tab once per profile. A browser keeps only the last
 policy file that sets `ExtensionInstallForcelist`, so any other file that sets it
 must list the Bitwarden entry too. To opt out, for example on a host whose
 Chromium-family browsers are driven by automation that must not see the first-run
-tab, set `bitwarden_browser_extensions_enabled: false`; the Firefox policy is not
+tab, set `workstation_bitwarden_browser_extensions_enabled: false`; the Firefox policy is not
 affected by that switch. The `bw` CLI session helper is not part of the catalog.
 
 A host can also remove Chromium-family extensions, for example a second
 password manager beside Bitwarden: list their store ids (32 letters a-p) in
-`chromium_removed_extensions`. The role then writes `25-removed-extensions.json`
+`workstation_chromium_removed_extensions`. The role then writes `25-removed-extensions.json`
 (`ExtensionSettings` with `installation_mode: removed` for each id) next to the
 Bitwarden file of every installed Chrome, Edge and Brave. Running browsers
 apply it without a restart: the extension is uninstalled from every profile and
@@ -1218,11 +1218,11 @@ default) the file is deleted. A browser keeps only the last policy file that
 sets `ExtensionSettings`, so no other Chromium policy file may set it. The
 role never opens a profile or its data.
 
-Slack Desktop is opt-in. With `slack_desktop_enabled: true` on a desktop
+Slack Desktop is opt-in. With `workstation_slack_desktop_enabled: true` on a desktop
 profile (x86_64 only), the role installs the official `slack` snap (publisher
-Slack, verified; strict confinement) from `slack_desktop_snap_channel`
+Slack, verified; strict confinement) from `workstation_slack_desktop_snap_channel`
 (default `latest/stable`) and fails the run unless `snap info slack` reports it
-installed with the store snap-id in `slack_desktop_snap_id`, so another snap
+installed with the store snap-id in `workstation_slack_desktop_snap_id`, so another snap
 published under the name is refused. The snap puts `/snap/bin/slack` on PATH and
 `slack_slack.desktop` (menu entry and `slack://` handler) in
 `/var/lib/snapd/desktop/applications`, which the managed Openbox session already
@@ -1235,14 +1235,14 @@ flag back to false leaves an installed snap in place (remove it with
 `snap remove slack`).
 
 Jellyfin Desktop is opt-in, and it is the first Flatpak app. With
-`jellyfin_desktop_enabled: true` on a desktop profile (x86_64 only), the role
+`workstation_jellyfin_desktop_enabled: true` on a desktop profile (x86_64 only), the role
 runs `tasks/flatpak.yml`, which installs the `flatpak` package and adds the
 Flathub remote (`workstation_flatpak_flathub_url`, GPG-signed) at system level,
 then installs `org.jellyfin.JellyfinDesktop` system-wide and fails the run
-unless `flatpak info --system` reports the ref in `jellyfin_desktop_flatpak_ref`
+unless `flatpak info --system` reports the ref in `workstation_jellyfin_desktop_flatpak_ref`
 from origin `flathub`. Flatpak is never installed for the baseline; the next
 Flatpak app includes `tasks/flatpak.yml` from its own task file the same way.
-Set `jellyfin_web_url` next to the flag (it has no public default and the run
+Set `workstation_jellyfin_web_url` next to the flag (it has no public default and the run
 fails while it is empty): `/usr/local/share/applications/curiosity-jellyfin-web.desktop`
 ("Jellyfin (web)") opens it with `xdg-open` in the user's default browser. No
 browser policy or profile is written. The Flatpak exports "Jellyfin Desktop" in
@@ -1257,18 +1257,18 @@ from `flatpak update -y --noninteractive --system`, run nightly beside
 the menu items and leaves the Flatpak in place (remove it with
 `flatpak uninstall --system org.jellyfin.JellyfinDesktop`).
 
-The Media folder (`media_folder_enabled`, default `false`; Curiosity-Corp/catalog#158)
-puts the media server entries in one folder named `media_folder_name` ("Media"),
+The Media folder (`workstation_media_folder_enabled`, default `false`; Curiosity-Corp/catalog#158)
+puts the media server entries in one folder named `workstation_media_folder_name` ("Media"),
 like the Media folder on a phone's home screen. It holds only Jellyfin Desktop
-(when `jellyfin_desktop_enabled` is on) and one launcher per entry of
-`media_folder_web_entries`: Watch, Request, Books and Music, the names of the
+(when `workstation_jellyfin_desktop_enabled` is on) and one launcher per entry of
+`workstation_media_folder_web_entries`: Watch, Request, Books and Music, the names of the
 media server's viewer guide. Each launcher is
 `/usr/local/share/applications/curiosity-media-<id>.desktop` and opens its
 address with `xdg-open` in the user's default browser; no browser policy or
 profile is written. The default addresses are `https://<id>.` plus
-`media_folder_web_domain`, which is site configuration with no public default:
+`workstation_media_folder_web_domain`, which is site configuration with no public default:
 set it next to the flag (the run fails while an address is not a full http(s)
-URL), or replace `media_folder_web_entries` with literal `url` values. On the
+URL), or replace `workstation_media_folder_web_entries` with literal `url` values. On the
 minimal desktop the folder is a "Media" submenu of the Openbox Applications
 menu, read at Openbox's next start or "Reconfigure Openbox" (the role never
 touches a running session); rofi lists the launchers too. Where GNOME Shell is
@@ -1286,9 +1286,9 @@ It is installed only when all three variables below are supplied for a
 desktop or thin-client profile with the minimal desktop enabled:
 
 ```yaml
-focuspass_screenlock_enabled: true
-focuspass_screenlock_install_url: https://artifact-host.example/focuspass-screenlock.deb
-focuspass_screenlock_install_sha256: <64-hex-character-sha256>
+workstation_focuspass_screenlock_enabled: true
+workstation_focuspass_screenlock_install_url: https://artifact-host.example/focuspass-screenlock.deb
+workstation_focuspass_screenlock_install_sha256: <64-hex-character-sha256>
 ```
 
 The role downloads the package into its digest-addressed artifact cache and
@@ -1314,8 +1314,8 @@ from `byod-kiosk`.
 
 ## Safety-sensitive switches
 
-`sunshine_enabled`, `profile_cleanup_enabled`, `tmp_hygiene_enabled`,
-`agent_cpu_policy_enabled`, `ziti_enabled`, and all
+`workstation_sunshine_enabled`, `workstation_profile_cleanup_enabled`, `workstation_tmp_hygiene_enabled`,
+`workstation_agent_cpu_policy_enabled`, `workstation_ziti_enabled`, and all
 identity-provider integrations default to `false`. If enabling Sunshine,
 provide a non-default credential from a protected variable or configure it
 interactively. If enabling cleanup, test the retention window on a disposable
@@ -1354,18 +1354,18 @@ OOM-kills it. Use any systemd size value, or `infinity` to remove the limit.
 
 `ansible-pull.timer` is the full converge: 02:00 (plus the ring's randomized
 delay) and five minutes after boot. `ansible-pull-poll.timer` (catalog#159)
-runs `curiosity-ansible-pull --if-behind` every `ansible_pull_poll_schedule`.
+runs `curiosity-ansible-pull --if-behind` every `workstation_ansible_pull_poll_schedule`.
 It reads the branch head with one `git ls-remote` and compares it with
-`<ansible_pull_state_dir>/applied-commit`, the commit of the last run that
+`<workstation_ansible_pull_state_dir>/applied-commit`, the commit of the last run that
 finished successfully. When the branch has moved it starts
 `ansible-pull.service` itself, so a polled run has the same lock,
 `MemoryHigh=` and `OnSuccess=` chain as the nightly one.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `ansible_pull_poll_enabled` | `true` | `false` stops the poll timer and removes its units; the 02:00 run stays. |
-| `ansible_pull_poll_schedule` | `*:0/15` | `OnCalendar=` of the poll. A poll with nothing new is one `git ls-remote`. |
-| `ansible_pull_state_dir` | `/var/lib/curiosity/ansible-pull` | Holds `applied-commit` and `poll-started-commit`. |
+| `workstation_ansible_pull_poll_enabled` | `true` | `false` stops the poll timer and removes its units; the 02:00 run stays. |
+| `workstation_ansible_pull_poll_schedule` | `*:0/15` | `OnCalendar=` of the poll. A poll with nothing new is one `git ls-remote`. |
+| `workstation_ansible_pull_state_dir` | `/var/lib/curiosity/ansible-pull` | Holds `applied-commit` and `poll-started-commit`. |
 
 The poll does nothing while a run is in progress or holds
 `/var/lock/ansible-pull.lock`. It starts one run per commit
@@ -1383,12 +1383,12 @@ and the journal instead of passing silently.
 A failed fetch now fails the full run too (catalog#116): the wrapper never
 re-applies the old checkout silently, so a host whose credential broke shows in
 `systemctl --failed` instead of drifting for days. Set
-`ansible_pull_force_on_update_failure: true` on a host that must keep running
+`workstation_ansible_pull_force_on_update_failure: true` on a host that must keep running
 its known-good checkout while the remote is unreachable.
 
-For a private `ansible_pull_repo`, the site's bootstrap writes the deploy
+For a private `workstation_ansible_pull_repo`, the site's bootstrap writes the deploy
 credential from its secret manager into a root-only git-credential-store file
-and sets `ansible_pull_credentials_file` to its path. The role only checks
+and sets `workstation_ansible_pull_credentials_file` to its path. The role only checks
 that the file exists, is owned by root and has mode `0600` or `0400`; it never
 reads, writes or logs it. The wrapper clears every inherited credential helper
 for the catalog URL and reads the file through a helper that answers only
@@ -1397,14 +1397,14 @@ helper did. A URL with embedded credentials is refused.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `ansible_pull_credentials_file` | `""` | Root-only credential-store file for a private catalog; empty uses git's own configuration. |
-| `ansible_pull_force_on_update_failure` | `false` | `true` runs the existing checkout when the fetch fails, instead of failing the run. |
+| `workstation_ansible_pull_credentials_file` | `""` | Root-only credential-store file for a private catalog; empty uses git's own configuration. |
+| `workstation_ansible_pull_force_on_update_failure` | `false` | `true` runs the existing checkout when the fetch fails, instead of failing the run. |
 
 ## Console tuning
 
-`console_tuning_enabled` (default `false`) opts a large or mixed-size-display
+`workstation_console_tuning_enabled` (default `false`) opts a large or mixed-size-display
 workstation into a full-screen text console, a readable PSF bitmap font
-(`console_tuning_font`), and softer console colours (`console_tuning_palette`).
+(`workstation_console_tuning_font`), and softer console colours (`workstation_console_tuning_palette`).
 It never edits the bootloader or kernel command line and is skipped in
 containers and on workspace/kiosk profiles. See
 [`docs/console-tuning.md`](console-tuning.md) for the cause, variables,
@@ -1413,11 +1413,11 @@ command-line option.
 
 ## Swap, zram and earlyoom
 
-With `system_tuning_enabled` (default `true`, desktop profile) the role keeps
-a `/swap.img` file of `swap_size_gb` (16), writes
+With `workstation_system_tuning_enabled` (default `true`, desktop profile) the role keeps
+a `/swap.img` file of `workstation_swap_size_gb` (16), writes
 `/etc/sysctl.d/99-workstation-tuning.conf` and runs `earlyoom`.
 
-`zram_swap_enabled` (default `false`) adds a compressed swap device in RAM
+`workstation_zram_swap_enabled` (default `false`) adds a compressed swap device in RAM
 through `systemd-zram-generator`, used before the swap file. It is started
 at once; when the running device has another size it is recreated only while
 it holds no pages (`files/curiosity-zram-converge`), otherwise the new size
@@ -1426,33 +1426,33 @@ other means.
 
 | Variable | Default |
 | --- | --- |
-| `zram_swap_enabled` | `false` |
-| `zram_swap_size_expression` | `min(ram / 2, 32768)` (zram-generator expression; `ram` is MemTotal in MiB; result in MiB) |
-| `zram_swap_algorithm` | `zstd` |
-| `zram_swap_priority` | `100` (the swap file is `-1`) |
-| `vm_swappiness` | `100` with zram, else `10` |
-| `vm_page_cluster` | `0` with zram (no swap-in readahead), else empty (kernel default, no line written) |
-| `earlyoom_mem_percent` / `earlyoom_swap_percent` | `"8,4"` / `"15,8"` (SIGTERM,SIGKILL percent; a single number means SIGKILL at half) |
-| `earlyoom_report_interval` | `300` (seconds between memory reports in the journal; `0` none) |
-| `earlyoom_prefer_regex` | browsers and their helper processes |
-| `earlyoom_avoid_regex` | agent sessions, terminals, the desktop session, media and streaming services |
-| `browser_memory_cap_enabled` | `false` |
-| `browser_memory_cap_slice` | `app-browser.slice` |
-| `browser_memory_cap_browsers` | Brave, `MemoryHigh` 16G, `MemoryMax` 24G |
+| `workstation_zram_swap_enabled` | `false` |
+| `workstation_zram_swap_size_expression` | `min(ram / 2, 32768)` (zram-generator expression; `ram` is MemTotal in MiB; result in MiB) |
+| `workstation_zram_swap_algorithm` | `zstd` |
+| `workstation_zram_swap_priority` | `100` (the swap file is `-1`) |
+| `workstation_vm_swappiness` | `100` with zram, else `10` |
+| `workstation_vm_page_cluster` | `0` with zram (no swap-in readahead), else empty (kernel default, no line written) |
+| `workstation_earlyoom_mem_percent` / `workstation_earlyoom_swap_percent` | `"8,4"` / `"15,8"` (SIGTERM,SIGKILL percent; a single number means SIGKILL at half) |
+| `workstation_earlyoom_report_interval` | `300` (seconds between memory reports in the journal; `0` none) |
+| `workstation_earlyoom_prefer_regex` | browsers and their helper processes |
+| `workstation_earlyoom_avoid_regex` | agent sessions, terminals, the desktop session, media and streaming services |
+| `workstation_browser_memory_cap_enabled` | `false` |
+| `workstation_browser_memory_cap_slice` | `app-browser.slice` |
+| `workstation_browser_memory_cap_browsers` | Brave, `MemoryHigh` 16G, `MemoryMax` 24G |
 
 earlyoom acts only when both available memory and free swap are below their
 levels; it then picks a browser before a session, a terminal or a live call.
 A changed earlyoom setting restarts `earlyoom.service` only.
-`browser_memory_cap_enabled` gives each `dev_users` account a
+`workstation_browser_memory_cap_enabled` gives each `workstation_dev_users` account a
 `~/.local/bin/<name>-capped` launcher (a systemd user scope with
 `MemoryHigh`/`MemoryMax`) and a desktop entry override that starts it;
 browsers routed by the [PIA tunnel](pia-tunnel.md) keep the tunnel's own cap
-(`pia_tunnel_app_definitions`). [Memory resilience](memory-resilience.md) has
+(`workstation_pia_tunnel_app_definitions`). [Memory resilience](memory-resilience.md) has
 the reasoning, every regex name and how to check a host.
 
 ## /tmp hygiene
 
-`tmp_hygiene_enabled` (default `false`, because it deletes files) gives `/tmp`
+`workstation_tmp_hygiene_enabled` (default `false`, because it deletes files) gives `/tmp`
 an age-based cleanup through a `/etc/tmpfiles.d` drop-in that the native
 `systemd-tmpfiles-clean.timer` already runs daily, plus an hourly
 `curiosity-tmp-pressure` timer that runs the same cleanup early when the
@@ -1460,14 +1460,14 @@ tmpfs holding `/tmp` is nearly full. Variables:
 
 | Variable | Default |
 | --- | --- |
-| `tmp_hygiene_enabled` | `false` |
-| `tmp_hygiene_max_age` | `3d` |
-| `tmp_hygiene_pressure_enabled` | `true` |
-| `tmp_hygiene_pressure_threshold` | `85` |
-| `tmp_hygiene_pressure_age` | `1d` (empty: warn only, no second pass) |
-| `tmp_hygiene_pressure_interval` | `1h` |
-| `tmp_hygiene_exclusions` / `tmp_hygiene_extra_exclusions` | live-session paths / `[]` |
-| `tmp_hygiene_short_age_paths` / `tmp_hygiene_short_age` | `[/tmp/scoped_dir*]` / `6h` (hourly short-age pass for Chromium's leaked extension unpack folders) |
+| `workstation_tmp_hygiene_enabled` | `false` |
+| `workstation_tmp_hygiene_max_age` | `3d` |
+| `workstation_tmp_hygiene_pressure_enabled` | `true` |
+| `workstation_tmp_hygiene_pressure_threshold` | `85` |
+| `workstation_tmp_hygiene_pressure_age` | `1d` (empty: warn only, no second pass) |
+| `workstation_tmp_hygiene_pressure_interval` | `1h` |
+| `workstation_tmp_hygiene_exclusions` / `workstation_tmp_hygiene_extra_exclusions` | live-session paths / `[]` |
+| `workstation_tmp_hygiene_short_age_paths` / `workstation_tmp_hygiene_short_age` | `[/tmp/scoped_dir*]` / `6h` (hourly short-age pass for Chromium's leaked extension unpack folders) |
 
 It is skipped on the `workspace` profile and in containers. See
 [`docs/tmp-hygiene.md`](tmp-hygiene.md) for the design, safety properties, and
@@ -1475,15 +1475,15 @@ how to retire a hand-installed cleaner.
 
 ## Agent CPU policy
 
-`agent_cpu_policy_enabled` (default `false`) bounds the aggregate CPU of coding
+`workstation_agent_cpu_policy_enabled` (default `false`) bounds the aggregate CPU of coding
 agents and IDE processes with a systemd user slice (`curiosity-agents.slice`,
 `CPUQuota` plus a lowered `CPUWeight`) and a launcher, `curiosity-agent-run`, so
 concurrent sessions cannot starve DNS, networking and the desktop. The quota is
-derived from the CPU count (`agent_cpu_policy_quota: auto`) or set explicitly.
-Variables: `agent_cpu_policy_quota`, `agent_cpu_policy_share_percent` (`75`),
-`agent_cpu_policy_reserve_cpus` (`1`), `agent_cpu_policy_split_across_users`
-(`true`), `agent_cpu_policy_min_quota_percent` (`50`), `agent_cpu_policy_weight`
-(`50`), `agent_cpu_policy_wrapped_commands` (`[claude]`). It is skipped on the
+derived from the CPU count (`workstation_agent_cpu_policy_quota: auto`) or set explicitly.
+Variables: `workstation_agent_cpu_policy_quota`, `workstation_agent_cpu_policy_share_percent` (`75`),
+`workstation_agent_cpu_policy_reserve_cpus` (`1`), `workstation_agent_cpu_policy_split_across_users`
+(`true`), `workstation_agent_cpu_policy_min_quota_percent` (`50`), `workstation_agent_cpu_policy_weight`
+(`50`), `workstation_agent_cpu_policy_wrapped_commands` (`[claude]`). It is skipped on the
 `workspace` profile and in containers, and `false` removes everything it
 installed. See [`docs/agent-cpu-policy.md`](agent-cpu-policy.md) for sizing,
 escape hatches, failure modes, safe disable and the before/after measurement.
@@ -1497,44 +1497,44 @@ test-bed account on that one host. See [`docs/hhtest.md`](hhtest.md).
 
 The `pro-mimic` plane (tags `pro-mimic, security`, `tasks/pro-mimic.yml`)
 converges free Pro-equivalent posture on every pull without attaching
-machines to Ubuntu Pro (`ubuntu_pro_token` stays empty). It is report-only
+machines to Ubuntu Pro (`workstation_ubuntu_pro_token` stays empty). It is report-only
 by default: automatic reboots stay disabled, CIS content stays
-scan/report-only (`pro_mimic_cis_remediate: false`), and no livepatch DIY is
+scan/report-only (`workstation_pro_mimic_cis_remediate: false`), and no livepatch DIY is
 attempted — pending reboots surface via MOTD and
 `/var/lib/curiosity/ansible-pull-status.json` instead.
 
 ```yaml
 ---
 # Fleet laptop posture: GUI starts only on explicit request.
-display_manager_mode: ondemand
+workstation_display_manager_mode: ondemand
 # Restart services automatically after library upgrades (default true).
-pro_mimic_needrestart_auto: true
+workstation_pro_mimic_needrestart_auto: true
 # Never auto-restart these services, e.g. ['^docker$', '^libvirtd$'].
-pro_mimic_needrestart_blacklist: []
+workstation_pro_mimic_needrestart_blacklist: []
 # Allow password SSH logins (default false keeps key-only hardening).
-pro_mimic_ssh_password_auth: false
+workstation_pro_mimic_ssh_password_auth: false
 ```
 
-Per-host values like `display_manager_mode` belong in the machine-local
+Per-host values like `workstation_display_manager_mode` belong in the machine-local
 `/etc/ansible/local-vars.yml` (or host/group vars), never in the role
 defaults. Run a focused convergence with
 `ansible-playbook playbooks/site.yml --tags pro-mimic`.
 
 ## User dotfiles
 
-`user_dotfiles_repo` (default empty) makes chezmoi own the user's `$HOME`
-files. `user_dotfiles_apply` (catalog#151) says how:
+`workstation_user_dotfiles_repo` (default empty) makes chezmoi own the user's `$HOME`
+files. `workstation_user_dotfiles_apply` (catalog#151) says how:
 
 | Value | What the role runs |
 | --- | --- |
 | `force` (default) | `chezmoi init --apply --force` once, then `chezmoi update --force` and `chezmoi apply --force` every run: the repo wins over every local edit. |
-| `review` | `chezmoi init` (no apply) when the source is missing, then `user_dotfiles_review_argv` as the user. The repo's own gate pulls, applies what cannot overwrite an owner edit and reports the rest; the role never runs chezmoi `--force` and leaves `.profile` to the gate. |
+| `review` | `chezmoi init` (no apply) when the source is missing, then `workstation_user_dotfiles_review_argv` as the user. The repo's own gate pulls, applies what cannot overwrite an owner edit and reports the rest; the role never runs chezmoi `--force` and leaves `.profile` to the gate. |
 
-`user_dotfiles_review_argv` is an argv list starting with an absolute path,
-for example `["{{ dev_user_home }}/.local/bin/dotfiles-review", "sync"]`. The gate owns its
+`workstation_user_dotfiles_review_argv` is an argv list starting with an absolute path,
+for example `["{{ workstation_dev_user_home }}/.local/bin/dotfiles-review", "sync"]`. The gate owns its
 own locking and reporting.
 
 When the user already has a chezmoi source (`~/.local/share/chezmoi/.git`),
-with or without `user_dotfiles_repo`, the role skips the shell RC fallback
+with or without `workstation_user_dotfiles_repo`, the role skips the shell RC fallback
 (`.bashrc`, `.zshrc`, `.bash_aliases`) and the hyper-workspace `.tmux.conf`
 block, so those files stay as the user's source renders them.

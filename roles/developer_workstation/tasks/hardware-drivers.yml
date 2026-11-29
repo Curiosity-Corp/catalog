@@ -3,37 +3,37 @@
 # Hardware-Specific Drivers and Packages
 # =============================================================================
 # Installs packages, udev rules, kernel module options, and userspace tools
-# based on hardware_profile.
-# Profiles defined in defaults/main.yml. Select via -e hardware_profile=z590
+# based on workstation_hardware_profile.
+# Profiles defined in defaults/main.yml. Select via -e workstation_hardware_profile=z590
 # =============================================================================
 
-- name: "Show hardware profile: {{ hardware_profile }}"
+- name: "Show hardware profile: {{ workstation_hardware_profile }}"
   ansible.builtin.debug:
-    msg: "Hardware profile: {{ hardware_profile }} — {{ hardware_profiles[hardware_profile].description }}"
+    msg: "Hardware profile: {{ workstation_hardware_profile }} — {{ workstation_hardware_profiles[workstation_hardware_profile].description }}"
 
-- name: Install hardware-specific packages ({{ hardware_profile }})
+- name: Install hardware-specific packages ({{ workstation_hardware_profile }})
   ansible.builtin.apt:
-    name: "{{ hardware_profiles[hardware_profile].packages | default([]) }}"
+    name: "{{ workstation_hardware_profiles[workstation_hardware_profile].packages | default([]) }}"
     state: present
-  when: hardware_profiles[hardware_profile].packages | default([]) | length > 0
+  when: workstation_hardware_profiles[workstation_hardware_profile].packages | default([]) | length > 0
 
-- name: Enable hardware-specific services ({{ hardware_profile }})
+- name: Enable hardware-specific services ({{ workstation_hardware_profile }})
   ansible.builtin.systemd:
     name: "{{ item }}"
     enabled: true
     state: started
-  loop: "{{ hardware_profiles[hardware_profile].services | default([]) }}"
+  loop: "{{ workstation_hardware_profiles[workstation_hardware_profile].services | default([]) }}"
 
 # ---- udev rules ----
 
-- name: Install hardware-specific udev rules ({{ hardware_profile }})
+- name: Install hardware-specific udev rules ({{ workstation_hardware_profile }})
   ansible.builtin.copy:
     dest: "/etc/udev/rules.d/{{ item.name }}.rules"
     content: "{{ item.content }}"
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ hardware_profiles[hardware_profile].udev_rules | default([]) }}"
+  loop: "{{ workstation_hardware_profiles[workstation_hardware_profile].udev_rules | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
   register: _udev_rules_result
@@ -52,14 +52,14 @@
 
 # ---- kernel module options and loading ----
 
-- name: Install hardware-specific modprobe options ({{ hardware_profile }})
+- name: Install hardware-specific modprobe options ({{ workstation_hardware_profile }})
   ansible.builtin.copy:
     dest: "/etc/modprobe.d/{{ item.name }}.conf"
     content: "{{ item.content }}"
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ hardware_profiles[hardware_profile].modprobe_options | default([]) }}"
+  loop: "{{ workstation_hardware_profiles[workstation_hardware_profile].modprobe_options | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
   register: _modprobe_options_result
@@ -71,38 +71,38 @@
   ansible.builtin.file:
     path: "/etc/modprobe.d/{{ item }}.conf"
     state: absent
-  loop: "{{ retired_modprobe_options | default([]) }}"
+  loop: "{{ workstation_retired_modprobe_options | default([]) }}"
 
-- name: Load hardware-specific kernel modules at boot ({{ hardware_profile }})
+- name: Load hardware-specific kernel modules at boot ({{ workstation_hardware_profile }})
   ansible.builtin.copy:
     dest: /etc/modules-load.d/curiosity-hardware.conf
     content: |
-      # Managed by the curiosity workstation role (hardware profile: {{ hardware_profile }})
-      {% for module in hardware_profiles[hardware_profile].kernel_modules | default([]) %}
+      # Managed by the curiosity workstation role (hardware profile: {{ workstation_hardware_profile }})
+      {% for module in workstation_hardware_profiles[workstation_hardware_profile].kernel_modules | default([]) %}
       {{ module }}
       {% endfor %}
     owner: root
     group: root
     mode: "0644"
-  when: hardware_profiles[hardware_profile].kernel_modules | default([]) | length > 0
+  when: workstation_hardware_profiles[workstation_hardware_profile].kernel_modules | default([]) | length > 0
 
 # A module that fails to load (for example, the running kernel is older than
 # the just-installed module package) must not abort the rest of the converge,
 # but it must be reported loudly rather than skipped silently.
-- name: Load hardware-specific kernel modules now ({{ hardware_profile }})
+- name: Load hardware-specific kernel modules now ({{ workstation_hardware_profile }})
   block:
     - name: Load kernel modules
       community.general.modprobe:
         name: "{{ item }}"
         state: present
-      loop: "{{ hardware_profiles[hardware_profile].kernel_modules | default([]) }}"
+      loop: "{{ workstation_hardware_profiles[workstation_hardware_profile].kernel_modules | default([]) }}"
       register: _kernel_modules_result
   rescue:
     - name: Report kernel modules that could not be loaded
       ansible.builtin.debug:
         msg: >-
           ATTENTION: could not load kernel modules for hardware profile
-          {{ hardware_profile }}: {{
+          {{ workstation_hardware_profile }}: {{
           ansible_failed_result.results | default([]) | selectattr('failed')
           | map(attribute='msg') | join('; ') | default(ansible_failed_result.msg | default('unknown error'), true)
           }}.
@@ -123,20 +123,20 @@
 
 # ---- pipx packages (installed for every managed user) ----
 
-- name: Install hardware-specific pipx packages ({{ hardware_profile }})
+- name: Install hardware-specific pipx packages ({{ workstation_hardware_profile }})
   ansible.builtin.include_tasks:
     file: hardware-pipx.yml
     apply:
       tags: [hardware]
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"
-  when: hardware_profiles[hardware_profile].pipx_packages | default([]) | length > 0
+  when: workstation_hardware_profiles[workstation_hardware_profile].pipx_packages | default([]) | length > 0
 
 # ---- Private Internet Access VPN ----
 # The installer runs as root and PIA publishes no checksum or signature for it
-# (catalog#171). The role installs the build pinned in pia_installer_build,
+# (catalog#171). The role installs the build pinned in workstation_pia_installer_build,
 # verified against pia_installer_<arch>_sha256 through verified-download.yml,
 # and refuses to run anything else. PIA's download page is read only to warn
 # that a newer build exists (docs/pia-vpn-and-wifi.md#updating-the-pinned-installer).
@@ -144,27 +144,27 @@
 - name: Resolve the pinned PIA Linux installer for the target architecture
   ansible.builtin.set_fact:
     _pia_installer_file: >-
-      pia-linux-{{ 'arm64-' if ansible_architecture == 'aarch64' else '' }}{{ pia_installer_build }}.run
+      pia-linux-{{ 'arm64-' if ansible_architecture == 'aarch64' else '' }}{{ workstation_pia_installer_build }}.run
     _pia_installer_sha256: >-
-      {{ (pia_installer_aarch64_sha256 if ansible_architecture == 'aarch64'
-          else pia_installer_x86_64_sha256 if ansible_architecture == 'x86_64'
+      {{ (workstation_pia_installer_aarch64_sha256 if ansible_architecture == 'aarch64'
+          else workstation_pia_installer_x86_64_sha256 if ansible_architecture == 'x86_64'
           else '') | trim | lower }}
-  when: hardware_profiles[hardware_profile].pia_vpn | default(false)
+  when: workstation_hardware_profiles[workstation_hardware_profile].pia_vpn | default(false)
 
 - name: Require a pinned PIA installer build and SHA-256
   ansible.builtin.assert:
     that:
-      - pia_installer_build is match('^[0-9]+([.][0-9]+)*-[0-9]+$')
+      - workstation_pia_installer_build is match('^[0-9]+([.][0-9]+)*-[0-9]+$')
       - _pia_installer_sha256 is match('^[0-9a-f]{64}$')
     fail_msg: >-
       PIA is enabled (pia_vpn) but no installer is pinned for
-      {{ ansible_architecture }}: pia_installer_build must be a build such as
-      3.8-08539 (got {{ pia_installer_build | to_json }}) and
+      {{ ansible_architecture }}: workstation_pia_installer_build must be a build such as
+      3.8-08539 (got {{ workstation_pia_installer_build | to_json }}) and
       pia_installer_{{ ansible_architecture }}_sha256 its SHA-256. PIA publishes
       no checksum, so the role will not run an unpinned installer as root
       (docs/pia-vpn-and-wifi.md#updating-the-pinned-installer).
     quiet: true
-  when: hardware_profiles[hardware_profile].pia_vpn | default(false)
+  when: workstation_hardware_profiles[workstation_hardware_profile].pia_vpn | default(false)
 
 - name: Download and verify the pinned PIA installer
   ansible.builtin.include_tasks:
@@ -174,41 +174,41 @@
     verified_download_url: "https://installers.privateinternetaccess.com/download/{{ _pia_installer_file }}"
     verified_download_sha256: "{{ _pia_installer_sha256 }}"
     verified_download_mode: "0755"
-  when: hardware_profiles[hardware_profile].pia_vpn | default(false)
+  when: workstation_hardware_profiles[workstation_hardware_profile].pia_vpn | default(false)
 
 - name: Read the SHA-256 of the PIA installer that last ran
   ansible.builtin.slurp:
-    src: "{{ pia_installer_state_file }}"
+    src: "{{ workstation_pia_installer_state_file }}"
   register: _pia_installer_state
   failed_when: >-
     _pia_installer_state is failed
     and 'file not found' not in (_pia_installer_state.msg | default('') | lower)
-  when: hardware_profiles[hardware_profile].pia_vpn | default(false)
+  when: workstation_hardware_profiles[workstation_hardware_profile].pia_vpn | default(false)
 
 - name: Install or update PIA VPN from the verified installer
   ansible.builtin.command: "{{ verified_download_path }}"
   when:
-    - hardware_profiles[hardware_profile].pia_vpn | default(false)
+    - workstation_hardware_profiles[workstation_hardware_profile].pia_vpn | default(false)
     - (_pia_installer_state.content | default('') | b64decode | trim) != _pia_installer_sha256
   changed_when: true
 
 - name: Ensure the PIA installer state directory exists
   ansible.builtin.file:
-    path: "{{ pia_installer_state_file | dirname }}"
+    path: "{{ workstation_pia_installer_state_file | dirname }}"
     state: directory
     owner: root
     group: root
     mode: "0755"
-  when: hardware_profiles[hardware_profile].pia_vpn | default(false)
+  when: workstation_hardware_profiles[workstation_hardware_profile].pia_vpn | default(false)
 
 - name: Record the PIA installer that ran
   ansible.builtin.copy:
     content: "{{ _pia_installer_sha256 }}\n"
-    dest: "{{ pia_installer_state_file }}"
+    dest: "{{ workstation_pia_installer_state_file }}"
     owner: root
     group: root
     mode: "0644"
-  when: hardware_profiles[hardware_profile].pia_vpn | default(false)
+  when: workstation_hardware_profiles[workstation_hardware_profile].pia_vpn | default(false)
 
 - name: Read PIA's download page for a newer installer
   ansible.builtin.uri:
@@ -218,7 +218,7 @@
   changed_when: false
   failed_when: false
   check_mode: false
-  when: hardware_profiles[hardware_profile].pia_vpn | default(false)
+  when: workstation_hardware_profiles[workstation_hardware_profile].pia_vpn | default(false)
 
 - name: Warn when PIA's download page cannot be read
   ansible.builtin.debug:
@@ -226,10 +226,10 @@
       Could not read https://www.privateinternetaccess.com/download
       ({{ _pia_download_page.status | default('no response') }}:
       {{ _pia_download_page.msg | default('') }}), so whether PIA has published
-      a newer installer than {{ pia_installer_build }} is unknown. The pinned,
+      a newer installer than {{ workstation_pia_installer_build }} is unknown. The pinned,
       verified build was used.
   when:
-    - hardware_profiles[hardware_profile].pia_vpn | default(false)
+    - workstation_hardware_profiles[workstation_hardware_profile].pia_vpn | default(false)
     - (_pia_download_page.status | default(0)) != 200
 
 - name: Warn when PIA publishes a different installer than the pinned one
@@ -237,7 +237,7 @@
     msg: >-
       PIA's download page names {{ _pia_published | join(', ') }}, not the pinned
       {{ _pia_installer_file }}. The pinned build stays installed until
-      pia_installer_build and its SHA-256 are updated
+      workstation_pia_installer_build and its SHA-256 are updated
       (docs/pia-vpn-and-wifi.md#updating-the-pinned-installer).
   vars:
     _pia_published: >-
@@ -245,7 +245,7 @@
          | regex_findall('pia-linux-' ~ ('arm64-' if ansible_architecture == 'aarch64' else '') ~ '[0-9][0-9.]*-[0-9]+[.]run')
          | unique | list }}
   when:
-    - hardware_profiles[hardware_profile].pia_vpn | default(false)
+    - workstation_hardware_profiles[workstation_hardware_profile].pia_vpn | default(false)
     - (_pia_download_page.status | default(0)) == 200
     - _pia_published | length > 0
     - _pia_installer_file not in _pia_published
@@ -255,8 +255,8 @@
     name: piavpn
     enabled: true
     state: started
-  when: hardware_profiles[hardware_profile].pia_vpn | default(false)
+  when: workstation_hardware_profiles[workstation_hardware_profile].pia_vpn | default(false)
 
 - name: Converge PIA VPN daemon settings
   ansible.builtin.include_tasks: pia-vpn.yml
-  when: hardware_profiles[hardware_profile].pia_vpn | default(false)
+  when: workstation_hardware_profiles[workstation_hardware_profile].pia_vpn | default(false)

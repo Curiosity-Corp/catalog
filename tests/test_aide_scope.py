@@ -107,15 +107,15 @@ def test_daily_check_drop_in_is_rendered_with_its_bounds() -> None:
     for setting in (
         "Nice=19",
         "IOSchedulingClass=idle",
-        f"MemoryHigh={DEFAULTS['aide_check_memory_high']}",
-        f"MemorySwapMax={DEFAULTS['aide_check_memory_swap_max']}",
+        f"MemoryHigh={DEFAULTS['workstation_aide_check_memory_high']}",
+        f"MemorySwapMax={DEFAULTS['workstation_aide_check_memory_swap_max']}",
     ):
         assert setting in lines, f"{DROP_IN} is missing {setting}"
     assert not any(line.startswith("CPUSchedulingPolicy=") for line in lines), (
         "SCHED_IDLE can starve the check on a busy workstation; Nice=19 is the bound"
     )
-    assert re.fullmatch(r"\d+[KMGT]?|infinity", str(DEFAULTS["aide_check_memory_high"]))
-    assert re.fullmatch(r"\d+[KMGT]?|infinity", str(DEFAULTS["aide_check_memory_swap_max"]))
+    assert re.fullmatch(r"\d+[KMGT]?|infinity", str(DEFAULTS["workstation_aide_check_memory_high"]))
+    assert re.fullmatch(r"\d+[KMGT]?|infinity", str(DEFAULTS["workstation_aide_check_memory_swap_max"]))
 
 
 def test_drop_in_directory_exists_on_every_host() -> None:

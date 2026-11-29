@@ -1,5 +1,5 @@
 # Managed by Ansible — developer-workstation role
-vm.swappiness={{ vm_swappiness }}
-{% if vm_page_cluster | string | length > 0 %}
-vm.page-cluster={{ vm_page_cluster }}
+vm.swappiness={{ workstation_vm_swappiness }}
+{% if workstation_vm_page_cluster | string | length > 0 %}
+vm.page-cluster={{ workstation_vm_page_cluster }}
 {% endif %}

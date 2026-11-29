@@ -1,4 +1,4 @@
 ---
-# expect: workstation_profile byod-kiosk needs kiosk_target_url
+# expect: workstation_profile byod-kiosk needs workstation_kiosk_target_url
 workstation_profile: byod-kiosk
-kiosk_target_url: ""
+workstation_kiosk_target_url: ""

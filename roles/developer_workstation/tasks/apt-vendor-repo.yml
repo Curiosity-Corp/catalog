@@ -2,7 +2,7 @@
 # =============================================================================
 # One vendor APT repository whose channel depends on the distribution
 # (catalog#163). Callers pass:
-#   apt_vendor_repo_key        key in apt_vendor_repos (dotnet, azure_cli, mongodb)
+#   apt_vendor_repo_key        key in workstation_apt_vendor_repos (dotnet, azure_cli, mongodb)
 #   apt_vendor_repo_filename   sources.list.d file name
 #   apt_vendor_repo_signed_by  keyring path for signed-by
 #   apt_vendor_repo_signed_by_debian  optional keyring for the Debian channel,
@@ -18,12 +18,12 @@
 
 - name: Select the distribution's channel for vendor repository {{ apt_vendor_repo_key }}
   ansible.builtin.set_fact:
-    _apt_vendor_repo: "{{ apt_vendor_repos[apt_vendor_repo_key][apt_vendor_family] }}"
+    _apt_vendor_repo: "{{ workstation_apt_vendor_repos[apt_vendor_repo_key][workstation_apt_vendor_family] }}"
     _apt_vendor_repo_published: "{{ apt_vendor_repo_available | default(true) | bool }}"
     _apt_vendor_repo_reason: "the vendor publishes no channel for this release"
     _apt_vendor_repo_keyring: >-
       {{ (apt_vendor_repo_signed_by_debian | default(apt_vendor_repo_signed_by))
-         if apt_vendor_family == 'debian' else apt_vendor_repo_signed_by }}
+         if workstation_apt_vendor_family == 'debian' else apt_vendor_repo_signed_by }}
 
 - name: Check the vendor publishes this Debian release for {{ apt_vendor_repo_key }}
   ansible.builtin.uri:
@@ -37,7 +37,7 @@
   # A read-only GET: run it under --check too, so a preview shows the real choice.
   check_mode: false
   when:
-    - apt_vendor_family == 'debian'
+    - workstation_apt_vendor_family == 'debian'
     - _apt_vendor_repo_published | bool
 
 - name: Record whether the vendor channel exists for {{ apt_vendor_repo_key }}
@@ -53,9 +53,9 @@
 - name: Remove the Ubuntu noble line an earlier run wrote on Debian for {{ apt_vendor_repo_key }}
   ansible.builtin.lineinfile:
     path: "/etc/apt/sources.list.d/{{ apt_vendor_repo_filename }}.list"
-    regexp: "^deb\\s.*\\]\\s{{ apt_vendor_repos[apt_vendor_repo_key].ubuntu.uri | regex_escape }}\\snoble[/\\s]"
+    regexp: "^deb\\s.*\\]\\s{{ workstation_apt_vendor_repos[apt_vendor_repo_key].ubuntu.uri | regex_escape }}\\snoble[/\\s]"
     state: absent
-  when: apt_vendor_family == 'debian'
+  when: workstation_apt_vendor_family == 'debian'
   notify: Update apt cache
 
 - name: Report the skipped vendor repository {{ apt_vendor_repo_key }}
@@ -74,7 +74,7 @@
     regexp: "^deb\\s\\[(?!.*signed-by={{ _apt_vendor_repo_keyring | trim | regex_escape }}[\\]\\s]).*\\]\\s{{ _apt_vendor_repo.uri | regex_escape }}\\s{{ _apt_vendor_repo.suite | regex_escape }}\\s"
     state: absent
   when:
-    - apt_vendor_family == 'debian'
+    - workstation_apt_vendor_family == 'debian'
     - _apt_vendor_repo_published | bool
   notify: Update apt cache
 

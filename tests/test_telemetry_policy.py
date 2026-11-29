@@ -18,7 +18,7 @@ def test_no_telemetry_or_analytics_variable_in_role_defaults() -> None:
         name
         for name in defaults
         if re.search(r"telemetry|analytics|usage_report|phone_home|crash_report", name)
-        and not name.startswith("streamstack_openvino_telemetry_")
+        and not name.startswith("workstation_streamstack_openvino_telemetry_")
     ]
     assert flagged == []
 
@@ -26,9 +26,9 @@ def test_no_telemetry_or_analytics_variable_in_role_defaults() -> None:
 def test_only_outbound_alert_hook_is_empty_by_default() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
     hooks = sorted(name for name in defaults if name.endswith(("_webhook_url", "_webhook")))
-    assert hooks == ["failed_sweep_webhook_url"]
-    assert defaults["failed_sweep_webhook_url"] == ""
-    assert "failed_sweep_webhook_url" in POLICY
+    assert hooks == ["workstation_failed_sweep_webhook_url"]
+    assert defaults["workstation_failed_sweep_webhook_url"] == ""
+    assert "workstation_failed_sweep_webhook_url" in POLICY
 
 
 def test_policy_states_the_boundaries() -> None:

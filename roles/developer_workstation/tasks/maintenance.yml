@@ -4,7 +4,7 @@
 # =============================================================================
 # "Up to date" and "Clean" sections of the free-alternatives catalog. Free,
 # open-source equivalents of the Ubuntu Pro auto-maintenance timers — no
-# Canonical account required except where noted (ubuntu_pro_token).
+# Canonical account required except where noted (workstation_ubuntu_pro_token).
 # =============================================================================
 
 # =============================================================================
@@ -49,7 +49,7 @@
     - apt-daily-upgrade.timer
 
 # --- Ubuntu Pro ESM + Livepatch: free tier (up to 5 machines), opt-in via token ---
-# ubuntu_pro_token is empty by default — nothing below runs unless a token is
+# workstation_ubuntu_pro_token is empty by default — nothing below runs unless a token is
 # set (host_vars/group_vars, never committed). Individuals get ESM + Livepatch
 # free for up to 5 machines; no paid subscription implied.
 - name: Check Ubuntu Pro attach status
@@ -57,17 +57,17 @@
   register: _pro_status
   changed_when: false
   failed_when: false
-  when: ubuntu_pro_token | default('') | length > 0
+  when: workstation_ubuntu_pro_token | default('') | length > 0
 
 - name: Determine Ubuntu Pro attach state
   ansible.builtin.set_fact:
     _pro_attached: "{{ (_pro_status.stdout | default('{}') | from_json).attached | default(false) }}"
-  when: ubuntu_pro_token | default('') | length > 0
+  when: workstation_ubuntu_pro_token | default('') | length > 0
 
 - name: Attach Ubuntu Pro (enables ESM by default)
-  ansible.builtin.command: "pro attach {{ ubuntu_pro_token }}"
+  ansible.builtin.command: "pro attach {{ workstation_ubuntu_pro_token }}"
   when:
-    - ubuntu_pro_token | default('') | length > 0
+    - workstation_ubuntu_pro_token | default('') | length > 0
     - not (_pro_attached | default(false))
   register: _pro_attach
   changed_when: true
@@ -82,16 +82,16 @@
       - _pro_attach is skipped or _pro_attach.rc == 0
     fail_msg: >-
       pro attach failed (exit {{ _pro_attach.rc | default('unknown') }}).
-      Check ubuntu_pro_token, then run 'sudo pro attach' by hand to see the error.
+      Check workstation_ubuntu_pro_token, then run 'sudo pro attach' by hand to see the error.
     quiet: true
-  when: ubuntu_pro_token | default('') | length > 0
+  when: workstation_ubuntu_pro_token | default('') | length > 0
 
 - name: Enable Livepatch (kernel-only — inherently reboot-sensitive scope)
   ansible.builtin.command: pro enable livepatch --assume-yes
   register: _livepatch_enable
   changed_when: "'already enabled' not in (_livepatch_enable.stdout | default(''))"
   failed_when: false
-  when: ubuntu_pro_token | default('') | length > 0
+  when: workstation_ubuntu_pro_token | default('') | length > 0
 
 # --- fwupd: firmware updates (BIOS, SSD, peripherals) ---
 - name: Install fwupd
@@ -109,11 +109,11 @@
       #!/bin/bash
       set -euo pipefail
       fwupdmgr refresh --force || true
-      {% if fwupd_auto_apply | default(false) %}
+      {% if workstation_fwupd_auto_apply | default(false) %}
       fwupdmgr update -y || true
       {% else %}
       fwupdmgr get-updates || true
-      logger -t fwupd-weekly "Firmware updates available (fwupd_auto_apply=false — review manually with fwupdmgr update)"
+      logger -t fwupd-weekly "Firmware updates available (workstation_fwupd_auto_apply=false — review manually with fwupdmgr update)"
       {% endif %}
 
 - name: Create fwupd weekly refresh systemd service
@@ -184,10 +184,10 @@
       # snap: keep only 2 revisions per snap
       snap set system refresh.retain=2
 
-      # dev_user caches — conda / pip / npm
-      su - "{{ dev_user }}" -c 'command -v conda >/dev/null 2>&1 && conda clean -a -y || true'
-      su - "{{ dev_user }}" -c 'command -v pip >/dev/null 2>&1 && pip cache purge || true'
-      su - "{{ dev_user }}" -c 'command -v npm >/dev/null 2>&1 && npm cache clean --force || true'
+      # workstation_dev_user caches — conda / pip / npm
+      su - "{{ workstation_dev_user }}" -c 'command -v conda >/dev/null 2>&1 && conda clean -a -y || true'
+      su - "{{ workstation_dev_user }}" -c 'command -v pip >/dev/null 2>&1 && pip cache purge || true'
+      su - "{{ workstation_dev_user }}" -c 'command -v npm >/dev/null 2>&1 && npm cache clean --force || true'
 
       logger -t workstation-cleanup "Weekly cleanup complete"
 

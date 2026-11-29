@@ -39,7 +39,7 @@ not a tested guarantee.
 3. On the VM, prepare the controller exactly as in the
    [laptop quickstart, step 1](laptop.md#1-prepare-the-controller).
 4. Copy `examples/research-vm.yml` to `~/research-vm-vars.yml` and edit
-   `dev_user` and `dev_user_home`.
+   `workstation_dev_user` and `workstation_dev_user_home`.
 5. Preview:
 
    ```bash
@@ -94,7 +94,7 @@ On a fresh Ubuntu 24.04 image the first run, in this order:
 1. adds APT repositories and installs the `workspace` package list;
 2. resolves the current upstream release of every binary source and records it
    in `/var/lib/curiosity/workstation-updates/observations/`;
-3. installs `pipx` tools into `~/.local` for `dev_user` and builds
+3. installs `pipx` tools into `~/.local` for `workstation_dev_user` and builds
    `/opt/science-venv`;
 4. writes `last-run.json`, `sbom.cdx.json` and a snapshot directory.
 

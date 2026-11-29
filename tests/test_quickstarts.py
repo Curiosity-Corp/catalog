@@ -87,17 +87,17 @@ def test_example_variables_are_real_role_variables(name: str) -> None:
     unknown = sorted(set(data) - set(DEFAULTS))
     assert not unknown, f"{name} sets variables the role does not define: {unknown}"
     assert data["workstation_profile"] in ("desktop", "workspace", "thin-client", "byod-kiosk")
-    assert data["hardware_profile"] in DEFAULTS["hardware_profiles"]
-    assert data["dev_user"] in {u["name"] for u in data.get("dev_users", [{"name": data["dev_user"]}])}
-    assert data["dev_user_home"] == f"/home/{data['dev_user']}"
+    assert data["workstation_hardware_profile"] in DEFAULTS["workstation_hardware_profiles"]
+    assert data["workstation_dev_user"] in {u["name"] for u in data.get("workstation_dev_users", [{"name": data["workstation_dev_user"]}])}
+    assert data["workstation_dev_user_home"] == f"/home/{data['workstation_dev_user']}"
 
 
 @pytest.mark.parametrize("name", EXAMPLE_VARS)
 def test_examples_keep_private_integrations_off(name: str) -> None:
     data = yaml.safe_load((EXAMPLES / name).read_text())
-    for key in ("keycloak_sso_enabled", "ziti_enabled", "sunshine_enabled", "coder_cli_enabled"):
+    for key in ("workstation_keycloak_sso_enabled", "workstation_ziti_enabled", "workstation_sunshine_enabled", "workstation_coder_cli_enabled"):
         assert data.get(key, False) is False, f"{name}: {key} must stay false in a public example"
-    for ca in data.get("custom_ca_certificates", []):
+    for ca in data.get("workstation_custom_ca_certificates", []):
         assert ca["src"].startswith("/etc/ansible/private/"), "certificate paths stay outside the repository"
 
 

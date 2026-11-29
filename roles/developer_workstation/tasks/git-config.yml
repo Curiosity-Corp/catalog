@@ -2,7 +2,7 @@
 # =============================================================================
 # Git Configuration
 # =============================================================================
-# Global git settings for dev_user including delta pager integration
+# Global git settings for workstation_dev_user including delta pager integration
 # =============================================================================
 
 - name: Configure git defaults
@@ -11,9 +11,9 @@
     value: "{{ item.value }}"
     scope: global
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
   loop:
     - { name: init.defaultBranch, value: main }
     - { name: pull.rebase, value: "true" }
@@ -34,9 +34,9 @@
     value: "{{ item.value }}"
     scope: global
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
   loop:
     - { name: core.pager, value: delta }
     - { name: interactive.diffFilter, value: "delta --color-only" }
@@ -48,10 +48,10 @@
 - name: Install git-lfs
   ansible.builtin.command:
     cmd: git lfs install
-    chdir: "{{ dev_user_home }}"
+    chdir: "{{ workstation_dev_user_home }}"
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
   changed_when: false
   failed_when: false

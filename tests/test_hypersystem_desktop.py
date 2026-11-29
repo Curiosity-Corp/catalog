@@ -146,7 +146,7 @@ def test_malformed_and_duplicate_entries_are_dropped_and_reported() -> None:
 def test_variables_mode_defaults_roles_and_status() -> None:
     parsed = F.hypersystem_desktop_parse_catalog(
         [{"id": "notebooks", "name": "Notebooks", "urls": {"web": "https://notebooks.lab.example.edu/"}}],
-        "hypersystem_desktop_apps",
+        "workstation_hypersystem_desktop_apps",
         "variables",
     )
     assert parsed["problems"] == []
@@ -356,28 +356,28 @@ def test_launcher_template() -> None:
 
 
 def test_defaults_are_off_and_name_nothing_private() -> None:
-    assert DEFAULTS["hypersystem_desktop_enabled"] is False
-    assert DEFAULTS["hypersystem_desktop_catalog_src"] == ""
-    assert DEFAULTS["hypersystem_desktop_apps"] == []
-    assert DEFAULTS["hypersystem_desktop_roles"] == []
-    assert DEFAULTS["hypersystem_desktop_statuses"] == ["beta", "ga"]
-    assert DEFAULTS["hypersystem_desktop_require_ziti"] is True
-    assert DEFAULTS["hypersystem_desktop_catalog_strict"] is True
-    assert DEFAULTS["hypersystem_desktop_hyperharness_enabled"] is False
-    assert DEFAULTS["hypersystem_desktop_hyperharness_install_argv"] == []
+    assert DEFAULTS["workstation_hypersystem_desktop_enabled"] is False
+    assert DEFAULTS["workstation_hypersystem_desktop_catalog_src"] == ""
+    assert DEFAULTS["workstation_hypersystem_desktop_apps"] == []
+    assert DEFAULTS["workstation_hypersystem_desktop_roles"] == []
+    assert DEFAULTS["workstation_hypersystem_desktop_statuses"] == ["beta", "ga"]
+    assert DEFAULTS["workstation_hypersystem_desktop_require_ziti"] is True
+    assert DEFAULTS["workstation_hypersystem_desktop_catalog_strict"] is True
+    assert DEFAULTS["workstation_hypersystem_desktop_hyperharness_enabled"] is False
+    assert DEFAULTS["workstation_hypersystem_desktop_hyperharness_install_argv"] == []
     # No identity, token or service is named by the public role.
-    assert DEFAULTS["hypersystem_desktop_ziti_identity_name"] == ""
-    assert DEFAULTS["hypersystem_desktop_ziti_enrollment_jwt"] == ""
-    assert DEFAULTS["hypersystem_desktop_ziti_services"] == []
-    assert DEFAULTS["hypersystem_desktop_ziti_require_services"] is True
-    assert DEFAULTS["hypersystem_desktop_catalog_prefiltered"] is False
-    assert DEFAULTS["hypersystem_desktop_ssh_config_path"].startswith("/etc/ssh/ssh_config.d/")
+    assert DEFAULTS["workstation_hypersystem_desktop_ziti_identity_name"] == ""
+    assert DEFAULTS["workstation_hypersystem_desktop_ziti_enrollment_jwt"] == ""
+    assert DEFAULTS["workstation_hypersystem_desktop_ziti_services"] == []
+    assert DEFAULTS["workstation_hypersystem_desktop_ziti_require_services"] is True
+    assert DEFAULTS["workstation_hypersystem_desktop_catalog_prefiltered"] is False
+    assert DEFAULTS["workstation_hypersystem_desktop_ssh_config_path"].startswith("/etc/ssh/ssh_config.d/")
     # hyperharness on the laptop's loopback is listed only when hyperharness is installed.
-    assert "hypersystem_desktop_hyperharness_enabled" in DEFAULTS["hypersystem_desktop_local_apps"]
+    assert "workstation_hypersystem_desktop_hyperharness_enabled" in DEFAULTS["workstation_hypersystem_desktop_local_apps"]
 
 
 def test_browser_targets_use_each_package_s_policy_directory() -> None:
-    targets = DEFAULTS["hypersystem_desktop_browser_targets"]
+    targets = DEFAULTS["workstation_hypersystem_desktop_browser_targets"]
     assert targets["chromium"]["policy_dir"] == "/etc/chromium/policies/managed"
     assert targets["chromium"]["install"] == "apt"
     # The Ubuntu Chromium snap reads the Ubuntu policy path, not /etc/chromium.
@@ -388,7 +388,7 @@ def test_browser_targets_use_each_package_s_policy_directory() -> None:
     assert targets["google-chrome"]["policy_dir"] == "/etc/opt/chrome/policies/managed"
     assert targets["google-chrome"]["install"] == "none"
     # Distinct from the Bitwarden extension policy file, so neither replaces the other.
-    assert DEFAULTS["hypersystem_desktop_policy_file_name"] != "20-bitwarden-extension.json"
+    assert DEFAULTS["workstation_hypersystem_desktop_policy_file_name"] != "20-bitwarden-extension.json"
 
 
 def _tasks(name: str) -> list[dict]:
@@ -422,9 +422,9 @@ def test_task_group_checks_ziti_but_never_configures_it() -> None:
     by_name = {task["name"]: task for task in _walk(_tasks("hypersystem-desktop.yml"))}
     lookup = by_name["Look for the Ziti tunnel unit"]
     assert lookup["check_mode"] is False and lookup["changed_when"] is False and lookup["failed_when"] is False
-    assert "ziti_enabled" in by_name["Require the Ziti tunnel"]["ansible.builtin.assert"]["that"][0]
-    assert "hypersystem_desktop_require_ziti: false" in by_name["Require the Ziti tunnel"]["ansible.builtin.assert"]["fail_msg"]
-    assert "ziti_intercept_domains" in by_name["Require every app host inside the Ziti intercept domains"]["ansible.builtin.assert"]["fail_msg"]
+    assert "workstation_ziti_enabled" in by_name["Require the Ziti tunnel"]["ansible.builtin.assert"]["that"][0]
+    assert "workstation_hypersystem_desktop_require_ziti: false" in by_name["Require the Ziti tunnel"]["ansible.builtin.assert"]["fail_msg"]
+    assert "workstation_ziti_intercept_domains" in by_name["Require every app host inside the Ziti intercept domains"]["ansible.builtin.assert"]["fail_msg"]
 
 
 def test_ziti_identity_file_only_enrols_and_reads() -> None:
@@ -437,7 +437,7 @@ def test_ziti_identity_file_only_enrols_and_reads() -> None:
     # The token is only ever written with no_log to a root-only temp file, and always removed.
     # Elsewhere the token is only tested for presence in conditions, never rendered.
     leaves = [task for task in tasks if not any(key in task for key in ("block", "rescue", "always"))]
-    renders = [task["name"] for task in leaves if "{{ hypersystem_desktop_ziti_enrollment_jwt" in json.dumps(task)]
+    renders = [task["name"] for task in leaves if "{{ workstation_hypersystem_desktop_ziti_enrollment_jwt" in json.dumps(task)]
     assert renders == ["Write the enrollment token"]
     write = by_name["Write the enrollment token"]
     assert write["no_log"] is True and write["ansible.builtin.copy"]["mode"] == "0600"
@@ -457,7 +457,7 @@ def test_ziti_identity_file_only_enrols_and_reads() -> None:
     main = _tasks("hypersystem-desktop.yml")
     include = next(task for task in _walk(main) if task["name"] == "Enrol the Ziti identity and check the suite services")
     assert include["ansible.builtin.include_tasks"]["file"] == "hypersystem-desktop-ziti.yml"
-    assert include["when"] == "hypersystem_desktop_require_ziti | bool"
+    assert include["when"] == "workstation_hypersystem_desktop_require_ziti | bool"
 
 
 def test_catalog_fetch_is_read_only_in_check_mode_and_hides_credentials() -> None:
@@ -465,7 +465,7 @@ def test_catalog_fetch_is_read_only_in_check_mode_and_hides_credentials() -> Non
     fetch = by_name["Fetch the suite catalog"]
     assert fetch["ansible.builtin.uri"]["method"] == "GET"
     assert fetch["check_mode"] is False
-    assert "hypersystem_desktop_catalog_headers" in fetch["no_log"]
+    assert "workstation_hypersystem_desktop_catalog_headers" in fetch["no_log"]
 
 
 def test_disabled_feature_retires_only_after_an_install() -> None:
@@ -473,7 +473,7 @@ def test_disabled_feature_retires_only_after_an_install() -> None:
     retire = next(task for task in tasks if task["name"] == "Retire hypersystem-desktop when it is off")
     assert "_hsd_installed.stat.exists" in retire["when"]
     removed = json.dumps(retire["block"])
-    for path in ("hypersystem_desktop_policy_file_name", "hypersystem-desktop*.desktop", "hypersystem_desktop_helper_path", "hypersystem_desktop_config_dir", "hypersystem_desktop_ssh_config_path"):
+    for path in ("workstation_hypersystem_desktop_policy_file_name", "hypersystem-desktop*.desktop", "workstation_hypersystem_desktop_helper_path", "workstation_hypersystem_desktop_config_dir", "workstation_hypersystem_desktop_ssh_config_path"):
         assert path in removed
     # The device identity belongs to the tunnel and is kept.
     assert "identity" not in removed
@@ -715,24 +715,24 @@ def _play(tmp_path: Path, overrides: dict, document: dict | None = None) -> subp
     catalog.write_text(json.dumps(document if document is not None else CATALOG))
     variables = {
         "workstation_profile": "desktop",
-        "dev_user": os.environ.get("USER", "nobody"),
-        "dev_user_home": str(tmp_path / "home"),
-        "hypersystem_desktop_enabled": True,
-        "hypersystem_desktop_catalog_src": str(catalog),
-        "hypersystem_desktop_roles": ["suite-finance"],
-        "hypersystem_desktop_browser": "test",
-        "hypersystem_desktop_install_browser": False,
-        "hypersystem_desktop_browser_targets": {
+        "workstation_dev_user": os.environ.get("USER", "nobody"),
+        "workstation_dev_user_home": str(tmp_path / "home"),
+        "workstation_hypersystem_desktop_enabled": True,
+        "workstation_hypersystem_desktop_catalog_src": str(catalog),
+        "workstation_hypersystem_desktop_roles": ["suite-finance"],
+        "workstation_hypersystem_desktop_browser": "test",
+        "workstation_hypersystem_desktop_install_browser": False,
+        "workstation_hypersystem_desktop_browser_targets": {
             "test": {"install": "none", "package": "none", "binary": "/bin/sh", "policy_dir": str(tmp_path / "policy"), "user_data_dir": ".suite"},
         },
-        "hypersystem_desktop_config_dir": str(tmp_path / "etc"),
-        "hypersystem_desktop_helper_path": str(tmp_path / "bin/hypersystem-desktop"),
-        "hypersystem_desktop_applications_dir": str(tmp_path / "applications"),
-        "hypersystem_desktop_ssh_config_path": str(tmp_path / "ssh/30-hypersystem-desktop.conf"),
+        "workstation_hypersystem_desktop_config_dir": str(tmp_path / "etc"),
+        "workstation_hypersystem_desktop_helper_path": str(tmp_path / "bin/hypersystem-desktop"),
+        "workstation_hypersystem_desktop_applications_dir": str(tmp_path / "applications"),
+        "workstation_hypersystem_desktop_ssh_config_path": str(tmp_path / "ssh/30-hypersystem-desktop.conf"),
         # A unit that does not exist, so the services check never asks a real tunnel.
-        "ziti_service_name": "hypersystem-desktop-test-no-such.service",
-        "ziti_enabled": True,
-        "ziti_intercept_domains": ["suite.example"],
+        "workstation_ziti_service_name": "hypersystem-desktop-test-no-such.service",
+        "workstation_ziti_enabled": True,
+        "workstation_ziti_intercept_domains": ["suite.example"],
         **overrides,
     }
     (tmp_path / "vars.json").write_text(json.dumps(variables))
@@ -800,12 +800,12 @@ def test_check_mode_run_selects_apps_and_previews_every_file(tmp_path: Path) -> 
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
-        ({"ziti_enabled": False, "ziti_service_name": "hypersystem-desktop-test-no-such.service"}, "this host has none: set ziti_enabled: true"),
-        ({"ziti_intercept_domains": ["other.example"]}, "not inside ziti_intercept_domains"),
-        ({"hypersystem_desktop_roles": ["nobody"], "hypersystem_desktop_statuses": ["beta"]}, "No app in the catalog"),
-        ({"hypersystem_desktop_apps": [{"id": "x", "name": "X", "urls": {"web": "https://x.suite.example/"}}]}, "exactly one of hypersystem_desktop_catalog_src"),
+        ({"workstation_ziti_enabled": False, "workstation_ziti_service_name": "hypersystem-desktop-test-no-such.service"}, "this host has none: set workstation_ziti_enabled: true"),
+        ({"workstation_ziti_intercept_domains": ["other.example"]}, "not inside workstation_ziti_intercept_domains"),
+        ({"workstation_hypersystem_desktop_roles": ["nobody"], "workstation_hypersystem_desktop_statuses": ["beta"]}, "No app in the catalog"),
+        ({"workstation_hypersystem_desktop_apps": [{"id": "x", "name": "X", "urls": {"web": "https://x.suite.example/"}}]}, "exactly one of workstation_hypersystem_desktop_catalog_src"),
         ({"workstation_profile": "byod-kiosk"}, "desktop or thin-client"),
-        ({"hypersystem_desktop_catalog_sha256": "0" * 64}, "not the pinned"),
+        ({"workstation_hypersystem_desktop_catalog_sha256": "0" * 64}, "not the pinned"),
     ],
 )
 def test_check_mode_run_fails_with_a_clear_message(tmp_path: Path, overrides: dict, message: str) -> None:
@@ -816,13 +816,13 @@ def test_check_mode_run_fails_with_a_clear_message(tmp_path: Path, overrides: di
 
 @pytest.mark.skipif(ANSIBLE_PLAYBOOK is None, reason="ansible-playbook is not installed")
 def test_check_mode_run_without_ziti_when_not_required(tmp_path: Path) -> None:
-    run = _play(tmp_path, {"ziti_enabled": False, "ziti_intercept_domains": [], "hypersystem_desktop_require_ziti": False})
+    run = _play(tmp_path, {"workstation_ziti_enabled": False, "workstation_ziti_intercept_domains": [], "workstation_hypersystem_desktop_require_ziti": False})
     assert run.returncode == 0, run.stdout[-4000:]
 
 
 @pytest.mark.skipif(ANSIBLE_PLAYBOOK is None, reason="ansible-playbook is not installed")
 def test_disabled_run_on_a_clean_host_touches_nothing(tmp_path: Path) -> None:
-    run = _play(tmp_path, {"hypersystem_desktop_enabled": False})
+    run = _play(tmp_path, {"workstation_hypersystem_desktop_enabled": False})
     assert run.returncode == 0, run.stdout[-4000:]
     results = _results(tmp_path)
     assert results["Check for an earlier hypersystem-desktop install"]["stat"]["exists"] is False
@@ -846,7 +846,7 @@ def test_check_mode_run_with_the_real_catalog_shape(tmp_path: Path) -> None:
     assert "Not installing hyperharness" in results["Report per-machine apps this laptop does not run"]["msg"]
     assert "ledger use plain http" in results["Report apps that get a launcher but no web app install"]["msg"]
     (tmp_path / "harness").mkdir()
-    with_harness = _play(tmp_path / "harness", {"hypersystem_desktop_local_apps": ["hyperharness"]}, document)
+    with_harness = _play(tmp_path / "harness", {"workstation_hypersystem_desktop_local_apps": ["hyperharness"]}, document)
     assert with_harness.returncode == 0, with_harness.stdout[-4000:]
     selected = _results(tmp_path / "harness")["Select the apps this person may use"]["ansible_facts"]["_hsd_apps"]
     assert [app["id"] for app in selected] == ["ledger", "hyperharness"]
@@ -864,9 +864,9 @@ def _version_stub(tmp_path: Path) -> str:
 
 @pytest.mark.skipif(ANSIBLE_PLAYBOOK is None, reason="ansible-playbook is not installed")
 def test_check_mode_run_without_an_enrolled_identity_needs_a_token(tmp_path: Path) -> None:
-    run = _play(tmp_path, {"hypersystem_desktop_ziti_identity_name": "laptop", "hypersystem_desktop_ziti_identity_dir": str(tmp_path / "identities")})
+    run = _play(tmp_path, {"workstation_hypersystem_desktop_ziti_identity_name": "laptop", "workstation_hypersystem_desktop_ziti_identity_dir": str(tmp_path / "identities")})
     assert run.returncode != 0
-    assert "is not enrolled yet" in run.stdout and "hypersystem_desktop_ziti_enrollment_jwt" in run.stdout
+    assert "is not enrolled yet" in run.stdout and "workstation_hypersystem_desktop_ziti_enrollment_jwt" in run.stdout
 
 
 @pytest.mark.skipif(ANSIBLE_PLAYBOOK is None, reason="ansible-playbook is not installed")
@@ -874,11 +874,11 @@ def test_check_mode_run_previews_the_enrollment_and_never_prints_the_token(tmp_p
     run = _play(
         tmp_path,
         {
-            "hypersystem_desktop_ziti_identity_name": "laptop",
-            "hypersystem_desktop_ziti_identity_dir": str(tmp_path / "identities"),
-            "hypersystem_desktop_ziti_enrollment_jwt": TOKEN,
-            "hypersystem_desktop_ziti_tunnel_command": _version_stub(tmp_path),
-            "hypersystem_desktop_ziti_services": ["ledger", "sales"],
+            "workstation_hypersystem_desktop_ziti_identity_name": "laptop",
+            "workstation_hypersystem_desktop_ziti_identity_dir": str(tmp_path / "identities"),
+            "workstation_hypersystem_desktop_ziti_enrollment_jwt": TOKEN,
+            "workstation_hypersystem_desktop_ziti_tunnel_command": _version_stub(tmp_path),
+            "workstation_hypersystem_desktop_ziti_services": ["ledger", "sales"],
         },
     )
     assert run.returncode == 0, run.stdout[-4000:]
@@ -897,12 +897,12 @@ def test_check_mode_run_refuses_to_enrol_without_the_tunnel(tmp_path: Path) -> N
     run = _play(
         tmp_path,
         {
-            "hypersystem_desktop_ziti_identity_name": "laptop",
-            "hypersystem_desktop_ziti_identity_dir": str(tmp_path / "identities"),
-            "hypersystem_desktop_ziti_enrollment_jwt": TOKEN,
-            "hypersystem_desktop_ziti_tunnel_command": str(tmp_path / "no-such-tunnel"),
+            "workstation_hypersystem_desktop_ziti_identity_name": "laptop",
+            "workstation_hypersystem_desktop_ziti_identity_dir": str(tmp_path / "identities"),
+            "workstation_hypersystem_desktop_ziti_enrollment_jwt": TOKEN,
+            "workstation_hypersystem_desktop_ziti_tunnel_command": str(tmp_path / "no-such-tunnel"),
         },
     )
     assert run.returncode != 0
-    assert "Cannot enrol" in run.stdout and "ziti_enabled: true" in run.stdout
+    assert "Cannot enrol" in run.stdout and "workstation_ziti_enabled: true" in run.stdout
     assert TOKEN not in run.stdout + run.stderr

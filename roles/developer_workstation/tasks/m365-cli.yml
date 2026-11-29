@@ -5,8 +5,8 @@
 # @pnp/cli-microsoft365 ("m365") — command-line access to Microsoft Graph and
 # Microsoft 365 services (SharePoint, Teams, Outlook, etc).
 #
-# Kept in its own package list (m365_cli_packages, defaults/main.yml) and its
-# own tagged task file — separate from the general npm_global_packages
+# Kept in its own package list (workstation_m365_cli_packages, defaults/main.yml) and its
+# own tagged task file — separate from the general workstation_npm_global_packages
 # baseline in node-packages.yml — specifically so a consumer can select the
 # `m365` Ansible tag independently of the rest of the Node.js toolchain. A
 # capability-gated consumer can compose its own tag list to include "m365"
@@ -19,14 +19,14 @@
     name: "{{ item }}"
     global: true
     state: latest
-    executable: "{{ npm_global_executable }}"
+    executable: "{{ workstation_npm_global_executable }}"
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
-    NPM_CONFIG_PREFIX: "{{ npm_global_prefix }}"
-    PATH: "{{ npm_global_prefix }}/bin:{{ dev_user_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
-  loop: "{{ m365_cli_packages }}"
+    HOME: "{{ workstation_dev_user_home }}"
+    NPM_CONFIG_PREFIX: "{{ workstation_npm_global_prefix }}"
+    PATH: "{{ workstation_npm_global_prefix }}/bin:{{ workstation_dev_user_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+  loop: "{{ workstation_m365_cli_packages }}"
   register: _m365_cli_npm_result
   failed_when: _m365_cli_npm_result is failed
 
@@ -35,10 +35,10 @@
   # that way when linking the bin, so `m365` failed with permission denied and
   # the post-update healthcheck rolled the whole transaction back.
   ansible.builtin.file:
-    path: "{{ npm_global_prefix }}/lib/node_modules/{{ item.package }}/{{ item.relative_path }}"
+    path: "{{ workstation_npm_global_prefix }}/lib/node_modules/{{ item.package }}/{{ item.relative_path }}"
     mode: "0755"
   become: true
-  become_user: "{{ dev_user }}"
-  loop: "{{ m365_cli_command_links }}"
+  become_user: "{{ workstation_dev_user }}"
+  loop: "{{ workstation_m365_cli_command_links }}"
   loop_control:
     label: "{{ item.command }}"

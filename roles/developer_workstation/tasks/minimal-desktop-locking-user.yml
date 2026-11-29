@@ -1,22 +1,22 @@
 ---
-# Per-user screen-lock settings. Included once per item of dev_users with
+# Per-user screen-lock settings. Included once per item of workstation_dev_users with
 # loop_var dw_user (see minimal-desktop-locking.yml).
 # XScreenSaver's PAM conversation window displays each authentication prompt
 # supplied by the host login stack, including a second factor when configured.
-# minimal_desktop_screen_lock, or the dev_users item's screen_lock, turns the
+# workstation_minimal_desktop_screen_lock, or the workstation_dev_users item's screen_lock, turns the
 # lock off for one account: the block below then writes lock: False (blanking
 # and DPMS unchanged) and the account's password is not checked (catalog#186).
 - name: Validate the graphical session user's screen_lock override
   ansible.builtin.assert:
     that:
-      - dw_user.screen_lock | default(minimal_desktop_screen_lock) is boolean
+      - dw_user.screen_lock | default(workstation_minimal_desktop_screen_lock) is boolean
     fail_msg: >-
-      screen_lock for {{ dw_user.name }} (or minimal_desktop_screen_lock) must be
+      screen_lock for {{ dw_user.name }} (or workstation_minimal_desktop_screen_lock) must be
       true or false.
 
 - name: Select whether XScreenSaver locks for the graphical session user
   ansible.builtin.set_fact:
-    _minimal_desktop_screen_lock: "{{ dw_user.screen_lock | default(minimal_desktop_screen_lock) | bool }}"
+    _minimal_desktop_screen_lock: "{{ dw_user.screen_lock | default(workstation_minimal_desktop_screen_lock) | bool }}"
 
 - name: Read the graphical session user's shadow entry
   ansible.builtin.command:
@@ -41,11 +41,11 @@
   ansible.builtin.assert:
     that:
       - _minimal_desktop_user_has_password | bool
-      - minimal_desktop_idle_lock_minutes | int > 0
-      - minimal_desktop_idle_lock_minutes | int <= 1440
+      - workstation_minimal_desktop_idle_lock_minutes | int > 0
+      - workstation_minimal_desktop_idle_lock_minutes | int <= 1440
     fail_msg: >-
       Automatic screen locking requires an unlockable account credential for
-      {{ dw_user.name }} and minimal_desktop_idle_lock_minutes between 1 and 1440.
+      {{ dw_user.name }} and workstation_minimal_desktop_idle_lock_minutes between 1 and 1440.
       Configure a working host PAM credential before enabling this profile.
       This role will not change account passwords.
   when: _minimal_desktop_screen_lock | bool
@@ -59,13 +59,13 @@
     create: true
     marker: "! {mark} ANSIBLE MANAGED OPENBOX LOCK SETTINGS"
     block: |
-      timeout: {{ (minimal_desktop_idle_lock_minutes | int) // 60 }}:{{ '%02d' | format((minimal_desktop_idle_lock_minutes | int) % 60) }}:00
+      timeout: {{ (workstation_minimal_desktop_idle_lock_minutes | int) // 60 }}:{{ '%02d' | format((workstation_minimal_desktop_idle_lock_minutes | int) % 60) }}:00
       lock: {{ _minimal_desktop_screen_lock | bool }}
       lockTimeout: 0:00:00
       mode: blank
       splash: False
-      {% if monitor_sleep_minutes | int > 0 %}
-      {% set _off = '%d:%02d:00' | format((monitor_sleep_minutes | int) // 60, (monitor_sleep_minutes | int) % 60) %}
+      {% if workstation_monitor_sleep_minutes | int > 0 %}
+      {% set _off = '%d:%02d:00' | format((workstation_monitor_sleep_minutes | int) // 60, (workstation_monitor_sleep_minutes | int) % 60) %}
       dpmsEnabled: True
       dpmsQuickOff: False
       dpmsStandby: {{ _off }}

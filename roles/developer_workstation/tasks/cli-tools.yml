@@ -236,8 +236,8 @@
     path: "{{ item }}"
     state: absent
   loop:
-    - "{{ dev_user_home }}/go/bin/golangci-lint"
-    - "{{ dev_user_home }}/go/bin/gum"
+    - "{{ workstation_dev_user_home }}/go/bin/golangci-lint"
+    - "{{ workstation_dev_user_home }}/go/bin/gum"
 
 # FileBrowser Quantum (gtsteffaniak/filebrowser), the maintained fork of the
 # archived filebrowser/filebrowser (catalog#171). It ships a single binary per

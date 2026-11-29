@@ -104,9 +104,9 @@ def test_failed_reinstall_fails_the_unit(tmp_path):
 
 
 def test_defaults_cover_the_x_server_and_enable_the_guard():
-    assert DEFAULTS["minimal_desktop_integrity_enabled"] is True
-    assert "xserver-xorg-core" in DEFAULTS["minimal_desktop_integrity_packages"]
-    assert "libc6" not in DEFAULTS["minimal_desktop_integrity_packages"]
+    assert DEFAULTS["workstation_minimal_desktop_integrity_enabled"] is True
+    assert "xserver-xorg-core" in DEFAULTS["workstation_minimal_desktop_integrity_packages"]
+    assert "libc6" not in DEFAULTS["workstation_minimal_desktop_integrity_packages"]
 
 
 @pytest.mark.parametrize("name", ["service", "timer"])
@@ -115,8 +115,8 @@ def test_units_render(name):
         loader=jinja2.FileSystemLoader(str(ROLE / "templates")), undefined=jinja2.StrictUndefined
     )
     text = env.get_template(f"curiosity-display-integrity.{name}.j2").render(
-        minimal_desktop_integrity_packages=["xserver-xorg-core", "lightdm"],
-        minimal_desktop_integrity_interval="10min",
+        workstation_minimal_desktop_integrity_packages=["xserver-xorg-core", "lightdm"],
+        workstation_minimal_desktop_integrity_interval="10min",
     )
     if name == "service":
         assert 'CURIOSITY_INTEGRITY_PACKAGES=xserver-xorg-core lightdm"' in text

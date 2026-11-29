@@ -134,39 +134,39 @@
 
 - name: Remove ~/go/bin/sops shadow (outdated alternative)
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/go/bin/sops"
+    path: "{{ workstation_dev_user_home }}/go/bin/sops"
     state: absent
 
 # --- PQ age keypair generation (per-user, idempotent) ---
 # Uses ~/.keys/age.key (org convention). Skips if any age key already exists.
 - name: Check if age key already exists
   ansible.builtin.stat:
-    path: "{{ dev_user_home }}/.keys/age.key"
+    path: "{{ workstation_dev_user_home }}/.keys/age.key"
   register: age_key_check
 
 - name: Ensure user .keys directory exists
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/.keys"
+    path: "{{ workstation_dev_user_home }}/.keys"
     state: directory
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0700"
   when: not age_key_check.stat.exists
 
 - name: Generate PQ age keypair (one-time)
   ansible.builtin.command:
-    cmd: age-keygen -o {{ dev_user_home }}/.keys/age.key
-    creates: "{{ dev_user_home }}/.keys/age.key"
+    cmd: age-keygen -o {{ workstation_dev_user_home }}/.keys/age.key
+    creates: "{{ workstation_dev_user_home }}/.keys/age.key"
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
 
 - name: Set age key file permissions
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/.keys/age.key"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    path: "{{ workstation_dev_user_home }}/.keys/age.key"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0600"
   when: not age_key_check.stat.exists
 
@@ -177,7 +177,7 @@
       ansible.builtin.shell:
         cmd: |
           set -o pipefail
-          grep 'public key' {{ dev_user_home }}/.keys/age.key | cut -d' ' -f4
+          grep 'public key' {{ workstation_dev_user_home }}/.keys/age.key | cut -d' ' -f4
         executable: /bin/bash
       register: age_public_key
       changed_when: false
@@ -185,15 +185,15 @@
     - name: Write public key to ~/.keys/age.pub
       ansible.builtin.copy:
         content: "{{ age_public_key.stdout }}\n"
-        dest: "{{ dev_user_home }}/.keys/age.pub"
-        owner: "{{ dev_user }}"
-        group: "{{ dev_user }}"
+        dest: "{{ workstation_dev_user_home }}/.keys/age.pub"
+        owner: "{{ workstation_dev_user }}"
+        group: "{{ workstation_dev_user }}"
         mode: "0644"
 
     - name: Display age public key
       ansible.builtin.debug:
         msg: >-
-          PQ age public key for {{ dev_user }}:
+          PQ age public key for {{ workstation_dev_user }}:
           {{ age_public_key.stdout }}
           — Send this to the infrastructure admin to be added as a SOPS recipient.
 
@@ -343,7 +343,7 @@
 # and its memory is bounded: past MemoryHigh the kernel reclaims and throttles
 # it instead of letting it grow, and MemorySwapMax caps the swap it may hold,
 # so it can no longer push the host into swap_exhausted. Both are sized in
-# defaults/main.yml (aide_check_memory_high, aide_check_memory_swap_max) and
+# defaults/main.yml (workstation_aide_check_memory_high, workstation_aide_check_memory_swap_max) and
 # can be raised per host. CPUSchedulingPolicy=idle is deliberately not set: on
 # a workstation whose agents keep every core busy, SCHED_IDLE can starve the
 # check indefinitely, while Nice=19 still lets it finish.
@@ -358,8 +358,8 @@
       [Service]
       Nice=19
       IOSchedulingClass=idle
-      MemoryHigh={{ aide_check_memory_high }}
-      MemorySwapMax={{ aide_check_memory_swap_max }}
+      MemoryHigh={{ workstation_aide_check_memory_high }}
+      MemorySwapMax={{ workstation_aide_check_memory_swap_max }}
   notify: Reload systemd
 
 - name: Guard the daily AIDE check until its database exists

@@ -4,11 +4,11 @@
 # recommended freeze. Replace them with the ranges your lab has agreed on.
 #
 # A constraints file never installs anything by itself. It only limits the
-# version pip may choose for a package that science_python_packages (or one of
+# version pip may choose for a package that workstation_science_python_packages (or one of
 # its dependencies) already asks for. Copy it to the machine, for example to
 # /etc/lab/constraints.txt, and name it in your variables file:
 #
-#   science_python_pip_extra_args: "--constraint /etc/lab/constraints.txt"
+#   workstation_science_python_pip_extra_args: "--constraint /etc/lab/constraints.txt"
 #
 # One requirement per line in the usual pip syntax. Prefer ranges to exact
 # pins, so security and bug-fix releases still arrive on every run.

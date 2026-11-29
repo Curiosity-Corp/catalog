@@ -83,7 +83,7 @@ resolves to `openjdk-25-jdk` 25.0.5.1+2-1~deb13u1 (201 packages).
 
 All 13 vendor repository lines pass `apt-get update` on Debian 13. Three of
 them are Ubuntu repositories that the role adds on Debian because the lines
-are hard-coded to Ubuntu paths and to `apt_fallback_release: noble`. Nothing
+are hard-coded to Ubuntu paths and to `workstation_apt_fallback_release: noble`. Nothing
 fails, but a Debian machine gets builds made for Ubuntu 24.04 (#163):
 
 - .NET: `https://packages.microsoft.com/ubuntu/24.04/prod noble main`

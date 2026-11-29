@@ -24,7 +24,7 @@ def _index(name: str) -> int:
 def test_probe_checks_pip_without_failing_the_play() -> None:
     probe = TASKS[_index("Probe the science venv for a usable interpreter and pip")]
     argv = probe["ansible.builtin.command"]["argv"]
-    assert argv == ["{{ science_python_venv }}/bin/python", "-c", "import pip"]
+    assert argv == ["{{ workstation_science_python_venv }}/bin/python", "-c", "import pip"]
     assert probe["changed_when"] is False
     assert probe["failed_when"] is False
     assert probe["register"] == "_science_venv_probe"
@@ -34,7 +34,7 @@ def test_rebuild_clears_stale_venv_instead_of_trusting_creates_guard() -> None:
     rebuild = TASKS[_index("Create or rebuild the science venv")]
     command = rebuild["ansible.builtin.command"]
     assert "creates" not in command
-    assert command["argv"] == ["python3", "-m", "venv", "--clear", "{{ science_python_venv }}"]
+    assert command["argv"] == ["python3", "-m", "venv", "--clear", "{{ workstation_science_python_venv }}"]
     assert rebuild["when"] == "_science_venv_probe.rc != 0"
 
 
@@ -46,7 +46,7 @@ def test_venv_is_repaired_before_any_pip_install() -> None:
 
 
 def test_default_venv_path_is_unchanged() -> None:
-    assert DEFAULTS["science_python_venv"] == "/opt/science-venv"
+    assert DEFAULTS["workstation_science_python_venv"] == "/opt/science-venv"
 
 
 def test_system_wiring_runs_after_the_venv_is_built() -> None:

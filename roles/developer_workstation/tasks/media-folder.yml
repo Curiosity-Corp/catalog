@@ -4,35 +4,35 @@
 # =============================================================================
 # Curiosity-Corp/catalog#158 (CEO, 2026-11-22: "Add a media folder to both
 # deskmeets"). The phone's home screen has a "Media" folder with the media
-# server apps; a desktop with media_folder_enabled gets the same: one folder
-# named media_folder_name that holds only
+# server apps; a desktop with workstation_media_folder_enabled gets the same: one folder
+# named workstation_media_folder_name that holds only
 #   - Jellyfin Desktop (the Flatpak of jellyfin-desktop.yml), when
-#     jellyfin_desktop_enabled is on, and
-#   - one launcher per media_folder_web_entries entry,
-#     media_folder_desktop_dir/curiosity-media-<id>.desktop, which opens the
+#     workstation_jellyfin_desktop_enabled is on, and
+#   - one launcher per workstation_media_folder_web_entries entry,
+#     workstation_media_folder_desktop_dir/curiosity-media-<id>.desktop, which opens the
 #     entry's address with xdg-open in the user's default browser.
 #
 # Where it shows:
 #   - Minimal desktop (Openbox): a submenu of the Applications menu
 #     (templates/minimal-desktop-menu.xml.j2). rofi lists the launchers too.
 #   - GNOME Shell, where installed: an app-grid folder, written as a system
-#     dconf default (media_folder_dconf_file) that a user's own layout overrides.
+#     dconf default (workstation_media_folder_dconf_file) that a user's own layout overrides.
 #
 # No browser policy or profile is written, and no running session is touched.
 # Every desktop run converges: with the flag off, the desired set is empty and
 # the launchers, the dconf folder and the helper are removed.
-# media_folder_check_helper reads the folder back (--probe also asks each
+# workstation_media_folder_check_helper reads the folder back (--probe also asks each
 # address for its HTTP status).
 # =============================================================================
 
 - name: Decide the Media folder entries
   ansible.builtin.set_fact:
-    _media_folder_on: "{{ media_folder_enabled | default(false) | bool }}"
+    _media_folder_on: "{{ workstation_media_folder_enabled | default(false) | bool }}"
     _media_folder_jellyfin: >-
-      {{ media_folder_enabled | default(false) | bool
-         and jellyfin_desktop_enabled | default(false) | bool
+      {{ workstation_media_folder_enabled | default(false) | bool
+         and workstation_jellyfin_desktop_enabled | default(false) | bool
          and ansible_architecture | default('') == 'x86_64' }}
-    _media_folder_web: "{{ media_folder_web_entries if (media_folder_enabled | default(false) | bool) else [] }}"
+    _media_folder_web: "{{ workstation_media_folder_web_entries if (workstation_media_folder_enabled | default(false) | bool) else [] }}"
 
 - name: Require a valid id, name and address for each Media entry
   ansible.builtin.assert:
@@ -46,8 +46,8 @@
     fail_msg: >-
       Media entry {{ item.id | default('?') }} needs an id of lower-case letters,
       digits and dashes, a plain name, and an http(s) address with a full host
-      name (got '{{ item.url | default('') }}'). Set media_folder_web_domain
-      next to media_folder_enabled, or give each entry a literal url.
+      name (got '{{ item.url | default('') }}'). Set workstation_media_folder_web_domain
+      next to workstation_media_folder_enabled, or give each entry a literal url.
   loop: "{{ _media_folder_web }}"
   loop_control:
     label: "{{ item.id | default('?') }}"
@@ -57,7 +57,7 @@
     that:
       - (_media_folder_web | length) + (1 if _media_folder_jellyfin | bool else 0) > 0
       - _media_folder_web | map(attribute='id') | unique | list | length == _media_folder_web | length
-    fail_msg: media_folder_enabled is on but media_folder_web_entries is empty or repeats an id.
+    fail_msg: workstation_media_folder_enabled is on but workstation_media_folder_web_entries is empty or repeats an id.
   when: _media_folder_on | bool
 
 # No regex back-references here: under ansible-core 2.20 a '\1' in the
@@ -70,13 +70,13 @@
       {{ _media_folder_web | map(attribute='id')
          | map('regex_replace', '^', 'curiosity-media-') | map('regex_replace', '$', '.desktop') | list }}
     _media_folder_apps: >-
-      {{ ([jellyfin_desktop_flatpak_id ~ '.desktop'] if _media_folder_jellyfin | bool else [])
+      {{ ([workstation_jellyfin_desktop_flatpak_id ~ '.desktop'] if _media_folder_jellyfin | bool else [])
          + (_media_folder_web | map(attribute='id')
             | map('regex_replace', '^', 'curiosity-media-') | map('regex_replace', '$', '.desktop') | list) }}
 
 - name: Create the local application directory
   ansible.builtin.file:
-    path: "{{ media_folder_desktop_dir }}"
+    path: "{{ workstation_media_folder_desktop_dir }}"
     state: directory
     owner: root
     group: root
@@ -85,7 +85,7 @@
 
 - name: Install the Media launchers
   ansible.builtin.copy:
-    dest: "{{ media_folder_desktop_dir }}/curiosity-media-{{ item.id }}.desktop"
+    dest: "{{ workstation_media_folder_desktop_dir }}/curiosity-media-{{ item.id }}.desktop"
     owner: root
     group: root
     mode: "0644"
@@ -105,7 +105,7 @@
 
 - name: Find Media launchers on the host
   ansible.builtin.find:
-    paths: "{{ media_folder_desktop_dir }}"
+    paths: "{{ workstation_media_folder_desktop_dir }}"
     patterns: curiosity-media-*.desktop
   register: _media_folder_found
 
@@ -115,19 +115,19 @@
     state: absent
   loop: >-
     {{ _media_folder_found.files | default([]) | map(attribute='path')
-       | reject('in', _media_folder_launchers | map('regex_replace', '^', media_folder_desktop_dir ~ '/') | list)
+       | reject('in', _media_folder_launchers | map('regex_replace', '^', workstation_media_folder_desktop_dir ~ '/') | list)
        | list }}
 
 - name: Check for GNOME Shell
   ansible.builtin.stat:
-    path: "{{ media_folder_gnome_shell }}"
+    path: "{{ workstation_media_folder_gnome_shell }}"
   register: _media_folder_gnome_shell
 
 # Same profile as display-config.yml: the user's own database first, then the
 # system defaults in /etc/dconf/db/local.d.
 - name: Declare the dconf profile for the GNOME Media folder
   ansible.builtin.copy:
-    dest: "{{ media_folder_dconf_profile }}"
+    dest: "{{ workstation_media_folder_dconf_profile }}"
     owner: root
     group: root
     mode: "0644"
@@ -140,7 +140,7 @@
 
 - name: Ensure the dconf local database directory exists
   ansible.builtin.file:
-    path: "{{ media_folder_dconf_file | dirname }}"
+    path: "{{ workstation_media_folder_dconf_file | dirname }}"
     state: directory
     owner: root
     group: root
@@ -152,7 +152,7 @@
 # folder-children keeps GNOME's own default folders and adds this one.
 - name: Declare the GNOME app-grid Media folder
   ansible.builtin.copy:
-    dest: "{{ media_folder_dconf_file }}"
+    dest: "{{ workstation_media_folder_dconf_file }}"
     owner: root
     group: root
     mode: "0644"
@@ -162,7 +162,7 @@
       folder-children=['Utilities', 'YaST', 'Pardus', 'CuriosityMedia']
 
       [org/gnome/desktop/app-folders/folders/CuriosityMedia]
-      name='{{ media_folder_name }}'
+      name='{{ workstation_media_folder_name }}'
       apps={{ _media_folder_apps | to_json | replace('"', "'") }}
   register: _media_folder_dconf_written
   when:
@@ -171,7 +171,7 @@
 
 - name: Remove the GNOME app-grid Media folder when it is not declared
   ansible.builtin.file:
-    path: "{{ media_folder_dconf_file }}"
+    path: "{{ workstation_media_folder_dconf_file }}"
     state: absent
   register: _media_folder_dconf_removed
   when: not (_media_folder_on | bool and _media_folder_gnome_shell.stat.exists)
@@ -183,7 +183,7 @@
 
 - name: Install the Media folder read-back helper
   ansible.builtin.copy:
-    dest: "{{ media_folder_check_helper }}"
+    dest: "{{ workstation_media_folder_check_helper }}"
     owner: root
     group: root
     mode: "0755"
@@ -202,11 +202,11 @@
         *) echo "usage: $0 [--probe]" >&2; exit 2 ;;
       esac
       fail() { echo "media folder: $*" >&2; exit 1; }
-      entries='{% if _media_folder_jellyfin | bool %}Jellyfin Desktop|{{ media_folder_flatpak_exports }}/{{ jellyfin_desktop_flatpak_id }}.desktop|
-      {% endif %}{% for entry in _media_folder_web %}{{ entry.name }}|{{ media_folder_desktop_dir }}/curiosity-media-{{ entry.id }}.desktop|{{ entry.url }}
+      entries='{% if _media_folder_jellyfin | bool %}Jellyfin Desktop|{{ workstation_media_folder_flatpak_exports }}/{{ workstation_jellyfin_desktop_flatpak_id }}.desktop|
+      {% endif %}{% for entry in _media_folder_web %}{{ entry.name }}|{{ workstation_media_folder_desktop_dir }}/curiosity-media-{{ entry.id }}.desktop|{{ entry.url }}
       {% endfor %}'
-      menus='{% if minimal_desktop_enabled | default(false) | bool %}{% for user in dev_users | default([]) %}{{ user.home }}/.config/openbox/menu.xml {% endfor %}{% endif %}'
-      dconf_file='{{ media_folder_dconf_file if _media_folder_gnome_shell.stat.exists else "" }}'
+      menus='{% if workstation_minimal_desktop_enabled | default(false) | bool %}{% for user in workstation_dev_users | default([]) %}{{ user.home }}/.config/openbox/menu.xml {% endfor %}{% endif %}'
+      dconf_file='{{ workstation_media_folder_dconf_file if _media_folder_gnome_shell.stat.exists else "" }}'
       count=0
       lines=
       bad=0
@@ -236,12 +236,12 @@
       $entries
       EOF
       for menu in $menus; do
-        grep -q 'id="media-menu" label="{{ media_folder_name }}"' "$menu" 2>/dev/null || fail "$menu has no {{ media_folder_name }} submenu"
+        grep -q 'id="media-menu" label="{{ workstation_media_folder_name }}"' "$menu" 2>/dev/null || fail "$menu has no {{ workstation_media_folder_name }} submenu"
       done
       if [ -n "$dconf_file" ]; then
-        grep -q "name='{{ media_folder_name }}'" "$dconf_file" 2>/dev/null || fail "$dconf_file has no {{ media_folder_name }} folder"
+        grep -q "name='{{ workstation_media_folder_name }}'" "$dconf_file" 2>/dev/null || fail "$dconf_file has no {{ workstation_media_folder_name }} folder"
       fi
-      echo "media folder {{ media_folder_name }}: $count entries"
+      echo "media folder {{ workstation_media_folder_name }}: $count entries"
       printf '%s' "$lines"
       for menu in $menus; do echo "  openbox submenu: $menu"; done
       [ -z "$dconf_file" ] || echo "  gnome app folder: $dconf_file"
@@ -250,7 +250,7 @@
 
 - name: Remove the Media folder read-back helper when the folder is not declared
   ansible.builtin.file:
-    path: "{{ media_folder_check_helper }}"
+    path: "{{ workstation_media_folder_check_helper }}"
     state: absent
   when: not (_media_folder_on | bool)
 
@@ -259,7 +259,7 @@
 # whole by now. A gap warns instead of stopping the rest of the converge.
 - name: Read the Media folder back
   ansible.builtin.command:
-    argv: ["{{ media_folder_check_helper }}"]
+    argv: ["{{ workstation_media_folder_check_helper }}"]
   register: _media_folder_check
   changed_when: false
   failed_when: false

@@ -5,7 +5,7 @@ by name pattern, sweep outside /tmp, or put the aggressive rules where the
 daily tmpfiles clean would read them. These checks pin those properties and
 exercise the pressure helper against stub ``df`` and ``systemd-tmpfiles``
 commands, so they run on any machine without touching a real /tmp. The tmpfs
-inode cap (tmp_hygiene_nr_inodes) is checked by rendering its sizing rule and
+inode cap (workstation_tmp_hygiene_nr_inodes) is checked by rendering its sizing rule and
 its tmp.mount drop-in.
 """
 
@@ -38,7 +38,7 @@ VENDOR_TMP_MOUNT_OPTIONS = (
 )
 # The drop-in hand-placed on mrh and deskmeet1 during the 2026-10-25 incident.
 HAND_PLACED_DROP_IN = (
-    "# Managed by curiosity.workstation (tmp_hygiene_nr_inodes). Do not edit.\n"
+    "# Managed by curiosity.workstation (workstation_tmp_hygiene_nr_inodes). Do not edit.\n"
     "[Mount]\n"
     "Options=mode=1777,strictatime,nosuid,nodev,size=50%%,nr_inodes=4m,"
     "x-systemd.graceful-option=usrquota\n"
@@ -78,23 +78,23 @@ def _rules(text: str) -> list[list[str]]:
 
 
 def test_tmp_hygiene_is_off_by_default_with_documented_values() -> None:
-    assert DEFAULTS["tmp_hygiene_enabled"] is False
-    assert DEFAULTS["tmp_hygiene_max_age"] == "3d"
-    assert DEFAULTS["tmp_hygiene_pressure_enabled"] is True
-    assert DEFAULTS["tmp_hygiene_pressure_threshold"] == 85
-    assert DEFAULTS["tmp_hygiene_pressure_inode_threshold"] == 85
-    assert DEFAULTS["tmp_hygiene_nr_inodes"] == "auto"
+    assert DEFAULTS["workstation_tmp_hygiene_enabled"] is False
+    assert DEFAULTS["workstation_tmp_hygiene_max_age"] == "3d"
+    assert DEFAULTS["workstation_tmp_hygiene_pressure_enabled"] is True
+    assert DEFAULTS["workstation_tmp_hygiene_pressure_threshold"] == 85
+    assert DEFAULTS["workstation_tmp_hygiene_pressure_inode_threshold"] == 85
+    assert DEFAULTS["workstation_tmp_hygiene_nr_inodes"] == "auto"
     assert (
-        DEFAULTS["tmp_hygiene_nr_inodes_dropin_path"]
+        DEFAULTS["workstation_tmp_hygiene_nr_inodes_dropin_path"]
         == "/etc/systemd/system/tmp.mount.d/50-curiosity-inodes.conf"
     )
-    assert DEFAULTS["tmp_hygiene_pressure_age"] == "1d"
-    assert DEFAULTS["tmp_hygiene_pressure_interval"] == "1h"
-    assert DEFAULTS["tmp_hygiene_extra_exclusions"] == []
+    assert DEFAULTS["workstation_tmp_hygiene_pressure_age"] == "1d"
+    assert DEFAULTS["workstation_tmp_hygiene_pressure_interval"] == "1h"
+    assert DEFAULTS["workstation_tmp_hygiene_extra_exclusions"] == []
 
 
 def test_default_exclusions_are_x_rules_under_tmp_and_cover_live_sessions() -> None:
-    exclusions = DEFAULTS["tmp_hygiene_exclusions"]
+    exclusions = DEFAULTS["workstation_tmp_hygiene_exclusions"]
     for rule in exclusions:
         assert re.fullmatch(r"[xX] /tmp/[^ ]+", rule), rule
         assert ".." not in rule
@@ -131,22 +131,22 @@ def test_main_includes_tmp_hygiene_on_systemd_machines_only() -> None:
     assert "container" in conditions
     # The include itself is not gated on the flag: the file retires its own
     # managed files when the feature is switched off.
-    assert "tmp_hygiene_enabled" not in conditions
+    assert "workstation_tmp_hygiene_enabled" not in conditions
 
 
 def test_task_file_gates_each_block_on_the_flags_and_retires_files() -> None:
     tasks = yaml.safe_load(TASK_FILE.read_text())
     by_name = {task["name"]: task for task in tasks}
     apply_policy = by_name["Apply /tmp hygiene policy"]
-    assert apply_policy["when"] == "tmp_hygiene_enabled | bool"
+    assert apply_policy["when"] == "workstation_tmp_hygiene_enabled | bool"
     pressure = by_name["Apply /tmp pressure relief"]
-    assert "tmp_hygiene_enabled | bool" in pressure["when"]
-    assert "tmp_hygiene_pressure_enabled | bool" in pressure["when"]
+    assert "workstation_tmp_hygiene_enabled | bool" in pressure["when"]
+    assert "workstation_tmp_hygiene_pressure_enabled | bool" in pressure["when"]
     retire = by_name["Retire /tmp pressure relief when it is not wanted"]
-    assert "tmp_hygiene_pressure_enabled" in retire["when"]
+    assert "workstation_tmp_hygiene_pressure_enabled" in retire["when"]
     removed = by_name["Remove the /tmp age-based cleanup drop-in when /tmp hygiene is off"]
     assert removed["ansible.builtin.file"]["state"] == "absent"
-    assert removed["when"] == "not (tmp_hygiene_enabled | bool)"
+    assert removed["when"] == "not (workstation_tmp_hygiene_enabled | bool)"
 
 
 def test_inputs_are_validated() -> None:
@@ -154,12 +154,12 @@ def test_inputs_are_validated() -> None:
     block = next(t for t in tasks if t["name"] == "Apply /tmp hygiene policy")["block"]
     check = next(t for t in block if "ansible.builtin.assert" in t)
     text = "\n".join(check["ansible.builtin.assert"]["that"])
-    assert "tmp_hygiene_max_age is match" in text
-    assert "tmp_hygiene_pressure_threshold | int >= 1" in text
-    assert "tmp_hygiene_pressure_threshold | int <= 100" in text
-    assert "tmp_hygiene_pressure_inode_threshold | int >= 1" in text
-    assert "tmp_hygiene_pressure_inode_threshold | int <= 100" in text
-    assert "tmp_hygiene_nr_inodes | string is match('^(auto|[1-9][0-9]*[kmg]?)?$')" in text
+    assert "workstation_tmp_hygiene_max_age is match" in text
+    assert "workstation_tmp_hygiene_pressure_threshold | int >= 1" in text
+    assert "workstation_tmp_hygiene_pressure_threshold | int <= 100" in text
+    assert "workstation_tmp_hygiene_pressure_inode_threshold | int >= 1" in text
+    assert "workstation_tmp_hygiene_pressure_inode_threshold | int <= 100" in text
+    assert "workstation_tmp_hygiene_nr_inodes | string is match('^(auto|[1-9][0-9]*[kmg]?)?$')" in text
     assert "reject('match', '^[xX] /tmp/[^ ]+$')" in text
 
 
@@ -178,10 +178,10 @@ def test_timer_change_restarts_the_timer_and_handler_exists() -> None:
 
 
 def test_aggressive_config_is_not_read_by_the_daily_clean() -> None:
-    assert DEFAULTS["tmp_hygiene_tmpfiles_path"].startswith("/etc/tmpfiles.d/")
+    assert DEFAULTS["workstation_tmp_hygiene_tmpfiles_path"].startswith("/etc/tmpfiles.d/")
     # The 00- prefix wins the first-file-by-name rule over vendor and local files.
-    assert Path(DEFAULTS["tmp_hygiene_tmpfiles_path"]).name.startswith("00-")
-    pressure_config = DEFAULTS["tmp_hygiene_pressure_config_path"]
+    assert Path(DEFAULTS["workstation_tmp_hygiene_tmpfiles_path"]).name.startswith("00-")
+    pressure_config = DEFAULTS["workstation_tmp_hygiene_pressure_config_path"]
     assert not pressure_config.startswith(
         ("/etc/tmpfiles.d/", "/usr/lib/tmpfiles.d/", "/run/tmpfiles.d/")
     )
@@ -201,15 +201,15 @@ def test_drop_in_ages_tmp_and_excludes_live_session_paths() -> None:
     for rule in rules:
         assert rule[1].startswith("/tmp")
     assert all(rule[0] in ("q", "x", "X") for rule in rules)
-    assert len(rules) == 1 + len(DEFAULTS["tmp_hygiene_exclusions"])
+    assert len(rules) == 1 + len(DEFAULTS["workstation_tmp_hygiene_exclusions"])
 
 
 def test_drop_in_honours_age_and_extra_exclusions() -> None:
     rules = _rules(
         _render(
             "curiosity-tmp-hygiene.tmpfiles.conf.j2",
-            tmp_hygiene_max_age="7d",
-            tmp_hygiene_extra_exclusions=["X /tmp/keep-me"],
+            workstation_tmp_hygiene_max_age="7d",
+            workstation_tmp_hygiene_extra_exclusions=["X /tmp/keep-me"],
         )
     )
     assert rules[0][-1] == "7d"
@@ -219,7 +219,7 @@ def test_drop_in_honours_age_and_extra_exclusions() -> None:
 def test_pressure_config_uses_the_shorter_age_with_the_same_exclusions() -> None:
     rules = _rules(_render("curiosity-tmp-pressure.tmpfiles.conf.j2"))
     assert rules[0] == ["q", "/tmp", "1777", "root", "root", "1d"]
-    assert rules[1:] == [r.split() for r in DEFAULTS["tmp_hygiene_exclusions"]]
+    assert rules[1:] == [r.split() for r in DEFAULTS["workstation_tmp_hygiene_exclusions"]]
 
 
 def test_service_unit_is_a_nice_idle_oneshot_that_sees_the_real_tmp() -> None:
@@ -239,7 +239,7 @@ def test_service_unit_is_a_nice_idle_oneshot_that_sees_the_real_tmp() -> None:
 
 
 def test_service_unit_omits_the_config_when_the_second_pass_is_disabled() -> None:
-    unit = _render("curiosity-tmp-pressure.service.j2", tmp_hygiene_pressure_age="")
+    unit = _render("curiosity-tmp-pressure.service.j2", workstation_tmp_hygiene_pressure_age="")
     assert "TMP_PRESSURE_CONFIG" not in unit
     assert "TMP_PRESSURE_THRESHOLD=85" in unit
 
@@ -254,7 +254,7 @@ def test_timer_is_hourly_and_not_calendar_persistent() -> None:
 
 
 # ---------------------------------------------------------------------------
-# tmpfs inode cap (tmp_hygiene_nr_inodes)
+# tmpfs inode cap (workstation_tmp_hygiene_nr_inodes)
 # ---------------------------------------------------------------------------
 
 
@@ -263,13 +263,13 @@ def _tasks_by_name() -> dict[str, dict]:
 
 
 def _resolve_nr_inodes(requested: object, memtotal_mb: int) -> str:
-    """Render the set_fact expression that turns tmp_hygiene_nr_inodes into a value."""
+    """Render the set_fact expression that turns workstation_tmp_hygiene_nr_inodes into a value."""
     expression = _tasks_by_name()["Resolve the /tmp inode cap"]["ansible.builtin.set_fact"][
         "_tmp_hygiene_nr_inodes"
     ]
     env = jinja2.Environment(undefined=jinja2.StrictUndefined)
     return env.from_string(expression).render(
-        tmp_hygiene_nr_inodes=requested, ansible_memtotal_mb=memtotal_mb
+        workstation_tmp_hygiene_nr_inodes=requested, ansible_memtotal_mb=memtotal_mb
     )
 
 
@@ -341,9 +341,9 @@ def test_drop_in_appends_or_deduplicates_nr_inodes(options: str, expected: str) 
 def test_drop_in_is_installed_only_for_a_derivable_tmpfs_and_otherwise_removed() -> None:
     tasks = _tasks_by_name()
     install = tasks["Install the /tmp inode cap drop-in"]
-    assert install["ansible.builtin.template"]["dest"] == "{{ tmp_hygiene_nr_inodes_dropin_path }}"
+    assert install["ansible.builtin.template"]["dest"] == "{{ workstation_tmp_hygiene_nr_inodes_dropin_path }}"
     assert install["when"] == [
-        "tmp_hygiene_enabled | bool",
+        "workstation_tmp_hygiene_enabled | bool",
         "_tmp_hygiene_nr_inodes | string | length > 0",
         "_tmp_hygiene_tmp_mount_derivable | bool",
     ]
@@ -351,14 +351,14 @@ def test_drop_in_is_installed_only_for_a_derivable_tmpfs_and_otherwise_removed()
 
     remove = tasks["Remove the /tmp inode cap drop-in when it is not wanted"]
     assert remove["ansible.builtin.file"] == {
-        "path": "{{ tmp_hygiene_nr_inodes_dropin_path }}",
+        "path": "{{ workstation_tmp_hygiene_nr_inodes_dropin_path }}",
         "state": "absent",
     }
     # The exact negation of the install condition, safe when the facts were
     # never set (switch off).
     condition = " ".join(remove["when"].split())
     assert condition == (
-        "not ((tmp_hygiene_enabled | bool) "
+        "not ((workstation_tmp_hygiene_enabled | bool) "
         "and (_tmp_hygiene_nr_inodes | default('') | string | length > 0) "
         "and (_tmp_hygiene_tmp_mount_derivable | default(false) | bool))"
     )
@@ -366,7 +366,7 @@ def test_drop_in_is_installed_only_for_a_derivable_tmpfs_and_otherwise_removed()
 
     derive = tasks["Derive the tmp.mount options for the inode cap"]
     assert derive["when"] == [
-        "tmp_hygiene_enabled | bool",
+        "workstation_tmp_hygiene_enabled | bool",
         "_tmp_hygiene_nr_inodes | string | length > 0",
     ]
     show = derive["block"][0]["ansible.builtin.command"]["argv"]
@@ -778,17 +778,17 @@ def test_unparseable_inode_output_fails_loudly(stubs: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Short-age pass for leaky application folders (tmp_hygiene_short_age_paths)
+# Short-age pass for leaky application folders (workstation_tmp_hygiene_short_age_paths)
 # ---------------------------------------------------------------------------
 
 SHORT_AGE_PATH_RE = r"^/tmp/[A-Za-z0-9_.-]{3,}[^ /]*$"
 
 
 def test_short_age_defaults_target_chromium_scoped_dirs_hourly() -> None:
-    assert DEFAULTS["tmp_hygiene_short_age_paths"] == ["/tmp/scoped_dir*"]
-    assert DEFAULTS["tmp_hygiene_short_age"] == "6h"
-    assert DEFAULTS["tmp_hygiene_short_age_interval"] == "1h"
-    config = DEFAULTS["tmp_hygiene_short_age_config_path"]
+    assert DEFAULTS["workstation_tmp_hygiene_short_age_paths"] == ["/tmp/scoped_dir*"]
+    assert DEFAULTS["workstation_tmp_hygiene_short_age"] == "6h"
+    assert DEFAULTS["workstation_tmp_hygiene_short_age_interval"] == "1h"
+    config = DEFAULTS["workstation_tmp_hygiene_short_age_config_path"]
     # A glob line in tmpfiles.d would exempt the matching folders from the /tmp
     # age rule, so their emptied shells would never be removed.
     assert not config.startswith(("/etc/tmpfiles.d/", "/usr/lib/tmpfiles.d/", "/run/tmpfiles.d/"))
@@ -801,8 +801,8 @@ def test_short_age_paths_are_validated_with_a_literal_prefix() -> None:
     check = next(t for t in block if "ansible.builtin.assert" in t)
     text = "\n".join(check["ansible.builtin.assert"]["that"])
     assert f"reject('match', '{SHORT_AGE_PATH_RE}')" in text
-    assert "tmp_hygiene_short_age is match('^[1-9][0-9]*(m|h|d|w)$')" in text
-    assert "tmp_hygiene_short_age_interval is match('^[1-9][0-9]*(min|m|h|d)$')" in text
+    assert "workstation_tmp_hygiene_short_age is match('^[1-9][0-9]*(m|h|d|w)$')" in text
+    assert "workstation_tmp_hygiene_short_age_interval is match('^[1-9][0-9]*(min|m|h|d)$')" in text
     # Ansible's `match` test anchors at the start like re.match.
     for good in ("/tmp/scoped_dir*", "/tmp/.org.chromium.Chromium.*", "/tmp/my-tool-cache"):
         assert re.match(SHORT_AGE_PATH_RE, good), good
@@ -817,8 +817,8 @@ def test_short_age_config_only_ages_the_listed_folders() -> None:
     rules = _rules(
         _render(
             "curiosity-tmp-short-age.tmpfiles.conf.j2",
-            tmp_hygiene_short_age="2h",
-            tmp_hygiene_short_age_paths=["/tmp/scoped_dir*", "/tmp/.org.chromium.Chromium.*"],
+            workstation_tmp_hygiene_short_age="2h",
+            workstation_tmp_hygiene_short_age_paths=["/tmp/scoped_dir*", "/tmp/.org.chromium.Chromium.*"],
         )
     )
     assert rules == [
@@ -855,8 +855,8 @@ def test_short_age_pass_is_gated_and_retired_and_its_handler_exists() -> None:
     by_name = {task["name"]: task for task in tasks}
     apply = by_name["Apply the /tmp short-age pass"]
     assert apply["when"] == [
-        "tmp_hygiene_enabled | bool",
-        "tmp_hygiene_short_age_paths | length > 0",
+        "workstation_tmp_hygiene_enabled | bool",
+        "workstation_tmp_hygiene_short_age_paths | length > 0",
     ]
     timer = next(
         t
@@ -866,10 +866,10 @@ def test_short_age_pass_is_gated_and_retired_and_its_handler_exists() -> None:
     )
     assert timer["notify"] == "Restart curiosity tmp-short-age timer"
     retire = by_name["Retire the /tmp short-age pass when it is not wanted"]
-    assert "tmp_hygiene_short_age_paths | length > 0" in retire["when"]
+    assert "workstation_tmp_hygiene_short_age_paths | length > 0" in retire["when"]
     removed = next(t for t in retire["block"] if "ansible.builtin.file" in t)
     assert removed["ansible.builtin.file"]["state"] == "absent"
-    assert "{{ tmp_hygiene_short_age_config_path }}" in removed["loop"]
+    assert "{{ workstation_tmp_hygiene_short_age_config_path }}" in removed["loop"]
     handlers = yaml.safe_load(HANDLERS.read_text())
     assert any(h["name"] == "Restart curiosity tmp-short-age timer" for h in handlers)
 
@@ -903,8 +903,8 @@ def test_short_age_pass_empties_only_old_unlocked_folders(tmp_path: Path) -> Non
     config.write_text(
         _render(
             "curiosity-tmp-short-age.tmpfiles.conf.j2",
-            tmp_hygiene_short_age="2s",
-            tmp_hygiene_short_age_paths=[f"{root}/scoped_dir*"],
+            workstation_tmp_hygiene_short_age="2s",
+            workstation_tmp_hygiene_short_age_paths=[f"{root}/scoped_dir*"],
         )
     )
     # A process that holds a BSD lock on an entry keeps it from being aged.

@@ -1,7 +1,7 @@
 """Jellyfin Desktop (Flathub) and the Jellyfin (web) menu entry (catalog#157).
 
 The role installs Flatpak, the Flathub system remote and
-org.jellyfin.JellyfinDesktop only when jellyfin_desktop_enabled is true,
+org.jellyfin.JellyfinDesktop only when workstation_jellyfin_desktop_enabled is true,
 refuses an install whose ref or origin is not Flathub's, writes a "Jellyfin
 (web)" menu entry that only runs xdg-open, adds both entries to the Openbox
 menu, updates Flatpak beside `snap refresh`, and installs a healthcheck helper
@@ -28,17 +28,17 @@ UPDATES = yaml.safe_load((ROLE / "tasks/system-updates.yml").read_text())
 OPENBOX = yaml.safe_load((ROLE / "tasks/minimal-desktop-openbox.yml").read_text())
 MENU = (ROLE / "templates/minimal-desktop-menu.xml.j2").read_text()
 
-APP = DEFAULTS["jellyfin_desktop_flatpak_id"]
-REF = DEFAULTS["jellyfin_desktop_flatpak_ref"]
+APP = DEFAULTS["workstation_jellyfin_desktop_flatpak_id"]
+REF = DEFAULTS["workstation_jellyfin_desktop_flatpak_ref"]
 REMOTE = DEFAULTS["workstation_flatpak_flathub_remote"]
 WEB_URL = "http://media.example.test"
-WEB_ENTRY = DEFAULTS["jellyfin_web_desktop_entry"]
+WEB_ENTRY = DEFAULTS["workstation_jellyfin_web_desktop_entry"]
 VARS = {
-    "jellyfin_desktop_flatpak_id": APP,
-    "jellyfin_desktop_flatpak_ref": REF,
+    "workstation_jellyfin_desktop_flatpak_id": APP,
+    "workstation_jellyfin_desktop_flatpak_ref": REF,
     "workstation_flatpak_flathub_remote": REMOTE,
-    "jellyfin_web_url": WEB_URL,
-    "jellyfin_web_desktop_entry": WEB_ENTRY,
+    "workstation_jellyfin_web_url": WEB_URL,
+    "workstation_jellyfin_web_desktop_entry": WEB_ENTRY,
 }
 
 INFO = f"""
@@ -74,19 +74,19 @@ def _render(text: str, **variables) -> str:
 
 
 def test_defaults_are_off_and_pin_the_flathub_app() -> None:
-    assert DEFAULTS["jellyfin_desktop_enabled"] is False
+    assert DEFAULTS["workstation_jellyfin_desktop_enabled"] is False
     assert APP == "org.jellyfin.JellyfinDesktop"
     assert REF == "app/org.jellyfin.JellyfinDesktop/x86_64/stable"
     assert REMOTE == "flathub"
     assert DEFAULTS["workstation_flatpak_flathub_url"] == "https://dl.flathub.org/repo/flathub.flatpakrepo"
-    assert DEFAULTS["jellyfin_web_url"] == ""
+    assert DEFAULTS["workstation_jellyfin_web_url"] == ""
 
 
 def _url_accepted(url: object) -> bool:
     task = _task(INSTALL, "Require a Jellyfin web address")
     env = _environment()
     return all(
-        env.from_string("{{ " + cond + " }}").render(jellyfin_web_url=url) == "True"
+        env.from_string("{{ " + cond + " }}").render(workstation_jellyfin_web_url=url) == "True"
         for cond in task["ansible.builtin.assert"]["that"]
     )
 
@@ -100,7 +100,7 @@ def test_web_address_is_required_when_enabled() -> None:
 
 def test_application_contract_names_its_flag_and_helper() -> None:
     contract = DEFAULTS["workstation_application_contracts"]["jellyfin_desktop"]
-    assert contract["enabled_when"] == "jellyfin_desktop_enabled"
+    assert contract["enabled_when"] == "workstation_jellyfin_desktop_enabled"
     assert contract["healthcheck"] == ["/usr/local/sbin/curiosity-jellyfin-desktop-check"]
     assert contract["installer"] == "flathub"
 
@@ -111,7 +111,7 @@ def test_include_is_gated_like_the_other_desktop_apps() -> None:
     assert include["when"] == [
         "'desktop' in _workstation_capabilities_active",
         "workstation_profile == 'desktop'",
-        "jellyfin_desktop_enabled | default(false) | bool",
+        "workstation_jellyfin_desktop_enabled | default(false) | bool",
         "ansible_architecture == 'x86_64'",
         "workstation_update_install_allowed | default(true)",
     ]
@@ -135,7 +135,7 @@ def test_flathub_remote_and_app_are_system_wide() -> None:
     assert _task(FLATPAK, "Install Flatpak")["ansible.builtin.apt"]["name"] == "flatpak"
     app = _task(INSTALL, "Install Jellyfin Desktop from Flathub")["community.general.flatpak"]
     assert app == {
-        "name": "{{ jellyfin_desktop_flatpak_id }}",
+        "name": "{{ workstation_jellyfin_desktop_flatpak_id }}",
         "remote": "{{ workstation_flatpak_flathub_remote }}",
         "method": "system",
         "state": "present",
@@ -187,14 +187,14 @@ def test_web_entry_only_opens_the_ziti_url() -> None:
 
 def test_web_entry_is_removed_when_jellyfin_is_off() -> None:
     task = _task(MANAGED, "Remove the Jellyfin (web) menu entry when Jellyfin is not enabled")
-    assert task["ansible.builtin.file"] == {"path": "{{ jellyfin_web_desktop_entry }}", "state": "absent"}
+    assert task["ansible.builtin.file"] == {"path": "{{ workstation_jellyfin_web_desktop_entry }}", "state": "absent"}
     assert task["when"][0] == "'desktop' in _workstation_capabilities_active"
     env = _environment()
 
     def removes(enabled: bool, arch: str = "x86_64", profile: str = "desktop") -> bool:
         cond = "{{ " + " and ".join("(" + " ".join(c.split()) + ")" for c in task["when"]) + " }}"
         rendered = env.from_string(cond).render(
-            jellyfin_desktop_enabled=enabled, ansible_architecture=arch, workstation_profile=profile,
+            workstation_jellyfin_desktop_enabled=enabled, ansible_architecture=arch, workstation_profile=profile,
             _workstation_capabilities_active=["desktop"],
         )
         return rendered == "True"
@@ -212,7 +212,7 @@ def test_no_browser_policy_is_written() -> None:
 
 
 def _menu_items(enabled: bool, arch: str = "x86_64") -> dict[str, str]:
-    root = ET.fromstring(_render(MENU, jellyfin_desktop_enabled=enabled, ansible_architecture=arch))
+    root = ET.fromstring(_render(MENU, workstation_jellyfin_desktop_enabled=enabled, ansible_architecture=arch))
     ns = {"o": "http://openbox.org/3.4/menu"}
     apps = root.find("o:menu[@id='apps-menu']", ns)
     return {item.get("label"): item.find(".//o:command", ns).text for item in apps.findall("o:item", ns)}

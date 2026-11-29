@@ -254,7 +254,7 @@ fn profiles(out: &mut Out, roles: &[Role], annotations: &Annotations) {
             out.push(format!("  - {}: {}", code(&value), cell(text)));
         }
     }
-    if let Some(table) = role.defaults.get("hardware_profiles") {
+    if let Some(table) = role.defaults.get("workstation_hardware_profiles") {
         let empty = serde_norway::Mapping::new();
         let profiles = match &table.value {
             Value::Mapping(mapping) => mapping,
@@ -262,19 +262,19 @@ fn profiles(out: &mut Out, roles: &[Role], annotations: &Annotations) {
         };
         let default = role
             .defaults
-            .get("hardware_profile")
-            .map(|selector| show_default("hardware_profile", &selector.value))
+            .get("workstation_hardware_profile")
+            .map(|selector| show_default("workstation_hardware_profile", &selector.value))
             .unwrap_or_else(|| "unset".to_owned());
         let names: Vec<String> = profiles
             .keys()
             .map(|key| code(&yaml::display(key)))
             .collect();
         out.push(format!(
-            "- `hardware_profile` (default {default}): {}.",
+            "- `workstation_hardware_profile` (default {default}): {}.",
             names.join(", ")
         ));
         out.push("");
-        out.push("Settings each hardware profile defines in `hardware_profiles` (names only):");
+        out.push("Settings each hardware profile defines in `workstation_hardware_profiles` (names only):");
         out.push("");
         out.push("| Hardware profile | Description | Settings |");
         out.push("| --- | --- | --- |");
@@ -403,7 +403,9 @@ fn variables(out: &mut Out, roles: &[Role], annotations: &Annotations) {
                     .cloned()
                     .map(Value::Sequence)
             });
-            if variable.name == "hardware_profile" && values.as_ref().is_none_or(yaml::is_unset) {
+            if variable.name == "workstation_hardware_profile"
+                && values.as_ref().is_none_or(yaml::is_unset)
+            {
                 values = hardware_profile_names(role).or(values);
             }
             let mut description = summarize(&variable.description);
@@ -431,11 +433,11 @@ fn variables(out: &mut Out, roles: &[Role], annotations: &Annotations) {
     }
 }
 
-/// The entries of `hardware_profiles`, the valid values of `hardware_profile`.
+/// The entries of `workstation_hardware_profiles`, the valid values of `workstation_hardware_profile`.
 fn hardware_profile_names(role: &Role) -> Option<Value> {
     match role
         .defaults
-        .get("hardware_profiles")
+        .get("workstation_hardware_profiles")
         .map(|table| &table.value)
     {
         Some(Value::Mapping(table)) => Some(Value::Sequence(table.keys().cloned().collect())),
@@ -455,8 +457,11 @@ mod tests {
     fn defaults_are_summarised_and_redacted() {
         assert_eq!(show_default("x", &value("{a: 1, b: 2}")), "mapping, 2 keys");
         assert_eq!(show_default("x", &value("{a: 1}")), "mapping, 1 key");
-        assert_eq!(show_default("wifi_psk", &value("hunter2")), "(redacted)");
-        assert_eq!(show_default("wifi_psk", &value("''")), "`\"\"`");
+        assert_eq!(
+            show_default("workstation_wifi_psk", &value("hunter2")),
+            "(redacted)"
+        );
+        assert_eq!(show_default("workstation_wifi_psk", &value("''")), "`\"\"`");
         assert_eq!(show_default("x", &value("true")), "`true`");
         assert_eq!(show_default("x", &value("null")), "`null`");
         assert_eq!(show_default("x", &value("[a, b]")), "`[\"a\", \"b\"]`");

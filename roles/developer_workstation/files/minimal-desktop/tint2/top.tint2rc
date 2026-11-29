@@ -3,7 +3,7 @@
 #
 # Layout "top": 36px top bar with launcher, multi-desktop task list, system
 # tray, PulseAudio volume executor, clock and a "Screens off" button. Select it with
-# minimal_desktop_tint2_layout or a per-user tint2_layout. Every *_background_id
+# workstation_minimal_desktop_tint2_layout or a per-user tint2_layout. Every *_background_id
 # below refers to a background block that is defined EARLIER in this file;
 # tint2 17 crashes on an undefined id.
 #

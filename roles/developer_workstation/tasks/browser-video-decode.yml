@@ -37,7 +37,7 @@
     name: intel-media-va-driver-non-free
     state: present
   when:
-    - developer_workstation_intel_media_non_free | bool
+    - workstation_intel_media_non_free | bool
     - _browser_video_intel_gpu.rc == 0
 
 - name: Check for Google Chrome
@@ -50,14 +50,14 @@
     src: /usr/share/applications/google-chrome.desktop
   register: _browser_video_desktop
   when:
-    - developer_workstation_browser_hw_video_decode | bool
+    - workstation_browser_hw_video_decode | bool
     - _browser_video_chrome.stat.exists
     - _browser_video_intel_gpu.rc == 0
   failed_when: false
 
 - name: Install the Chrome hardware video decode wrappers
   when:
-    - developer_workstation_browser_hw_video_decode | bool
+    - workstation_browser_hw_video_decode | bool
     - _browser_video_chrome.stat.exists
     - _browser_video_intel_gpu.rc == 0
   block:
@@ -71,7 +71,7 @@
           #!/bin/sh
           # Managed by Ansible (catalog#144). Starts Google Chrome with VA-API
           # video decode enabled; the package's own launcher does the rest.
-          exec /opt/google/chrome/google-chrome --enable-features={{ developer_workstation_browser_hw_decode_features | join(',') }} "$@"
+          exec /opt/google/chrome/google-chrome --enable-features={{ workstation_browser_hw_decode_features | join(',') }} "$@"
       loop:
         - google-chrome
         - google-chrome-stable
@@ -112,4 +112,4 @@
     executable: /bin/bash
   register: _browser_video_removed
   changed_when: "'removed ' in _browser_video_removed.stdout"
-  when: not (developer_workstation_browser_hw_video_decode | bool)
+  when: not (workstation_browser_hw_video_decode | bool)

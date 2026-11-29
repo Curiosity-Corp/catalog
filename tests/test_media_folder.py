@@ -1,7 +1,7 @@
 """The Media folder: the media server launchers in one folder (catalog#158).
 
-With media_folder_enabled the role writes one xdg-open launcher per
-media_folder_web_entries entry, shows them (and Jellyfin Desktop, when it is
+With workstation_media_folder_enabled the role writes one xdg-open launcher per
+workstation_media_folder_web_entries entry, shows them (and Jellyfin Desktop, when it is
 enabled) in a "Media" submenu of the Openbox Applications menu and, where
 GNOME Shell is installed, in a GNOME app-grid folder declared as a system dconf
 default. The read-back helper is exercised here against real rendered files and
@@ -26,7 +26,7 @@ MAIN = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
 MENU = (ROLE / "templates/minimal-desktop-menu.xml.j2").read_text()
 NS = {"o": "http://openbox.org/3.4/menu"}
 DOMAIN = "media.example.test"
-APP = DEFAULTS["jellyfin_desktop_flatpak_id"]
+APP = DEFAULTS["workstation_jellyfin_desktop_flatpak_id"]
 
 
 def _task(name: str) -> dict:
@@ -47,19 +47,19 @@ def _environment() -> jinja2.Environment:
 def _entries(domain: str = DOMAIN) -> list[dict]:
     env = _environment()
     return [
-        {**entry, "url": env.from_string(entry["url"]).render(media_folder_web_domain=domain)}
-        for entry in DEFAULTS["media_folder_web_entries"]
+        {**entry, "url": env.from_string(entry["url"]).render(workstation_media_folder_web_domain=domain)}
+        for entry in DEFAULTS["workstation_media_folder_web_entries"]
     ]
 
 
 def _vars(**overrides) -> dict:
     base = {
-        "media_folder_enabled": True,
-        "media_folder_name": DEFAULTS["media_folder_name"],
-        "media_folder_web_entries": _entries(),
-        "jellyfin_desktop_enabled": True,
-        "jellyfin_desktop_flatpak_id": APP,
-        "jellyfin_web_url": "http://jellyfin.example.test",
+        "workstation_media_folder_enabled": True,
+        "workstation_media_folder_name": DEFAULTS["workstation_media_folder_name"],
+        "workstation_media_folder_web_entries": _entries(),
+        "workstation_jellyfin_desktop_enabled": True,
+        "workstation_jellyfin_desktop_flatpak_id": APP,
+        "workstation_jellyfin_web_url": "http://jellyfin.example.test",
         "ansible_architecture": "x86_64",
     }
     return {**base, **overrides}
@@ -70,9 +70,9 @@ def _render(text: str, **variables) -> str:
 
 
 def test_defaults_are_off_and_carry_no_site_domain() -> None:
-    assert DEFAULTS["media_folder_enabled"] is False
-    assert DEFAULTS["media_folder_name"] == "Media"
-    assert DEFAULTS["media_folder_web_domain"] == ""
+    assert DEFAULTS["workstation_media_folder_enabled"] is False
+    assert DEFAULTS["workstation_media_folder_name"] == "Media"
+    assert DEFAULTS["workstation_media_folder_web_domain"] == ""
 
 
 def test_default_entries_use_the_viewer_guide_names() -> None:
@@ -154,7 +154,7 @@ def test_folder_apps_hold_jellyfin_and_the_web_entries() -> None:
 
 
 def test_folder_off_declares_nothing_so_stale_launchers_go() -> None:
-    facts = _facts(**_vars(media_folder_enabled=False))
+    facts = _facts(**_vars(workstation_media_folder_enabled=False))
     assert facts["_media_folder_launchers"] == []
     assert facts["_media_folder_apps"] == []
     removal = _task("Remove Media launchers that are no longer declared")
@@ -162,7 +162,7 @@ def test_folder_off_declares_nothing_so_stale_launchers_go() -> None:
         removal["loop"],
         _media_folder_found={"files": [{"path": "/apps/curiosity-media-watch.desktop"}]},
         _media_folder_launchers=[],
-        media_folder_desktop_dir="/apps",
+        workstation_media_folder_desktop_dir="/apps",
     )
     assert "curiosity-media-watch.desktop" in stale
 
@@ -173,7 +173,7 @@ def test_declared_launchers_are_kept() -> None:
         removal["loop"],
         _media_folder_found={"files": [{"path": "/apps/curiosity-media-watch.desktop"}, {"path": "/apps/curiosity-media-old.desktop"}]},
         _media_folder_launchers=["curiosity-media-watch.desktop"],
-        media_folder_desktop_dir="/apps",
+        workstation_media_folder_desktop_dir="/apps",
     )
     assert "old" in kept and "watch" not in kept
 
@@ -212,11 +212,11 @@ def test_openbox_media_submenu_holds_only_the_media_entries() -> None:
 
 
 def test_openbox_media_submenu_without_jellyfin() -> None:
-    assert [label for label, _ in _media_items(jellyfin_desktop_enabled=False)] == ["Watch", "Request", "Books", "Music"]
+    assert [label for label, _ in _media_items(workstation_jellyfin_desktop_enabled=False)] == ["Watch", "Request", "Books", "Music"]
 
 
 def test_openbox_menu_without_the_folder_keeps_the_jellyfin_block() -> None:
-    apps = _apps_menu(media_folder_enabled=False)
+    apps = _apps_menu(workstation_media_folder_enabled=False)
     assert apps.find("o:menu[@id='media-menu']", NS) is None
     assert {"Jellyfin Desktop", "Jellyfin (web)"} <= {i.get("label") for i in apps.findall("o:item", NS)}
 
@@ -244,14 +244,14 @@ def _helper(tmp_path: Path, *, jellyfin: bool = True, gnome: bool = True, missin
     home = tmp_path / "home"
     for d in (apps, exports, home / ".config/openbox"):
         d.mkdir(parents=True)
-    variables = _vars(jellyfin_desktop_enabled=jellyfin)
+    variables = _vars(workstation_jellyfin_desktop_enabled=jellyfin)
     facts = _facts(**variables)
     if jellyfin:
         (exports / f"{APP}.desktop").write_text("")
     for entry in facts["_media_folder_web"]:
         if entry["id"] != missing:
             (apps / f"curiosity-media-{entry['id']}.desktop").write_text("")
-    menu_xml = _render(MENU, **_vars(media_folder_enabled=menu, jellyfin_desktop_enabled=jellyfin))
+    menu_xml = _render(MENU, **_vars(workstation_media_folder_enabled=menu, workstation_jellyfin_desktop_enabled=jellyfin))
     (home / ".config/openbox/menu.xml").write_text(menu_xml)
     dconf = tmp_path / "50-media"
     dconf.write_text(_render(_task("Declare the GNOME app-grid Media folder")["ansible.builtin.copy"]["content"], **facts))
@@ -265,12 +265,12 @@ def _helper(tmp_path: Path, *, jellyfin: bool = True, gnome: bool = True, missin
         content,
         **{
             **facts,
-            "media_folder_flatpak_exports": str(exports),
-            "media_folder_desktop_dir": str(apps),
-            "media_folder_dconf_file": str(dconf),
+            "workstation_media_folder_flatpak_exports": str(exports),
+            "workstation_media_folder_desktop_dir": str(apps),
+            "workstation_media_folder_dconf_file": str(dconf),
             "_media_folder_gnome_shell": {"stat": {"exists": gnome}},
-            "minimal_desktop_enabled": True,
-            "dev_users": [{"name": "u", "home": str(home)}],
+            "workstation_minimal_desktop_enabled": True,
+            "workstation_dev_users": [{"name": "u", "home": str(home)}],
         },
     )
     helper = tmp_path / "check.sh"

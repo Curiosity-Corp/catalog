@@ -6,8 +6,8 @@
 # terminal. Replaces GNOME/GDM with Openbox/LightDM, picom compositor,
 # tint2 panel, dunst notifications, and rofi launcher.
 #
-# Enable with: -e minimal_desktop_enabled=true
-# Mutually exclusive with display_config_enabled (GDM/GNOME).
+# Enable with: -e workstation_minimal_desktop_enabled=true
+# Mutually exclusive with workstation_display_config_enabled (GDM/GNOME).
 # =============================================================================
 
 - name: Install minimal desktop packages
@@ -60,7 +60,7 @@
     file: minimal-desktop-openbox.yml
     apply:
       tags: [minimal-desktop, openbox]
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"
@@ -81,7 +81,7 @@
   tags: [minimal-desktop, locking, focuspass]
   when:
     - workstation_profile != 'byod-kiosk'
-    - focuspass_screenlock_enabled | default(false) | bool
+    - workstation_focuspass_screenlock_enabled | default(false) | bool
 
 - name: Install optional FocusPass screen lock package
   ansible.builtin.include_tasks:
@@ -91,7 +91,7 @@
   tags: [minimal-desktop, locking, focuspass]
   when:
     - workstation_profile != 'byod-kiosk'
-    - focuspass_screenlock_enabled | default(false) | bool
+    - workstation_focuspass_screenlock_enabled | default(false) | bool
     # Check mode validates inputs above but skips downloading/installing.
     - not ansible_check_mode
 
@@ -100,7 +100,7 @@
     file: minimal-desktop-picom.yml
     apply:
       tags: [minimal-desktop, picom]
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"
@@ -129,7 +129,7 @@
     file: minimal-desktop-display-scale.yml
     apply:
       tags: [minimal-desktop, display]
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"
@@ -140,7 +140,7 @@
     file: minimal-desktop-tint2.yml
     apply:
       tags: [minimal-desktop, tint2]
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"
@@ -151,7 +151,7 @@
     file: minimal-desktop-xdg-autostart.yml
     apply:
       tags: [minimal-desktop, openbox, xdg-autostart]
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"
@@ -163,7 +163,7 @@
     file: minimal-desktop-dunst.yml
     apply:
       tags: [minimal-desktop, dunst]
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"
@@ -174,7 +174,7 @@
     file: minimal-desktop-rofi.yml
     apply:
       tags: [minimal-desktop, rofi]
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"
@@ -192,7 +192,7 @@
     file: minimal-desktop-gtk-theme.yml
     apply:
       tags: [minimal-desktop, gtk]
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"
@@ -203,9 +203,9 @@
     file: minimal-desktop-firefox.yml
     apply:
       tags: [minimal-desktop, firefox]
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"
   tags: [minimal-desktop, firefox]
-  when: minimal_desktop_firefox_tweaks | default(true)
+  when: workstation_minimal_desktop_firefox_tweaks | default(true)

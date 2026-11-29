@@ -10,7 +10,7 @@ The collection does not send usage data, crash reports, host inventories or
 identifiers to the maintainers or anyone else. There is no telemetry switch
 because there is no telemetry. `tests/test_telemetry_policy.py` checks that the
 role's defaults contain no telemetry or analytics variable and that the only
-outbound alert hook is the empty-by-default `failed_sweep_webhook_url`.
+outbound alert hook is the empty-by-default `workstation_failed_sweep_webhook_url`.
 
 This page covers the collection's own code. Third-party software the role
 installs follows its vendors' policies: for example the StreamStack tooling
@@ -41,7 +41,7 @@ Local records stay on the machine. The update run manifest and snapshots live un
 `/var/lib/curiosity/workstation-updates/` (variable `workstation_update_state_dir`).
 They describe versions and results for that host and are never uploaded by the role.
 
-The optional `failed_sweep_webhook_url` sends a failed-unit alert to an
+The optional `workstation_failed_sweep_webhook_url` sends a failed-unit alert to an
 endpoint the operator chooses. It is empty by default, and the operator owns that
 endpoint.
 

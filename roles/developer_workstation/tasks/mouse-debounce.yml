@@ -6,7 +6,7 @@
 # presses arriving 3-150 ms after a release (median 22 ms), i.e. phantom double
 # clicks and drags that let go.
 #
-# developer_workstation_mouse_debounce_ms (0 = off, the default; a hardware
+# workstation_mouse_debounce_ms (0 = off, the default; a hardware
 # profile's `mouse_debounce_ms` sets it) installs:
 #   * /usr/local/sbin/curiosity-mouse-debounce: a python3-evdev filter that grabs
 #     the mouse's event node and re-emits it through a uinput clone, holding each
@@ -15,7 +15,7 @@
 #   * curiosity-mouse-debounce@.service: a hardened template unit, one instance
 #     per event node, bound to the node's .device unit so it stops on unplug;
 #   * 90-curiosity-mouse-debounce.rules: starts an instance (SYSTEMD_WANTS) for
-#     each entry of developer_workstation_mouse_debounce_devices when it appears,
+#     each entry of workstation_mouse_debounce_devices when it appears,
 #     so hot-plug and replug need no help from the role;
 #   * modules-load.d/curiosity-mouse-debounce.conf: /dev/uinput exists at boot.
 # The mouse keeps working on its own if the service is stopped: the kernel
@@ -30,28 +30,28 @@
 - name: Validate the mouse debounce window
   ansible.builtin.assert:
     that:
-      - developer_workstation_mouse_debounce_ms | string is match('^[0-9]+$')
-      - developer_workstation_mouse_debounce_ms | int >= 0
-      - developer_workstation_mouse_debounce_ms | int <= 1000
+      - workstation_mouse_debounce_ms | string is match('^[0-9]+$')
+      - workstation_mouse_debounce_ms | int >= 0
+      - workstation_mouse_debounce_ms | int <= 1000
     fail_msg: >-
-      developer_workstation_mouse_debounce_ms must be a whole number of
-      milliseconds from 0 (off) to 1000, got '{{ developer_workstation_mouse_debounce_ms }}'.
+      workstation_mouse_debounce_ms must be a whole number of
+      milliseconds from 0 (off) to 1000, got '{{ workstation_mouse_debounce_ms }}'.
 
 - name: Install the mouse debounce
-  when: developer_workstation_mouse_debounce_ms | int > 0
+  when: workstation_mouse_debounce_ms | int > 0
   block:
     - name: Validate the mouse debounce buttons and devices
       ansible.builtin.assert:
         that:
-          - developer_workstation_mouse_debounce_buttons is sequence
-          - developer_workstation_mouse_debounce_buttons is not string
-          - developer_workstation_mouse_debounce_buttons | length > 0
-          - developer_workstation_mouse_debounce_buttons | map('string') | select('match', '^(BTN_[A-Z0-9_]+|KEY_[A-Z0-9_]+|[0-9]+)$') | list | length == developer_workstation_mouse_debounce_buttons | length
-          - developer_workstation_mouse_debounce_devices is sequence
-          - developer_workstation_mouse_debounce_devices is not string
-          - developer_workstation_mouse_debounce_devices | length > 0
-          - developer_workstation_mouse_debounce_devices | map(attribute='name') | map('string') | select('match', '^[A-Za-z0-9][A-Za-z0-9 ._+()/:-]*$') | list | length == developer_workstation_mouse_debounce_devices | length
-          - developer_workstation_mouse_debounce_devices | map(attribute='vendor', default='') | map('string') | select('match', '^([0-9a-fA-F]{4})?$') | list | length == developer_workstation_mouse_debounce_devices | length
+          - workstation_mouse_debounce_buttons is sequence
+          - workstation_mouse_debounce_buttons is not string
+          - workstation_mouse_debounce_buttons | length > 0
+          - workstation_mouse_debounce_buttons | map('string') | select('match', '^(BTN_[A-Z0-9_]+|KEY_[A-Z0-9_]+|[0-9]+)$') | list | length == workstation_mouse_debounce_buttons | length
+          - workstation_mouse_debounce_devices is sequence
+          - workstation_mouse_debounce_devices is not string
+          - workstation_mouse_debounce_devices | length > 0
+          - workstation_mouse_debounce_devices | map(attribute='name') | map('string') | select('match', '^[A-Za-z0-9][A-Za-z0-9 ._+()/:-]*$') | list | length == workstation_mouse_debounce_devices | length
+          - workstation_mouse_debounce_devices | map(attribute='vendor', default='') | map('string') | select('match', '^([0-9a-fA-F]{4})?$') | list | length == workstation_mouse_debounce_devices | length
         fail_msg: >-
           mouse debounce buttons must be evdev names (BTN_LEFT) or numbers, and
           each device needs a plain `name` (letters, digits, spaces and . _ + ( ) / : -;
@@ -109,7 +109,7 @@
         - Start the mouse debounce for the attached mice
 
 - name: Remove the mouse debounce when it is not configured
-  when: developer_workstation_mouse_debounce_ms | int == 0
+  when: workstation_mouse_debounce_ms | int == 0
   block:
     - name: Look for a previously installed mouse debounce unit
       ansible.builtin.stat:

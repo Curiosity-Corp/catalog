@@ -39,15 +39,15 @@
 
 - name: Download authd archive signing key
   ansible.builtin.get_url:
-    url: "{{ authd_archive_key_url }}"
-    dest: "{{ authd_archive_key_asc_path }}"
+    url: "{{ workstation_authd_archive_key_url }}"
+    dest: "{{ workstation_authd_archive_key_asc_path }}"
     mode: "0644"
     force: true
   register: _authd_archive_key_download
 
 - name: Check authd keyring presence
   ansible.builtin.stat:
-    path: "{{ authd_archive_keyring_path }}"
+    path: "{{ workstation_authd_archive_keyring_path }}"
   register: _authd_archive_keyring
 
 - name: Dearmor authd archive signing key
@@ -57,8 +57,8 @@
       - --dearmor
       - --yes
       - --output
-      - "{{ authd_archive_keyring_path }}"
-      - "{{ authd_archive_key_asc_path }}"
+      - "{{ workstation_authd_archive_keyring_path }}"
+      - "{{ workstation_authd_archive_key_asc_path }}"
   when: _authd_archive_key_download.changed or not _authd_archive_keyring.stat.exists
   changed_when: true
 
@@ -66,9 +66,9 @@
   ansible.builtin.apt_repository:
     repo: >-
       deb [arch={{ ansible_architecture | replace('x86_64', 'amd64') }}
-      signed-by={{ authd_archive_keyring_path }}]
-      {{ authd_archive_repo_url }}
-      {{ authd_archive_distribution }}
+      signed-by={{ workstation_authd_archive_keyring_path }}]
+      {{ workstation_authd_archive_repo_url }}
+      {{ workstation_authd_archive_distribution }}
       main
     filename: ubuntu-enterprise-desktop-authd
     state: present

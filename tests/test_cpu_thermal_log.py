@@ -21,8 +21,8 @@ SCRIPT = ROLE / "files/curiosity-thermal-log"
 UNIT = ROLE / "templates/curiosity-thermal-log.service.j2"
 TASKS = ROLE / "tasks/cpu-thermal-guard.yml"
 DEFAULTS = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-PROFILES = DEFAULTS["hardware_profiles"]
-VARIABLE = "developer_workstation_cpu_thermal_log"
+PROFILES = DEFAULTS["workstation_hardware_profiles"]
+VARIABLE = "workstation_cpu_thermal_log"
 
 
 def _load_module():
@@ -92,7 +92,7 @@ def _derived(profile: str) -> str:
     env = jinja2.Environment()
     env.filters["bool"] = lambda value: str(value).strip().lower() in {"true", "yes", "on", "1"}
     return env.from_string(DEFAULTS[VARIABLE]).render(
-        hardware_profiles=PROFILES, hardware_profile=profile
+        workstation_hardware_profiles=PROFILES, workstation_hardware_profile=profile
     ).strip()
 
 

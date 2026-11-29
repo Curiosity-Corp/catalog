@@ -5,7 +5,7 @@
 # Free equivalent of "is this machine covered": ubuntu-security-status runs
 # weekly, logs to syslog, and records a JSON observation next to the update
 # manifest for fleet collection. Report-only — this never runs `pro attach`
-# (the only attach path stays behind the ubuntu_pro_token gate in
+# (the only attach path stays behind the workstation_ubuntu_pro_token gate in
 # maintenance.yml) and never enables ESM services.
 # =============================================================================
 

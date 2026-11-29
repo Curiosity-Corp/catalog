@@ -44,9 +44,9 @@ def _content(name: str) -> str:
 
 
 def test_defaults_poll_every_fifteen_minutes() -> None:
-    assert DEFAULTS["ansible_pull_poll_enabled"] is True
-    assert DEFAULTS["ansible_pull_poll_schedule"] == "*:0/15"
-    assert DEFAULTS["ansible_pull_state_dir"].startswith("/var/lib/")
+    assert DEFAULTS["workstation_ansible_pull_poll_enabled"] is True
+    assert DEFAULTS["workstation_ansible_pull_poll_schedule"] == "*:0/15"
+    assert DEFAULTS["workstation_ansible_pull_state_dir"].startswith("/var/lib/")
 
 
 def test_poll_starts_the_baseline_unit_instead_of_converging_itself() -> None:
@@ -61,7 +61,7 @@ def test_poll_starts_the_baseline_unit_instead_of_converging_itself() -> None:
 
 def test_poll_timer_uses_the_schedule() -> None:
     timer = _content("Create ansible-pull poll timer")
-    assert "OnCalendar={{ ansible_pull_poll_schedule }}" in timer
+    assert "OnCalendar={{ workstation_ansible_pull_poll_schedule }}" in timer
     assert "WantedBy=timers.target" in timer
 
 
@@ -77,9 +77,9 @@ def test_poll_units_are_gated_and_retired() -> None:
         "Create ansible-pull poll timer",
         "Enable ansible-pull poll timer",
     ):
-        assert _task(name)["when"] == "ansible_pull_poll_enabled | bool"
+        assert _task(name)["when"] == "workstation_ansible_pull_poll_enabled | bool"
     removed = _task("Remove the retired ansible-pull poll units")
-    assert removed["when"] == "not (ansible_pull_poll_enabled | bool)"
+    assert removed["when"] == "not (workstation_ansible_pull_poll_enabled | bool)"
     assert set(removed["loop"]) == {"ansible-pull-poll.timer", "ansible-pull-poll.service"}
     stop = _task("Stop and disable the retired ansible-pull poll timer")["ansible.builtin.systemd"]
     assert stop["enabled"] is False and stop["state"] == "stopped"
@@ -151,21 +151,21 @@ def _render(tmp_path: Path, ring: str, **overrides: object) -> Path:
     env.filters["bool"] = _bool
     env.filters["quote"] = lambda v: shlex.quote(str(v))
     variables = {
-        "ansible_pull_repo": "https://example.invalid/catalog.git",
-        "ansible_pull_branch": "main",
-        "ansible_pull_playbook": "playbooks/site.yml",
-        "ansible_pull_dir": str(tmp_path / "checkout"),
-        "ansible_pull_extra_vars": "",
-        "ansible_pull_verify_commit": False,
-        "ansible_pull_state_dir": str(tmp_path / "state"),
-        "dev_user": "researcher",
-        "dev_user_home": "/home/researcher",
+        "workstation_ansible_pull_repo": "https://example.invalid/catalog.git",
+        "workstation_ansible_pull_branch": "main",
+        "workstation_ansible_pull_playbook": "playbooks/site.yml",
+        "workstation_ansible_pull_dir": str(tmp_path / "checkout"),
+        "workstation_ansible_pull_extra_vars": "",
+        "workstation_ansible_pull_verify_commit": False,
+        "workstation_ansible_pull_state_dir": str(tmp_path / "state"),
+        "workstation_dev_user": "researcher",
+        "workstation_dev_user_home": "/home/researcher",
         "workstation_profile": "desktop",
-        "hardware_profile": "generic",
+        "workstation_hardware_profile": "generic",
         "workstation_update_ring": ring,
         "workstation_update_ring_min_age_seconds": DEFAULTS["workstation_update_ring_min_age_seconds"],
-        "ansible_pull_credentials_file": DEFAULTS["ansible_pull_credentials_file"],
-        "ansible_pull_force_on_update_failure": DEFAULTS["ansible_pull_force_on_update_failure"],
+        "workstation_ansible_pull_credentials_file": DEFAULTS["workstation_ansible_pull_credentials_file"],
+        "workstation_ansible_pull_force_on_update_failure": DEFAULTS["workstation_ansible_pull_force_on_update_failure"],
         **overrides,
     }
     text = env.from_string(_content("Create ansible-pull wrapper")).render(**variables)
@@ -342,8 +342,8 @@ def test_unknown_argument_is_refused(host: Path) -> None:
 
 
 def test_credential_defaults_keep_a_public_repo_working() -> None:
-    assert DEFAULTS["ansible_pull_credentials_file"] == ""
-    assert DEFAULTS["ansible_pull_force_on_update_failure"] is False
+    assert DEFAULTS["workstation_ansible_pull_credentials_file"] == ""
+    assert DEFAULTS["workstation_ansible_pull_force_on_update_failure"] is False
 
 
 def test_credentials_are_checked_but_never_read_by_the_role() -> None:
@@ -358,7 +358,7 @@ def test_credentials_are_checked_but_never_read_by_the_role() -> None:
     for task in TASKS:
         assert "ansible.builtin.slurp" not in task
         copy = task.get("ansible.builtin.copy", {})
-        assert copy.get("dest") != "{{ ansible_pull_credentials_file }}"
+        assert copy.get("dest") != "{{ workstation_ansible_pull_credentials_file }}"
 
 
 def test_failed_fetch_never_reapplies_the_old_checkout(host: Path) -> None:
@@ -371,7 +371,7 @@ def test_failed_fetch_never_reapplies_the_old_checkout(host: Path) -> None:
 
 def test_force_on_update_failure_runs_the_known_checkout(host: Path) -> None:
     (host / "stub/fetch_rc").write_text("128\n")
-    result = _run(host, ansible_pull_force_on_update_failure=True)
+    result = _run(host, workstation_ansible_pull_force_on_update_failure=True)
     assert result.returncode == 0, result.stderr
     assert any(c.startswith("ansible-playbook ") for c in _calls(host))
     assert not any(c.startswith("ansible-pull ") for c in _calls(host))
@@ -379,7 +379,7 @@ def test_force_on_update_failure_runs_the_known_checkout(host: Path) -> None:
 
 @pytest.mark.parametrize("args", [(), ("--if-behind",)])
 def test_missing_credential_file_fails_before_git(host: Path, args: tuple[str, ...]) -> None:
-    result = _run(host, *args, ansible_pull_credentials_file=str(host / "absent"))
+    result = _run(host, *args, workstation_ansible_pull_credentials_file=str(host / "absent"))
     assert result.returncode == 1
     assert "is missing or unreadable" in result.stderr
     assert not any(c.startswith("git ") for c in _calls(host))
@@ -394,7 +394,7 @@ def test_credential_helper_is_scoped_and_replaces_inherited_helpers(host: Path) 
     cred = host / "pull-credentials"
     cred.write_text("")
     cred.chmod(0o600)
-    result = _run(host, "--if-behind", ansible_pull_credentials_file=str(cred))
+    result = _run(host, "--if-behind", workstation_ansible_pull_credentials_file=str(cred))
     assert result.returncode == 0, result.stderr
     env = _git_env(host)
     url = "https://example.invalid/catalog.git"
@@ -412,7 +412,7 @@ def test_credential_helper_answers_only_get(host: Path, operation: str) -> None:
     cred = host / "pull-credentials"
     cred.write_text("")
     cred.chmod(0o600)
-    assert _run(host, "--if-behind", ansible_pull_credentials_file=str(cred)).returncode == 0
+    assert _run(host, "--if-behind", workstation_ansible_pull_credentials_file=str(cred)).returncode == 0
     helper = _git_env(host)["GIT_CONFIG_VALUE_1"]
     assert helper.startswith("!")
     (host / "stub/calls").write_text("")

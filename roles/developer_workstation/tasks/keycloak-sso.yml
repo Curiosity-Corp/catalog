@@ -10,12 +10,12 @@
 - name: Require Keycloak connection settings when SSO is enabled
   ansible.builtin.assert:
     that:
-      - keycloak_host | default('') | length > 0
-      - keycloak_realm | default('') | length > 0
-      - keycloak_desktop_client_id | default('') | length > 0
+      - workstation_keycloak_host | default('') | length > 0
+      - workstation_keycloak_realm | default('') | length > 0
+      - workstation_keycloak_desktop_client_id | default('') | length > 0
     fail_msg: >-
-      Set keycloak_host, keycloak_realm, and keycloak_desktop_client_id in
-      host/group vars before enabling keycloak_sso_enabled.
+      Set workstation_keycloak_host, workstation_keycloak_realm, and workstation_keycloak_desktop_client_id in
+      host/group vars before enabling workstation_keycloak_sso_enabled.
 
 - name: Configure authd archive
   ansible.builtin.include_tasks: authd-repo.yml
@@ -56,12 +56,12 @@
     dest: /var/snap/authd-oidc/current/broker.conf
     content: |
       [oidc]
-      issuer = https://{{ keycloak_host }}/realms/{{ keycloak_realm }}
-      client_id = {{ keycloak_desktop_client_id }}
+      issuer = https://{{ workstation_keycloak_host }}/realms/{{ workstation_keycloak_realm }}
+      client_id = {{ workstation_keycloak_desktop_client_id }}
 
       [users]
       home_base_dir = /home
-      allowed_users = {{ keycloak_allowed_users }}
+      allowed_users = {{ workstation_keycloak_allowed_users }}
     owner: root
     group: root
     mode: "0600"

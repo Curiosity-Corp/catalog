@@ -36,13 +36,13 @@ def _child_text() -> dict:
 
 def test_pro_mimic_safe_defaults() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["ubuntu_pro_token"] == ""
-    assert defaults["pro_mimic_needrestart_auto"] is True
-    assert defaults["pro_mimic_needrestart_blacklist"] == []
-    assert defaults["pro_mimic_ssh_password_auth"] is False
-    assert defaults["pro_mimic_cis_remediate"] is False
-    assert defaults["display_manager_mode"] == "always"
-    assert defaults["pro_mimic_motd_news_enabled"] is False
+    assert defaults["workstation_ubuntu_pro_token"] == ""
+    assert defaults["workstation_pro_mimic_needrestart_auto"] is True
+    assert defaults["workstation_pro_mimic_needrestart_blacklist"] == []
+    assert defaults["workstation_pro_mimic_ssh_password_auth"] is False
+    assert defaults["workstation_pro_mimic_cis_remediate"] is False
+    assert defaults["workstation_display_manager_mode"] == "always"
+    assert defaults["workstation_pro_mimic_motd_news_enabled"] is False
 
     origins = (TASKS / "pro-mimic-unattended-origins.yml").read_text()
     assert 'Unattended-Upgrade::Automatic-Reboot "false"' in origins
@@ -81,10 +81,10 @@ def test_no_pro_attach_outside_the_existing_token_gate() -> None:
     for name, text in _child_text().items():
         code = "\n".join(_code_lines(text))
         assert "pro attach" not in code, f"{name} must not attach to Pro"
-        assert "ubuntu_pro_token" not in code, f"{name} must not touch the token"
+        assert "workstation_ubuntu_pro_token" not in code, f"{name} must not touch the token"
     maintenance = (TASKS / "maintenance.yml").read_text()
-    assert "pro attach {{ ubuntu_pro_token }}" in maintenance
-    assert "ubuntu_pro_token | default('') | length > 0" in maintenance
+    assert "pro attach {{ workstation_ubuntu_pro_token }}" in maintenance
+    assert "workstation_ubuntu_pro_token | default('') | length > 0" in maintenance
 
 
 def test_no_numeric_release_urls_or_pinned_codenames() -> None:
@@ -104,7 +104,7 @@ def test_no_numeric_release_urls_or_pinned_codenames() -> None:
 
 def test_t460_posture_flag_parity() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    profiles = defaults["hardware_profiles"]
+    profiles = defaults["workstation_hardware_profiles"]
     assert profiles["t460"]["disable_sleep"] is True
     assert profiles["t460"]["performance_mode"] is True
     # Every laptop-kind profile that ships TLP must define both posture
@@ -119,8 +119,8 @@ def test_t460_posture_flag_parity() -> None:
 
 def test_laptop_netplan_gate_covers_both_laptop_profiles() -> None:
     tuning = (TASKS / "system-tuning.yml").read_text()
-    assert "hardware_profile in ['t460', 'x86-byod-laptop']" in tuning
-    assert "hardware_profile == 'x86-byod-laptop'" not in tuning
+    assert "workstation_hardware_profile in ['t460', 'x86-byod-laptop']" in tuning
+    assert "workstation_hardware_profile == 'x86-byod-laptop'" not in tuning
 
 
 def test_ssh_hardening_is_a_minimal_hand_rolled_subset() -> None:
@@ -131,7 +131,7 @@ def test_ssh_hardening_is_a_minimal_hand_rolled_subset() -> None:
         "PermitRootLogin prohibit-password",
         "X11Forwarding no",
         "sshd_config.d/00-pro-mimic.conf",
-        "pro_mimic_ssh_password_auth",
+        "workstation_pro_mimic_ssh_password_auth",
         "Validate sshd configuration",
     ):
         assert fragment in ssh, f"ssh hardening is missing {fragment!r}"
@@ -182,7 +182,7 @@ def test_hwe_drift_is_surfaced_never_enforced() -> None:
 
 def test_display_manager_modes_are_explicit() -> None:
     display = (TASKS / "pro-mimic-display-manager.yml").read_text()
-    assert "display_manager_mode in ['always', 'ondemand', 'disabled']" in display
+    assert "workstation_display_manager_mode in ['always', 'ondemand', 'disabled']" in display
     assert "systemctl get-default" in display
     assert "systemctl set-default multi-user.target" in display
     assert "lightdm" in display
@@ -201,7 +201,7 @@ def test_no_livepatch_diy() -> None:
 
 def test_cis_remediation_stays_absent_with_allowlist_approach() -> None:
     defaults_text = (ROLE / "defaults/main.yml").read_text()
-    assert "pro_mimic_cis_remediate: false" in defaults_text
+    assert "workstation_pro_mimic_cis_remediate: false" in defaults_text
     assert "allowlist" in defaults_text
     for name, text in _child_text().items():
         assert "--remediate" not in text, f"{name} must not auto-remediate CIS"

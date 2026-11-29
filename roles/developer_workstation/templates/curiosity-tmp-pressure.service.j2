@@ -1,4 +1,4 @@
-# Managed by curiosity.workstation (tmp_hygiene_enabled)
+# Managed by curiosity.workstation (workstation_tmp_hygiene_enabled)
 [Unit]
 Description=Curiosity /tmp pressure relief
 Documentation=man:systemd-tmpfiles(8) man:tmpfiles.d(5)
@@ -8,15 +8,15 @@ ConditionPathIsMountPoint=/tmp
 
 [Service]
 Type=oneshot
-Environment=TMP_PRESSURE_THRESHOLD={{ tmp_hygiene_pressure_threshold }}
-Environment=TMP_PRESSURE_INODE_THRESHOLD={{ tmp_hygiene_pressure_inode_threshold }}
-{% if tmp_hygiene_pressure_age | length > 0 %}
-Environment=TMP_PRESSURE_CONFIG={{ tmp_hygiene_pressure_config_path }}
+Environment=TMP_PRESSURE_THRESHOLD={{ workstation_tmp_hygiene_pressure_threshold }}
+Environment=TMP_PRESSURE_INODE_THRESHOLD={{ workstation_tmp_hygiene_pressure_inode_threshold }}
+{% if workstation_tmp_hygiene_pressure_age | length > 0 %}
+Environment=TMP_PRESSURE_CONFIG={{ workstation_tmp_hygiene_pressure_config_path }}
 {% endif %}
 # Scratch space for the merged tmpfiles rules; lives in /run, never in /tmp.
 RuntimeDirectory=curiosity-tmp-pressure
 RuntimeDirectoryMode=0700
-ExecStart={{ tmp_hygiene_pressure_script_path }}
+ExecStart={{ workstation_tmp_hygiene_pressure_script_path }}
 TimeoutStartSec=15min
 Nice=10
 IOSchedulingClass=idle

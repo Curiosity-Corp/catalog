@@ -7,7 +7,7 @@
 # persistent mask representation; it is safer than merely deleting a unit,
 # because a package or helper cannot start the unit again until an operator
 # deliberately removes the declared mask. The public defaults remain empty.
-# Included once per item of dev_users with loop_var dw_user (see main.yml).
+# Included once per item of workstation_dev_users with loop_var dw_user (see main.yml).
 
 - name: Validate user systemd mask declarations
   ansible.builtin.assert:

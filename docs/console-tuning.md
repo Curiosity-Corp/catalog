@@ -7,9 +7,9 @@ makes the Linux text console usable on a large or HiDPI monitor:
 - the console uses a readable bitmap font;
 - the default text colour can be softened.
 
-It is **off by default** (`console_tuning_enabled: false`), so unrelated
+It is **off by default** (`workstation_console_tuning_enabled: false`), so unrelated
 machines are unchanged. It never edits the bootloader or kernel command line,
-installs a kernel, or restarts the machine. (The separate `console_video` GRUB
+installs a kernel, or restarts the machine. (The separate `workstation_console_video` GRUB
 drop-in for DeskMeet 8K is described below.)
 
 ## The problem
@@ -56,34 +56,34 @@ absent, the system is a container, the framebuffer is not a DRM fbdev
 emulation, the console is already full size, or a graphical session owns the
 active VT. Early in boot the framebuffer is the firmware one, which the KMS
 driver later replaces, so the service waits (bounded by
-`console_tuning_wait_seconds`) and udev re-runs it when the real `fb0` appears.
+`workstation_console_tuning_wait_seconds`) and udev re-runs it when the real `fb0` appears.
 
 ## Variables
 
 ```yaml
 ---
-console_tuning_enabled: true
+workstation_console_tuning_enabled: true
 # Optional: a PSF font file from /usr/share/consolefonts (or an absolute path).
-console_tuning_font: Uni3-Terminus20x10.psf.gz
+workstation_console_tuning_font: Uni3-Terminus20x10.psf.gz
 # Optional: soften the default foreground (7) and bright white (15).
-console_tuning_palette:
+workstation_console_tuning_palette:
   7: "857f7a"
   15: "b4afaa"
 ```
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `console_tuning_enabled` | `false` | Master switch |
-| `console_tuning_fill_framebuffer` | `true` | Grow the visible size to the virtual size |
-| `console_tuning_font` | `""` | PSF font file name or absolute path; empty leaves the font alone |
-| `console_tuning_palette` | `{}` | Index 0-15 to `rrggbb`; empty leaves colours alone |
-| `console_tuning_ttys` | `[1, 2, 3, 4, 5, 6]` | VTs that receive the font and palette |
-| `console_tuning_wait_seconds` | `15` | Upper bound for the early-framebuffer wait |
-| `console_tuning_settle_seconds` | `2` | Short delay before reading `fb0` |
-| `console_tuning_manage_console_setup` | `false` | Also write `FONT=` to `/etc/default/console-setup` |
-| `console_tuning_install_packages` | `true` | Install `kbd`, `console-setup`, `python3` |
-| `console_tuning_extra_packages` | `[]` | For example `[fonts-spleen]` |
-| `console_tuning_apply_now` | `true` | Run the helper when its files change |
+| `workstation_console_tuning_enabled` | `false` | Master switch |
+| `workstation_console_tuning_fill_framebuffer` | `true` | Grow the visible size to the virtual size |
+| `workstation_console_tuning_font` | `""` | PSF font file name or absolute path; empty leaves the font alone |
+| `workstation_console_tuning_palette` | `{}` | Index 0-15 to `rrggbb`; empty leaves colours alone |
+| `workstation_console_tuning_ttys` | `[1, 2, 3, 4, 5, 6]` | VTs that receive the font and palette |
+| `workstation_console_tuning_wait_seconds` | `15` | Upper bound for the early-framebuffer wait |
+| `workstation_console_tuning_settle_seconds` | `2` | Short delay before reading `fb0` |
+| `workstation_console_tuning_manage_console_setup` | `false` | Also write `FONT=` to `/etc/default/console-setup` |
+| `workstation_console_tuning_install_packages` | `true` | Install `kbd`, `console-setup`, `python3` |
+| `workstation_console_tuning_extra_packages` | `[]` | For example `[fonts-spleen]` |
+| `workstation_console_tuning_apply_now` | `true` | Run the helper when its files change |
 
 ### Choosing a font
 
@@ -97,17 +97,17 @@ glyph `0x20` must be blank. The cell size changes the console grid
   size for a very large 4K display where 8x16 is too small and 12x24 slightly
   too big.
 - `Uni3-Terminus32x16.psf.gz` (16x32) suits smaller 4K screens or poor eyesight.
-- Spleen (`console_tuning_extra_packages: [fonts-spleen]`) provides clean
+- Spleen (`workstation_console_tuning_extra_packages: [fonts-spleen]`) provides clean
   `spleen-5x8`, `6x12`, `8x16`, `12x24`, `16x32`, and `32x64` fonts as
   `spleen-12x24.psfu.gz` and so on.
 
-`console_tuning_font` is a *file name with its extension* because
+`workstation_console_tuning_font` is a *file name with its extension* because
 `setupcon(1)` (console-setup) looks `FONT=` up as a file and does not accept a
 bare `setfont` id. `setfont` accepts the same value, so one setting serves both.
 
 ### Persisting through console-setup
 
-With `console_tuning_manage_console_setup: true` and a font set, the role writes
+With `workstation_console_tuning_manage_console_setup: true` and a font set, the role writes
 `FONT="..."` to `/etc/default/console-setup` and runs `setupcon --save-only`,
 which copies the font where early boot can find it and changes nothing on
 screen. The oneshot still runs afterwards, because the framebuffer fix and the
@@ -118,7 +118,7 @@ palette are not something console-setup can do.
 The palette is per VT and lost on reboot, which is why the same oneshot applies
 it. Index 7 is the default foreground and 15 is bright/bold white. Quote the
 values in YAML so all-digit colours such as `001100` stay strings. Leave
-`console_tuning_palette` empty to keep stock colours.
+`workstation_console_tuning_palette` empty to keep stock colours.
 
 ## How to verify
 
@@ -165,10 +165,10 @@ a burst into `start-limit-hit` and a failed unit on deskmeet1 (2026-11-03).
   until a display hotplug or a manual `systemctl start` from a text console.
   The font and palette are still applied.
 - console-setup reloads its own font when fbcon binds a VT. The helper's
-  settle delay orders it afterwards; set `console_tuning_manage_console_setup:
+  settle delay orders it afterwards; set `workstation_console_tuning_manage_console_setup:
   true` so both load the same font.
 - It does not create one console per monitor and does not change X11/Wayland.
-- Removal: set `console_tuning_enabled: false` (the role then no longer manages
+- Removal: set `workstation_console_tuning_enabled: false` (the role then no longer manages
   the files), then `systemctl disable --now curiosity-console-tuning` and delete
   the files in the table above.
 
@@ -181,8 +181,8 @@ came up at 3840x2160@60 while X ran 8K. Since 2026-10-27 the primary path is
 the A380's DP-4 at 7680x4320@60 with DSC (RGB 4:4:4); the StarTech/VL605 PCON
 cable on DP-3 (8K30 only) is the fallback.
 
-**Kernel mode (`console_video`, `tasks/console-video.yml`).** The profile key
-`console_video: "DP-4:7680x4320@60"` (derived variable `console_video`,
+**Kernel mode (`workstation_console_video`, `tasks/console-video.yml`).** The profile key
+`console_video: "DP-4:7680x4320@60"` (derived variable `workstation_console_video`,
 empty by default) installs `/etc/default/grub.d/92-curiosity-console-video.cfg`:
 
 ```sh
@@ -191,7 +191,7 @@ GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT:+$GRUB_CMDLINE_LINUX_DE
 
 It appends to whatever earlier files set and never edits `/etc/default/grub`.
 GRUB is regenerated (`update-grub`, else `grub-mkconfig`) only when the drop-in
-changed. When `console_video` is empty the role removes the drop-in and
+changed. When `workstation_console_video` is empty the role removes the drop-in and
 regenerates GRUB. The value must match `connector:WxH@Hz`; anything else (a
 trailing `R`, spaces, extra flags) fails the run. `DP-4` is the kernel connector
 name (`curiosity-console-status` lists them); the kernel matches the argument
@@ -204,7 +204,7 @@ blanking (`R`) or custom timings make this TV show "mode not supported" at 8K.
 **Readable font.** The profile's `console_tuning` mapping turns on this task
 group with `Uni3-Terminus32x16.psf.gz` (16x32 cells, 512 glyphs, 480x135
 characters at 8K) on VT 1-9, and persists it through console-setup
-(`console_tuning_manage_console_setup`). The framebuffer-fill step is a no-op
+(`workstation_console_tuning_manage_console_setup`). The framebuffer-fill step is a no-op
 when fbcon already starts at the full size.
 
 A reboot applies the new command line. To roll back:

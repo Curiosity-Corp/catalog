@@ -192,7 +192,7 @@ def output(result: subprocess.CompletedProcess[str]) -> str:
 
 
 def current_user(tmp_path: Path) -> dict[str, str]:
-    """A dev_users entry for the user running the test, with its home in tmp_path."""
+    """A workstation_dev_users entry for the user running the test, with its home in tmp_path."""
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
     try:

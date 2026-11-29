@@ -23,7 +23,7 @@ With the defaults:
   entry is written. A helper or entry the role installed on an earlier run is
   removed.
 - No login-shell environment file is written.
-- `coder_cli_enabled` stays `false`, so no workspace service client is
+- `workstation_coder_cli_enabled` stays `false`, so no workspace service client is
   installed and no deployment is contacted.
 - Login shells still read `~/.bashrc`, through `/etc/skel/.bash_profile` and a
   `~/.bash_profile` for the primary account (an existing one is never
@@ -51,32 +51,32 @@ token.
 
 ```yaml
 workstation_profile: workspace
-workspace_git_auth_helper_enabled: true
-workspace_git_host: git.example.org                 # host or host:port, no scheme
-workspace_external_auth_provider: primary-git       # the service's id for that Git provider
+workstation_workspace_git_auth_helper_enabled: true
+workstation_workspace_git_host: git.example.org                 # host or host:port, no scheme
+workstation_workspace_external_auth_provider: primary-git       # the service's id for that Git provider
 # Optional:
-workspace_external_auth_binary: coder               # a name on PATH or an absolute path
-workspace_git_auth_username: oauth2
-workspace_login_env:
+workstation_workspace_external_auth_binary: coder               # a name on PATH or an absolute path
+workstation_workspace_git_auth_username: oauth2
+workstation_workspace_login_env:
   GITLAB_HOST: git.example.org                      # for example, the GitLab CLI's default host
-workspace_login_env_unset: [GITLAB_TOKEN]
+workstation_workspace_login_env_unset: [GITLAB_TOKEN]
 ```
 
 The role then:
 
 1. Installs `/usr/local/bin/git-credential-workspace`.
-2. Wires it in `/etc/gitconfig` as `credential.https://<workspace_git_host>.helper`,
+2. Wires it in `/etc/gitconfig` as `credential.https://<workstation_workspace_git_host>.helper`,
    for that host only. Other hosts keep their own credentials.
 3. Writes `/etc/profile.d/curiosity-workspace-env.sh` while
-   `workspace_login_env` or `workspace_login_env_unset` is set, and removes it
+   `workstation_workspace_login_env` or `workstation_workspace_login_env_unset` is set, and removes it
    when both are empty.
 
 The helper runs
-`<workspace_external_auth_binary> external-auth access-token <workspace_external_auth_provider>`,
+`<workstation_workspace_external_auth_binary> external-auth access-token <workstation_workspace_external_auth_provider>`,
 the Coder CLI's form. Another service works when its client takes the same
 arguments, or through a small wrapper script that does and is named in
-`workspace_external_auth_binary`. The client itself is not installed by this
-setting; for Coder, `coder_cli_enabled` with `coder_deployment_url` installs
+`workstation_workspace_external_auth_binary`. The client itself is not installed by this
+setting; for Coder, `workstation_coder_cli_enabled` with `workstation_coder_deployment_url` installs
 the client that matches your deployment.
 
 ### When no token can be had
@@ -93,10 +93,10 @@ git-credential-workspace: cannot get a token for git.example.org: 'coder externa
 
 | Message ends with | What to do |
 | --- | --- |
-| `coder is not installed or not on PATH` | Install the service's client (`coder_cli_enabled`), set `workspace_external_auth_binary` to its absolute path, or clone over SSH. |
+| `coder is not installed or not on PATH` | Install the service's client (`workstation_coder_cli_enabled`), set `workstation_workspace_external_auth_binary` to its absolute path, or clone over SSH. |
 | `failed (exit status N)` | Sign in to the workspace service from the workspace and connect your account for that provider. Running the command yourself shows the service's own message (and, when it works, the token, so do it only in your own terminal). |
 | `printed no token` | The account is not connected yet: connect it in the workspace service. |
-| `printed something other than a single token` | The client printed more than one line or word. Point `workspace_external_auth_binary` at a client or wrapper that prints only the token. |
+| `printed something other than a single token` | The client printed more than one line or word. Point `workstation_workspace_external_auth_binary` at a client or wrapper that prints only the token. |
 
 `store` and `erase` do nothing: tokens are fetched fresh for every request, so
 nothing is kept on disk.
@@ -105,9 +105,9 @@ nothing is kept on disk.
 
 `tasks/validate-config.yml` stops the run before any change
 ([validation](configuration.md#validation)) when, on the `workspace` profile,
-`workspace_git_auth_helper_enabled` is true and `workspace_git_host`,
-`workspace_external_auth_provider`, `workspace_external_auth_binary` or
-`workspace_git_auth_username` is empty. On any profile it also
+`workstation_workspace_git_auth_helper_enabled` is true and `workstation_workspace_git_host`,
+`workstation_workspace_external_auth_provider`, `workstation_workspace_external_auth_binary` or
+`workstation_workspace_git_auth_username` is empty. On any profile it also
 refuses values that would not be safe in a shell script or `/etc/gitconfig`: a
 host with a scheme, path or login part; a provider or user name with
 characters other than letters, digits, `.`, `-` and `_`; a command with spaces
@@ -121,9 +121,9 @@ and `/etc/profile.d/coder-gitlab.sh` on the `workspace` profile, for
 `workspace_gitlab_host` (default `gitlab.com`). Those two variables are
 retired: the role ignores them, prints a warning while a host still sets one,
 and removes the old files and their `/etc/gitconfig` entry. To keep a helper,
-set `workspace_git_auth_helper_enabled: true`, `workspace_git_host` and
-`workspace_external_auth_provider`, and move any `GITLAB_HOST` into
-`workspace_login_env`.
+set `workstation_workspace_git_auth_helper_enabled: true`, `workstation_workspace_git_host` and
+`workstation_workspace_external_auth_provider`, and move any `GITLAB_HOST` into
+`workstation_workspace_login_env`.
 
 ## Tests
 

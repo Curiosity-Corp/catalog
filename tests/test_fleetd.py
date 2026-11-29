@@ -55,30 +55,30 @@ def _render(expression: str, **context: object) -> str:
 
 
 def test_fleetd_is_off_by_default_and_carries_no_site_values() -> None:
-    assert DEFAULTS["fleetd_enabled"] is False
+    assert DEFAULTS["workstation_fleetd_enabled"] is False
     for key in (
-        "fleetd_registry_id",
-        "fleetd_package_base_url",
-        "fleetd_package_release",
-        "fleetd_package_netrc_file",
-        "fleetd_enroll_secret",
-        "fleetd_signing_certificate",
-        "fleetd_sha256sums_sha256",
+        "workstation_fleetd_registry_id",
+        "workstation_fleetd_package_base_url",
+        "workstation_fleetd_package_release",
+        "workstation_fleetd_package_netrc_file",
+        "workstation_fleetd_enroll_secret",
+        "workstation_fleetd_signing_certificate",
+        "workstation_fleetd_sha256sums_sha256",
     ):
         assert DEFAULTS[key] == "", key
-    assert DEFAULTS["fleetd_signature_verify"] is True
-    assert DEFAULTS["fleetd_enroll_secret_env_file"] == "/etc/fleetd/enroll-secret.env"
-    assert DEFAULTS["fleetd_orbit_dropin_path"].startswith("/etc/systemd/system/orbit.service.d/")
-    assert DEFAULTS["workstation_converge_stamp_enabled"] == "{{ fleetd_enabled }}"
+    assert DEFAULTS["workstation_fleetd_signature_verify"] is True
+    assert DEFAULTS["workstation_fleetd_enroll_secret_env_file"] == "/etc/fleetd/enroll-secret.env"
+    assert DEFAULTS["workstation_fleetd_orbit_dropin_path"].startswith("/etc/systemd/system/orbit.service.d/")
+    assert DEFAULTS["workstation_converge_stamp_enabled"] == "{{ workstation_fleetd_enabled }}"
     for arch in ("amd64", "arm64"):
-        assert re.fullmatch(r"[0-9a-f]{64}", DEFAULTS["fleetd_notation_sha256"][arch])
+        assert re.fullmatch(r"[0-9a-f]{64}", DEFAULTS["workstation_fleetd_notation_sha256"][arch])
 
 
 def test_main_includes_fleetd_only_when_enabled() -> None:
     main = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
     include = next(t for t in main if t["name"] == "Include the Fleet agent (fleetd)")
     assert include["ansible.builtin.include_tasks"]["file"] == "fleetd.yml"
-    assert include["when"] == ["'updates' in _workstation_capabilities_active", "fleetd_enabled | bool"]
+    assert include["when"] == ["'updates' in _workstation_capabilities_active", "workstation_fleetd_enabled | bool"]
     assert include["tags"] == ["fleetd"]
 
 
@@ -94,7 +94,7 @@ def test_signature_is_verified_before_any_checksum_is_trusted() -> None:
     assert verify < NAMES.index("Download the fleetd package")
     argv = BY_NAME["Verify the fleetd checksum list signature"]["ansible.builtin.command"]["argv"]
     assert argv[1:3] == ["blob", "verify"]
-    assert BY_NAME["Verify the fleetd checksum list signature"]["when"] == "fleetd_signature_verify | bool"
+    assert BY_NAME["Verify the fleetd checksum list signature"]["when"] == "workstation_fleetd_signature_verify | bool"
     package = BY_NAME["Download the fleetd package"]["ansible.builtin.get_url"]
     assert package["checksum"] == "sha256:{{ _fleetd_package_sha256 }}"
 
@@ -117,7 +117,7 @@ def test_secret_is_written_root_only_and_never_logged() -> None:
     assert write["no_log"] is True
     copy = write["ansible.builtin.copy"]
     assert (copy["owner"], copy["group"], copy["mode"]) == ("root", "root", "0600")
-    assert copy["content"] == "ORBIT_ENROLL_SECRET={{ fleetd_enroll_secret }}\n"
+    assert copy["content"] == "ORBIT_ENROLL_SECRET={{ workstation_fleetd_enroll_secret }}\n"
     require = BY_NAME["Require a root-only fleetd enroll secret before installing"]
     assert "_fleetd_secret_file.stat.mode == '0600'" in require["ansible.builtin.assert"]["that"]
     # Nothing reads the secret file into the play or prints a variable.
@@ -127,12 +127,12 @@ def test_secret_is_written_root_only_and_never_logged() -> None:
         if slurp:
             assert "enroll" not in slurp["src"]
     text = (ROLE / "tasks/fleetd.yml").read_text()
-    assert text.count("fleetd_enroll_secret }}") == 1
+    assert text.count("workstation_fleetd_enroll_secret }}") == 1
 
 
 def test_dropin_overrides_the_package_placeholder() -> None:
     copy = BY_NAME["Load the enroll secret file into orbit"]["ansible.builtin.copy"]
-    assert "[Service]\nEnvironmentFile={{ fleetd_enroll_secret_env_file }}\n" in copy["content"]
+    assert "[Service]\nEnvironmentFile={{ workstation_fleetd_enroll_secret_env_file }}\n" in copy["content"]
     assert BY_NAME["Load the enroll secret file into orbit"]["notify"] == "Restart orbit"
 
 
@@ -158,10 +158,10 @@ def test_restart_handler_skips_a_fresh_install() -> None:
 )
 def test_package_file_name_follows_the_published_layout(package_class: str, arch: str, expected: str) -> None:
     rendered = _render(
-        DEFAULTS["fleetd_package_file"],
-        fleetd_package_class=package_class,
-        fleetd_package_release=VERSION,
-        fleetd_architecture_map=DEFAULTS["fleetd_architecture_map"],
+        DEFAULTS["workstation_fleetd_package_file"],
+        workstation_fleetd_package_class=package_class,
+        workstation_fleetd_package_release=VERSION,
+        workstation_fleetd_architecture_map=DEFAULTS["workstation_fleetd_architecture_map"],
         ansible_facts={"architecture": arch},
     )
     assert rendered == expected
@@ -174,7 +174,7 @@ def _checksum_for(package_file: str, sums: str) -> str:
     return _render(
         expression,
         _fleetd_sums={"content": base64.b64encode(sums.encode()).decode()},
-        fleetd_package_file=package_file,
+        workstation_fleetd_package_file=package_file,
     )
 
 
@@ -228,8 +228,8 @@ def test_install_decision_follows_the_recipe_stamp(installed: str, stamp: str, n
         expression,
         _fleetd_dpkg={"stdout": installed},
         _fleetd_stamp=stamp_result,
-        fleetd_package_release=VERSION,
-        fleetd_package_file="fleetd-workstation-1.62.1-amd64.deb",
+        workstation_fleetd_package_release=VERSION,
+        workstation_fleetd_package_file="fleetd-workstation-1.62.1-amd64.deb",
         _fleetd_package_sha256="a" * 64,
     )
     assert rendered == needs
@@ -237,12 +237,12 @@ def test_install_decision_follows_the_recipe_stamp(installed: str, stamp: str, n
 
 def test_trust_policy_accepts_only_the_site_store() -> None:
     task = next(t for t in NOTATION_TASKS if t["name"] == "Install the fleetd blob trust policy")
-    policy = json.loads(_render(json.dumps(task["vars"]["_fleetd_trust_policy"]), fleetd_notation_policy_name="fleetd"))
+    policy = json.loads(_render(json.dumps(task["vars"]["_fleetd_trust_policy"]), workstation_fleetd_notation_policy_name="fleetd"))
     (only,) = policy["trustPolicies"]
     assert only["signatureVerification"]["level"] == "strict"
     assert only["trustStores"] == ["ca:fleetd"]
     download = next(t for t in NOTATION_TASKS if t["name"] == "Download the pinned Notation release")
-    assert download["ansible.builtin.get_url"]["checksum"].startswith("sha256:{{ fleetd_notation_sha256[")
+    assert download["ansible.builtin.get_url"]["checksum"].startswith("sha256:{{ workstation_fleetd_notation_sha256[")
 
 
 # ---------------------------------------------------------------------------
@@ -252,7 +252,7 @@ def test_trust_policy_accepts_only_the_site_store() -> None:
 
 def _secret_check(path: Path) -> int:
     argv = BY_NAME["Check that the fleetd enroll secret file holds a real secret"]["ansible.builtin.command"]["argv"]
-    assert argv[-1] == "{{ fleetd_enroll_secret_env_file }}"
+    assert argv[-1] == "{{ workstation_fleetd_enroll_secret_env_file }}"
     return subprocess.run([*argv[:-1], str(path)], check=False, capture_output=True).returncode
 
 

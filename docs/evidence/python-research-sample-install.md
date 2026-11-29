@@ -14,7 +14,7 @@ not a typical figure.
 
 The script does what `tasks/science-tools.yml` does for `/opt/science-venv`, in
 a throwaway directory that it deletes afterwards: create a virtual environment
-with the distribution's `python3`, `pip install` the `science_python_packages`
+with the distribution's `python3`, `pip install` the `workstation_science_python_packages`
 list from `examples/python-research.yml`, then run a short analysis with the
 result. It touches no system path and needs no root.
 
@@ -51,7 +51,7 @@ environment, installed both packages without any network access. Asking the
 same environment for `numpy`, which was not in the folder, failed with "No
 matching distribution found" instead of reaching the network. This is the
 mechanism [low-bandwidth-and-offline.md](../low-bandwidth-and-offline.md)
-describes with `science_python_pip_extra_args`.
+describes with `workstation_science_python_pip_extra_args`.
 
 ## Not covered
 

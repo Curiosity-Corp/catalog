@@ -16,7 +16,7 @@
   tags: [updates, packages]
   when:
     - "'updates' in _workstation_capabilities_active"
-    - apt_upgrade_enabled | default(true)
+    - workstation_apt_upgrade_enabled | default(true)
     - workstation_update_install_allowed | default(true)
 
 - name: Include Coder CLI installation
@@ -27,7 +27,7 @@
   tags: [coder]
   when:
     - "'developer' in _workstation_capabilities_active"
-    - coder_cli_enabled | default(false)
+    - workstation_coder_cli_enabled | default(false)
     - workstation_update_install_allowed | default(true)
 
 - name: Include cloud CLI installation
@@ -39,7 +39,7 @@
   when:
     - "'developer' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'workspace']
-    - cloud_clis_enabled | default(true)
+    - workstation_cloud_clis_enabled | default(true)
     - workstation_update_install_allowed | default(true)
 
 - name: Include Kubernetes tools
@@ -118,7 +118,7 @@
     - "'developer' in _workstation_capabilities_active"
     - >-
       workstation_profile in ['desktop', 'workspace'] or
-      (thin_client_playwright_enabled | default(false))
+      (workstation_thin_client_playwright_enabled | default(false))
     - workstation_update_install_allowed | default(true)
 
 - name: Include Microsoft 365 CLI
@@ -141,7 +141,7 @@
   when:
     - "'developer' in _workstation_capabilities_active"
     - workstation_profile == 'thin-client'
-    - missionctl_enabled | default(false)
+    - workstation_missionctl_enabled | default(false)
     - workstation_update_install_allowed | default(true)
 
 - name: Include catalog-tools diagnostics
@@ -152,7 +152,7 @@
   tags: [catalog-tools, diagnostics]
   when:
     - "'system' in _workstation_capabilities_active"
-    - catalog_tools_enabled | default(false)
+    - workstation_catalog_tools_enabled | default(false)
     - workstation_update_install_allowed | default(true)
 
 - name: Include security tools
@@ -219,7 +219,7 @@
   when:
     - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
-    - bitwarden_desktop_enabled | default(true) | bool
+    - workstation_bitwarden_desktop_enabled | default(true) | bool
     - ansible_architecture == 'x86_64'
     - workstation_update_install_allowed | default(true)
 
@@ -232,7 +232,7 @@
   when:
     - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
-    - slack_desktop_enabled | default(false) | bool
+    - workstation_slack_desktop_enabled | default(false) | bool
     - ansible_architecture == 'x86_64'
     - workstation_update_install_allowed | default(true)
 
@@ -245,7 +245,7 @@
   when:
     - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
-    - jellyfin_desktop_enabled | default(false) | bool
+    - workstation_jellyfin_desktop_enabled | default(false) | bool
     - ansible_architecture == 'x86_64'
     - workstation_update_install_allowed | default(true)
 
@@ -254,13 +254,13 @@
 # (`flatpak uninstall --system org.jellyfin.JellyfinDesktop` removes it).
 - name: Remove the Jellyfin (web) menu entry when Jellyfin is not enabled
   ansible.builtin.file:
-    path: "{{ jellyfin_web_desktop_entry }}"
+    path: "{{ workstation_jellyfin_web_desktop_entry }}"
     state: absent
   tags: [media, jellyfin]
   when:
     - "'desktop' in _workstation_capabilities_active"
     - >-
-      not (jellyfin_desktop_enabled | default(false) | bool
+      not (workstation_jellyfin_desktop_enabled | default(false) | bool
            and workstation_profile == 'desktop'
            and ansible_architecture == 'x86_64')
 
@@ -273,7 +273,7 @@
   when:
     - "'developer' in _workstation_capabilities_active"
     - workstation_profile != 'thin-client'
-    - weechat_enabled | default(false)
+    - workstation_weechat_enabled | default(false)
     - workstation_update_install_allowed | default(true)
 
 - name: Include hardware-specific drivers and userspace tools
@@ -296,7 +296,7 @@
   when:
     - "'hardware' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
-    - litra_cli_enabled | default(false) | bool
+    - workstation_litra_cli_enabled | default(false) | bool
     - workstation_update_install_allowed | default(true)
 
 - name: Include fonts
@@ -319,5 +319,5 @@
   when:
     - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
-    - sunshine_enabled | default(false)
+    - workstation_sunshine_enabled | default(false)
     - workstation_update_install_allowed | default(true)

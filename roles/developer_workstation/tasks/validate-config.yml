@@ -88,10 +88,10 @@
   vars:
     _config_url_re: '^https://[^/@\s]+(/\S*)?$'
     # URLs a browser opens on the local network, where plain http is common.
-    _config_http_urls: [jellyfin_web_url, kiosk_target_url]
+    _config_http_urls: [workstation_jellyfin_web_url, workstation_kiosk_target_url]
     _config_path_name_re: '.*_(path|dir|home|bin|executable|python|venv|root|file)$'
     # *_file options that hold a file name, not a path.
-    _config_bare_file_names: [streamstack_framing_model_file, claude_native_release_key_file]
+    _config_bare_file_names: [workstation_streamstack_framing_model_file, workstation_claude_native_release_key_file]
 
 - name: Find option combinations that cannot work
   ansible.builtin.set_fact:
@@ -99,13 +99,13 @@
       {{ _config_problems
          + (_config_rules | rejectattr('ok') | map(attribute='msg') | list) }}
   vars:
-    _hardware_profile_names: "{{ hardware_profiles | default({}) | list }}"
+    _hardware_profile_names: "{{ workstation_hardware_profiles | default({}) | list }}"
     _ring_ages: "{{ workstation_update_ring_min_age_seconds | default({}) }}"
     _ring_delays: "{{ workstation_update_ring_randomized_delay_seconds | default({}) }}"
     _whole_number_re: '^[0-9]+$'
     # earlyoom: a percent 1-100, or TERM,KILL; quotes, backslashes and line
     # breaks would break the quoting of /etc/default/earlyoom.
-    _earlyoom_levels: "{{ [earlyoom_mem_percent | default('8,4'), earlyoom_swap_percent | default('15,8')] | map('string') | list }}"
+    _earlyoom_levels: "{{ [workstation_earlyoom_mem_percent | default('8,4'), workstation_earlyoom_swap_percent | default('15,8')] | map('string') | list }}"
     _earlyoom_level_re: '^([1-9][0-9]?|100)(,([1-9][0-9]?|100))?$'
     _earlyoom_level_pairs: >-
       {{ _earlyoom_levels | select('match', '^[0-9]+,[0-9]+$')
@@ -113,8 +113,8 @@
     _earlyoom_regex_bad_re: '[''"\\]|\n'
     # The memory-capped browser launcher's entries.
     _bmc_list: >-
-      {{ browser_memory_cap_browsers
-         if browser_memory_cap_browsers | default([]) is sequence and browser_memory_cap_browsers is not string
+      {{ workstation_browser_memory_cap_browsers
+         if workstation_browser_memory_cap_browsers | default([]) is sequence and workstation_browser_memory_cap_browsers is not string
          else [] }}
     _bmc_maps: "{{ _bmc_list | select('mapping') | list }}"
     _bmc_names: "{{ _bmc_maps | map(attribute='name', default='') | map('string') | list }}"
@@ -132,74 +132,74 @@
     _workspace_name_re: '^[A-Za-z0-9._-]*$'
     _workspace_command_re: '^([A-Za-z0-9._+-]+|/[A-Za-z0-9._+/-]+)?$'
     _env_name_re: '^[A-Za-z_][A-Za-z0-9_]*$'
-    _workspace_env: "{{ workspace_login_env if workspace_login_env | default({}) is mapping else {} }}"
+    _workspace_env: "{{ workstation_workspace_login_env if workstation_workspace_login_env | default({}) is mapping else {} }}"
     _workspace_env_unset: >-
-      {{ workspace_login_env_unset
-         if workspace_login_env_unset | default([]) is sequence and workspace_login_env_unset is not string
+      {{ workstation_workspace_login_env_unset
+         if workstation_workspace_login_env_unset | default([]) is sequence and workstation_workspace_login_env_unset is not string
          else [] }}
     # Names of the settings the enabled credential helper needs that are empty.
     _workspace_helper_unset: >-
-      {{ ['workspace_git_host', 'workspace_external_auth_provider',
-          'workspace_external_auth_binary', 'workspace_git_auth_username']
-         | zip([workspace_git_host | default('', true) | string,
-                workspace_external_auth_provider | default('', true) | string,
-                workspace_external_auth_binary | default('', true) | string,
-                workspace_git_auth_username | default('', true) | string])
+      {{ ['workstation_workspace_git_host', 'workstation_workspace_external_auth_provider',
+          'workstation_workspace_external_auth_binary', 'workstation_workspace_git_auth_username']
+         | zip([workstation_workspace_git_host | default('', true) | string,
+                workstation_workspace_external_auth_provider | default('', true) | string,
+                workstation_workspace_external_auth_binary | default('', true) | string,
+                workstation_workspace_git_auth_username | default('', true) | string])
          | selectattr('1', 'eq', '') | map('first') | list }}
     # A full systemd unit name: the role writes drop-ins to <name>.d, and
     # systemd reads that directory only when it carries the unit's suffix.
     _ziti_unit_re: '^[A-Za-z0-9:_.@-]+[.]service$'
     _ziti_pin_name_re: '^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$'
     _ziti_pins: >-
-      {{ ziti_etc_hosts_pins
-         if ziti_etc_hosts_pins | default([]) is sequence and ziti_etc_hosts_pins is not string
+      {{ workstation_ziti_etc_hosts_pins
+         if workstation_ziti_etc_hosts_pins | default([]) is sequence and workstation_ziti_etc_hosts_pins is not string
          else [] }}
     # Agent CPU policy (catalog#2): wrapped commands become shell function
     # names in /etc/profile.d, the slice name a systemd unit name.
     _agent_cpu_commands: >-
-      {{ agent_cpu_policy_wrapped_commands
-         if agent_cpu_policy_wrapped_commands | default([]) is sequence and agent_cpu_policy_wrapped_commands is not string
+      {{ workstation_agent_cpu_policy_wrapped_commands
+         if workstation_agent_cpu_policy_wrapped_commands | default([]) is sequence and workstation_agent_cpu_policy_wrapped_commands is not string
          else [] }}
     # hypersystem-desktop (catalog#142): the identity name becomes a file name,
     # the service names are matched against the tunnel's own list.
-    _hsd_on: "{{ hypersystem_desktop_enabled | default(false) | bool }}"
+    _hsd_on: "{{ workstation_hypersystem_desktop_enabled | default(false) | bool }}"
     _hsd_name_re: '^[A-Za-z0-9][A-Za-z0-9._-]*$'
     _hsd_services: >-
-      {{ hypersystem_desktop_ziti_services
-         if hypersystem_desktop_ziti_services | default([]) is sequence and hypersystem_desktop_ziti_services is not string
+      {{ workstation_hypersystem_desktop_ziti_services
+         if workstation_hypersystem_desktop_ziti_services | default([]) is sequence and workstation_hypersystem_desktop_ziti_services is not string
          else [] }}
     _hsd_apps_given: >-
-      {{ hypersystem_desktop_apps | default([]) is sequence and hypersystem_desktop_apps is not string
-         and hypersystem_desktop_apps | default([]) | length > 0 }}
-    _hsd_targets: "{{ hypersystem_desktop_browser_targets if hypersystem_desktop_browser_targets | default({}) is mapping else {} }}"
+      {{ workstation_hypersystem_desktop_apps | default([]) is sequence and workstation_hypersystem_desktop_apps is not string
+         and workstation_hypersystem_desktop_apps | default([]) | length > 0 }}
+    _hsd_targets: "{{ workstation_hypersystem_desktop_browser_targets if workstation_hypersystem_desktop_browser_targets | default({}) is mapping else {} }}"
     _config_rules:
-      - ok: "{{ hardware_profile | default('') in _hardware_profile_names }}"
+      - ok: "{{ workstation_hardware_profile | default('') in _hardware_profile_names }}"
         msg: >-
-          hardware_profile must name an entry of hardware_profiles, one of
+          workstation_hardware_profile must name an entry of workstation_hardware_profiles, one of
           {{ _hardware_profile_names | join(', ') }} (use generic when no
-          hardware-specific profile applies); got {{ hardware_profile | default(none) | to_json }}.
-      - ok: "{{ ziti_service_name | default('ziti-edge-tunnel.service') | string is match(_ziti_unit_re) }}"
+          hardware-specific profile applies); got {{ workstation_hardware_profile | default(none) | to_json }}.
+      - ok: "{{ workstation_ziti_service_name | default('ziti-edge-tunnel.service') | string is match(_ziti_unit_re) }}"
         msg: >-
-          ziti_service_name must be the tunnel's full systemd unit name ending in
+          workstation_ziti_service_name must be the tunnel's full systemd unit name ending in
           .service, such as ziti-edge-tunnel.service (its drop-ins go to
-          /etc/systemd/system/<name>.d); got {{ ziti_service_name | default(none) | to_json }}.
+          /etc/systemd/system/<name>.d); got {{ workstation_ziti_service_name | default(none) | to_json }}.
       - ok: "{{ _ziti_pins | map('string') | reject('match', _ziti_pin_name_re) | list | length == 0 }}"
         msg: >-
-          ziti_etc_hosts_pins entries must be bare host names (letters, digits,
+          workstation_ziti_etc_hosts_pins entries must be bare host names (letters, digits,
           dot, dash, underscore), such as registry.lab.example.edu; got
           {{ _ziti_pins | map('string') | reject('match', _ziti_pin_name_re) | list | to_json }}.
-      - ok: "{{ ziti_pin_resolver | default('100.64.0.2') | string is match('^[0-9]{1,3}([.][0-9]{1,3}){3}$') }}"
+      - ok: "{{ workstation_ziti_pin_resolver | default('100.64.0.2') | string is match('^[0-9]{1,3}([.][0-9]{1,3}){3}$') }}"
         msg: >-
-          ziti_pin_resolver must be the tunnel resolver's IPv4 address, such as
-          100.64.0.2; got {{ ziti_pin_resolver | default(none) | to_json }}.
-      - ok: "{{ ziti_pin_wait | default(120) | string is match(_whole_number_re) }}"
+          workstation_ziti_pin_resolver must be the tunnel resolver's IPv4 address, such as
+          100.64.0.2; got {{ workstation_ziti_pin_resolver | default(none) | to_json }}.
+      - ok: "{{ workstation_ziti_pin_wait | default(120) | string is match(_whole_number_re) }}"
         msg: >-
-          ziti_pin_wait must be a whole number of seconds (0 or more); got
-          {{ ziti_pin_wait | default(none) | to_json }}.
-      - ok: "{{ dev_user_home | default('') | string is match('^/\\S+$') }}"
+          workstation_ziti_pin_wait must be a whole number of seconds (0 or more); got
+          {{ workstation_ziti_pin_wait | default(none) | to_json }}.
+      - ok: "{{ workstation_dev_user_home | default('') | string is match('^/\\S+$') }}"
         msg: >-
-          dev_user_home must be the primary account's absolute home directory,
-          such as /home/researcher; got {{ dev_user_home | default(none) | to_json }}.
+          workstation_dev_user_home must be the primary account's absolute home directory,
+          such as /home/researcher; got {{ workstation_dev_user_home | default(none) | to_json }}.
       - ok: >-
           {{ workstation_update_ring | default('') not in ['canary', 'early', 'general']
              or (workstation_update_ring in _ring_ages and workstation_update_ring in _ring_delays) }}
@@ -228,238 +228,238 @@
       # earlyoom and the memory-capped browser launcher (docs/memory-resilience.md).
       - ok: "{{ _earlyoom_levels | select('match', _earlyoom_level_re) | list | length == 2 }}"
         msg: >-
-          earlyoom_mem_percent and earlyoom_swap_percent must each be a whole
+          workstation_earlyoom_mem_percent and workstation_earlyoom_swap_percent must each be a whole
           percent from 1 to 100, or a SIGTERM,SIGKILL pair of them such as 8,4;
-          got {{ earlyoom_mem_percent | default(none) | to_json }} and
-          {{ earlyoom_swap_percent | default(none) | to_json }}.
+          got {{ workstation_earlyoom_mem_percent | default(none) | to_json }} and
+          {{ workstation_earlyoom_swap_percent | default(none) | to_json }}.
       - ok: "{{ _earlyoom_level_pairs | map('sort', reverse=true) | list == _earlyoom_level_pairs }}"
         msg: >-
-          earlyoom_mem_percent and earlyoom_swap_percent must not put the
+          workstation_earlyoom_mem_percent and workstation_earlyoom_swap_percent must not put the
           SIGKILL level above the SIGTERM level (8,4, not 4,8); got
-          {{ earlyoom_mem_percent | default(none) | to_json }} and
-          {{ earlyoom_swap_percent | default(none) | to_json }}.
-      - ok: "{{ earlyoom_report_interval | default(300) | string is match(_whole_number_re) }}"
+          {{ workstation_earlyoom_mem_percent | default(none) | to_json }} and
+          {{ workstation_earlyoom_swap_percent | default(none) | to_json }}.
+      - ok: "{{ workstation_earlyoom_report_interval | default(300) | string is match(_whole_number_re) }}"
         msg: >-
-          earlyoom_report_interval must be a whole number of seconds, 0 (no
-          reports) or more; got {{ earlyoom_report_interval | default(none) | to_json }}.
+          workstation_earlyoom_report_interval must be a whole number of seconds, 0 (no
+          reports) or more; got {{ workstation_earlyoom_report_interval | default(none) | to_json }}.
       - ok: >-
-          {{ [earlyoom_prefer_regex | default(''), earlyoom_avoid_regex | default('')]
+          {{ [workstation_earlyoom_prefer_regex | default(''), workstation_earlyoom_avoid_regex | default('')]
              | map('string') | select('search', _earlyoom_regex_bad_re) | list | length == 0 }}
         msg: >-
-          earlyoom_prefer_regex and earlyoom_avoid_regex must not contain quotes,
+          workstation_earlyoom_prefer_regex and workstation_earlyoom_avoid_regex must not contain quotes,
           backslashes or line breaks (they are passed to earlyoom through
-          /etc/default/earlyoom); got {{ earlyoom_prefer_regex | default(none) | to_json }} and
-          {{ earlyoom_avoid_regex | default(none) | to_json }}.
-      - ok: "{{ browser_memory_cap_slice | default('app-browser.slice') | string is match('^[A-Za-z0-9_.-]+[.]slice$') }}"
+          /etc/default/earlyoom); got {{ workstation_earlyoom_prefer_regex | default(none) | to_json }} and
+          {{ workstation_earlyoom_avoid_regex | default(none) | to_json }}.
+      - ok: "{{ workstation_browser_memory_cap_slice | default('app-browser.slice') | string is match('^[A-Za-z0-9_.-]+[.]slice$') }}"
         msg: >-
-          browser_memory_cap_slice must be a systemd slice name such as
-          app-browser.slice; got {{ browser_memory_cap_slice | default(none) | to_json }}.
+          workstation_browser_memory_cap_slice must be a systemd slice name such as
+          app-browser.slice; got {{ workstation_browser_memory_cap_slice | default(none) | to_json }}.
       - ok: >-
           {{ _bmc_list | length == _bmc_maps | length
              and _bmc_names | select('match', '^[a-z0-9][a-z0-9._-]*$') | list | length == _bmc_maps | length
              and _bmc_names | unique | list | length == _bmc_names | length }}
         msg: >-
-          browser_memory_cap_browsers must list mappings, each with a unique
+          workstation_browser_memory_cap_browsers must list mappings, each with a unique
           name of lower-case letters, digits, dot, dash or underscore (the
           launcher is ~/.local/bin/NAME-capped); got
-          {{ browser_memory_cap_browsers | default(none) | to_json }}.
+          {{ workstation_browser_memory_cap_browsers | default(none) | to_json }}.
       - ok: >-
           {{ _bmc_maps | map(attribute='command', default='') | map('string')
              | select('match', '^/[A-Za-z0-9._+/-]+$') | list | length == _bmc_maps | length
              and _bmc_maps | map(attribute='desktop_id', default='') | map('string')
              | select('match', '^[A-Za-z0-9._-]+[.]desktop$') | list | length == _bmc_maps | length }}
         msg: >-
-          each browser_memory_cap_browsers entry needs command (the absolute
+          each workstation_browser_memory_cap_browsers entry needs command (the absolute
           path of the browser's own launcher, such as /usr/bin/brave-browser-stable)
           and desktop_id (a desktop file name such as brave-browser.desktop); got
           {{ _bmc_maps | map(attribute='command', default=none) | list | to_json }} and
           {{ _bmc_maps | map(attribute='desktop_id', default=none) | list | to_json }}.
       - ok: "{{ (_bmc_highs + _bmc_maxes) | select('match', _bmc_size_re) | list | length == (_bmc_highs + _bmc_maxes) | length }}"
         msg: >-
-          each browser_memory_cap_browsers entry needs memory_high and
+          each workstation_browser_memory_cap_browsers entry needs memory_high and
           memory_max as a systemd memory size (16G, 512M), a percentage of RAM
           (25%) or infinity; got memory_high {{ _bmc_highs | to_json }} and
           memory_max {{ _bmc_maxes | to_json }}.
       - ok: "{{ _bmc_byte_pairs | map('sort') | list == _bmc_byte_pairs }}"
         msg: >-
-          memory_high of a browser_memory_cap_browsers entry must not be above
+          memory_high of a workstation_browser_memory_cap_browsers entry must not be above
           its memory_max (the browser is slowed at memory_high, stopped at
           memory_max); got memory_high {{ _bmc_highs | to_json }} and memory_max
           {{ _bmc_maxes | to_json }}.
-      - ok: "{{ agent_cpu_policy_quota | default('auto') | string | trim is match('^(auto|[1-9][0-9]*%)$') }}"
+      - ok: "{{ workstation_agent_cpu_policy_quota | default('auto') | string | trim is match('^(auto|[1-9][0-9]*%)$') }}"
         msg: >-
-          agent_cpu_policy_quota must be auto (derived from the CPU count) or a
+          workstation_agent_cpu_policy_quota must be auto (derived from the CPU count) or a
           systemd CPU percentage, such as 800% for eight CPUs; got
-          {{ agent_cpu_policy_quota | default(none) | to_json }}.
+          {{ workstation_agent_cpu_policy_quota | default(none) | to_json }}.
       - ok: >-
-          {{ agent_cpu_policy_share_percent | default(75) | string is match(_whole_number_re)
-             and agent_cpu_policy_share_percent | default(75) | int >= 1
-             and agent_cpu_policy_share_percent | default(75) | int <= 100 }}
+          {{ workstation_agent_cpu_policy_share_percent | default(75) | string is match(_whole_number_re)
+             and workstation_agent_cpu_policy_share_percent | default(75) | int >= 1
+             and workstation_agent_cpu_policy_share_percent | default(75) | int <= 100 }}
         msg: >-
-          agent_cpu_policy_share_percent must be a whole percent from 1 to 100
+          workstation_agent_cpu_policy_share_percent must be a whole percent from 1 to 100
           (the share of all CPUs the agents may use); got
-          {{ agent_cpu_policy_share_percent | default(none) | to_json }}.
+          {{ workstation_agent_cpu_policy_share_percent | default(none) | to_json }}.
       - ok: >-
-          {{ agent_cpu_policy_reserve_cpus | default(1) | string is match(_whole_number_re)
-             and agent_cpu_policy_min_quota_percent | default(50) | string is match(_whole_number_re)
-             and agent_cpu_policy_min_quota_percent | default(50) | int >= 1 }}
+          {{ workstation_agent_cpu_policy_reserve_cpus | default(1) | string is match(_whole_number_re)
+             and workstation_agent_cpu_policy_min_quota_percent | default(50) | string is match(_whole_number_re)
+             and workstation_agent_cpu_policy_min_quota_percent | default(50) | int >= 1 }}
         msg: >-
-          agent_cpu_policy_reserve_cpus must be a whole number of CPUs (0 or
-          more) and agent_cpu_policy_min_quota_percent a whole percent of one
-          CPU of at least 1; got {{ agent_cpu_policy_reserve_cpus | default(none) | to_json }} and
-          {{ agent_cpu_policy_min_quota_percent | default(none) | to_json }}.
+          workstation_agent_cpu_policy_reserve_cpus must be a whole number of CPUs (0 or
+          more) and workstation_agent_cpu_policy_min_quota_percent a whole percent of one
+          CPU of at least 1; got {{ workstation_agent_cpu_policy_reserve_cpus | default(none) | to_json }} and
+          {{ workstation_agent_cpu_policy_min_quota_percent | default(none) | to_json }}.
       - ok: >-
-          {{ agent_cpu_policy_weight | default(50) | string is match(_whole_number_re)
-             and agent_cpu_policy_weight | default(50) | int >= 1
-             and agent_cpu_policy_weight | default(50) | int <= 10000 }}
+          {{ workstation_agent_cpu_policy_weight | default(50) | string is match(_whole_number_re)
+             and workstation_agent_cpu_policy_weight | default(50) | int >= 1
+             and workstation_agent_cpu_policy_weight | default(50) | int <= 10000 }}
         msg: >-
-          agent_cpu_policy_weight must be a systemd CPUWeight from 1 to 10000
-          (100 is systemd's default); got {{ agent_cpu_policy_weight | default(none) | to_json }}.
+          workstation_agent_cpu_policy_weight must be a systemd CPUWeight from 1 to 10000
+          (100 is systemd's default); got {{ workstation_agent_cpu_policy_weight | default(none) | to_json }}.
       - ok: "{{ _agent_cpu_commands | map('string') | reject('match', _env_name_re) | list | length == 0 }}"
         msg: >-
-          agent_cpu_policy_wrapped_commands entries become shell function names,
+          workstation_agent_cpu_policy_wrapped_commands entries become shell function names,
           so each must be a plain identifier (letters, digits and underscore,
           not starting with a digit), such as claude; got
           {{ _agent_cpu_commands | map('string') | reject('match', _env_name_re) | list | to_json }}.
-      - ok: "{{ agent_cpu_policy_slice | default('curiosity-agents.slice') | string is match('^[A-Za-z0-9_.@-]+[.]slice$') }}"
+      - ok: "{{ workstation_agent_cpu_policy_slice | default('curiosity-agents.slice') | string is match('^[A-Za-z0-9_.@-]+[.]slice$') }}"
         msg: >-
-          agent_cpu_policy_slice must be a systemd slice unit name without a
+          workstation_agent_cpu_policy_slice must be a systemd slice unit name without a
           path, such as curiosity-agents.slice; got
-          {{ agent_cpu_policy_slice | default(none) | to_json }}.
+          {{ workstation_agent_cpu_policy_slice | default(none) | to_json }}.
       # hypersystem-desktop (catalog#142, docs/hypersystem-desktop.md).
       - ok: >-
-          {{ hypersystem_desktop_catalog_src | default('') | string | length == 0
-             or hypersystem_desktop_catalog_src | string is match('^(https://[^/@\s]+(/\S*)?|/\S+)$') }}
+          {{ workstation_hypersystem_desktop_catalog_src | default('') | string | length == 0
+             or workstation_hypersystem_desktop_catalog_src | string is match('^(https://[^/@\s]+(/\S*)?|/\S+)$') }}
         msg: >-
-          hypersystem_desktop_catalog_src must be empty, an https:// URL without
-          login details before an @ (put a token in hypersystem_desktop_catalog_headers),
+          workstation_hypersystem_desktop_catalog_src must be empty, an https:// URL without
+          login details before an @ (put a token in workstation_hypersystem_desktop_catalog_headers),
           or an absolute path on the host, such as
           https://suite.example.org/catalog/v1/catalog.json; got
-          {{ hypersystem_desktop_catalog_src | default('') | regex_replace('://[^/@\s]*@', '://***@') | to_json }}.
-      - ok: "{{ not (_hsd_on | bool) or (hypersystem_desktop_catalog_src | default('') | string | length > 0) != (_hsd_apps_given | bool) }}"
+          {{ workstation_hypersystem_desktop_catalog_src | default('') | regex_replace('://[^/@\s]*@', '://***@') | to_json }}.
+      - ok: "{{ not (_hsd_on | bool) or (workstation_hypersystem_desktop_catalog_src | default('') | string | length > 0) != (_hsd_apps_given | bool) }}"
         msg: >-
-          hypersystem_desktop_enabled is true, so exactly one source of apps must be
-          set: hypersystem_desktop_catalog_src (the suite catalog document) or
-          hypersystem_desktop_apps (the apps themselves); got catalog_src
-          {{ hypersystem_desktop_catalog_src | default('') | regex_replace('://[^/@\s]*@', '://***@') | to_json }}
-          and {{ hypersystem_desktop_apps | default([]) | length }} app(s).
+          workstation_hypersystem_desktop_enabled is true, so exactly one source of apps must be
+          set: workstation_hypersystem_desktop_catalog_src (the suite catalog document) or
+          workstation_hypersystem_desktop_apps (the apps themselves); got catalog_src
+          {{ workstation_hypersystem_desktop_catalog_src | default('') | regex_replace('://[^/@\s]*@', '://***@') | to_json }}
+          and {{ workstation_hypersystem_desktop_apps | default([]) | length }} app(s).
       - ok: "{{ not (_hsd_on | bool) or workstation_profile | default('') in ['desktop', 'thin-client'] }}"
         msg: >-
-          hypersystem_desktop_enabled is true, but suite web apps install only on the
+          workstation_hypersystem_desktop_enabled is true, but suite web apps install only on the
           desktop and thin-client profiles (they need a desktop session and a browser);
           workstation_profile is {{ workstation_profile | default(none) | to_json }}.
-      - ok: "{{ hypersystem_desktop_statuses | default(['beta', 'ga']) | length > 0 }}"
+      - ok: "{{ workstation_hypersystem_desktop_statuses | default(['beta', 'ga']) | length > 0 }}"
         msg: >-
-          hypersystem_desktop_statuses must list beta, ga or both (planned and retired
+          workstation_hypersystem_desktop_statuses must list beta, ga or both (planned and retired
           apps are never usable); it is empty.
-      - ok: "{{ hypersystem_desktop_browser | default('auto') in ['auto'] + _hsd_targets | list }}"
+      - ok: "{{ workstation_hypersystem_desktop_browser | default('auto') in ['auto'] + _hsd_targets | list }}"
         msg: >-
-          hypersystem_desktop_browser must be auto or a key of
-          hypersystem_desktop_browser_targets ({{ _hsd_targets | list | join(', ') }}); got
-          {{ hypersystem_desktop_browser | default(none) | to_json }}.
-      - ok: "{{ hypersystem_desktop_policy_file_name | default('30-hypersystem-desktop.json') | string is match('^[A-Za-z0-9._-]+[.]json$') }}"
+          workstation_hypersystem_desktop_browser must be auto or a key of
+          workstation_hypersystem_desktop_browser_targets ({{ _hsd_targets | list | join(', ') }}); got
+          {{ workstation_hypersystem_desktop_browser | default(none) | to_json }}.
+      - ok: "{{ workstation_hypersystem_desktop_policy_file_name | default('30-hypersystem-desktop.json') | string is match('^[A-Za-z0-9._-]+[.]json$') }}"
         msg: >-
-          hypersystem_desktop_policy_file_name must be a file name ending in .json
+          workstation_hypersystem_desktop_policy_file_name must be a file name ending in .json
           without a path, such as 30-hypersystem-desktop.json (browsers read only
           *.json from their managed policy folder); got
-          {{ hypersystem_desktop_policy_file_name | default(none) | to_json }}.
+          {{ workstation_hypersystem_desktop_policy_file_name | default(none) | to_json }}.
       - ok: >-
           {{ not (_hsd_on | bool)
-             or not (hypersystem_desktop_hyperharness_enabled | default(false) | bool)
-             or (hypersystem_desktop_hyperharness_install_argv | default([]) | length > 0
-                 and hypersystem_desktop_hyperharness_creates | default('') | string is match('^/\S+$')) }}
+             or not (workstation_hypersystem_desktop_hyperharness_enabled | default(false) | bool)
+             or (workstation_hypersystem_desktop_hyperharness_install_argv | default([]) | length > 0
+                 and workstation_hypersystem_desktop_hyperharness_creates | default('') | string is match('^/\S+$')) }}
         msg: >-
-          hypersystem_desktop_hyperharness_enabled is true, so
-          hypersystem_desktop_hyperharness_install_argv (the installer command as a
-          list) and hypersystem_desktop_hyperharness_creates (an absolute path that
+          workstation_hypersystem_desktop_hyperharness_enabled is true, so
+          workstation_hypersystem_desktop_hyperharness_install_argv (the installer command as a
+          list) and workstation_hypersystem_desktop_hyperharness_creates (an absolute path that
           exists once hyperharness is installed) must both be set; got
-          {{ hypersystem_desktop_hyperharness_install_argv | default([]) | to_json }} and
-          {{ hypersystem_desktop_hyperharness_creates | default('') | to_json }}.
+          {{ workstation_hypersystem_desktop_hyperharness_install_argv | default([]) | to_json }} and
+          {{ workstation_hypersystem_desktop_hyperharness_creates | default('') | to_json }}.
       - ok: >-
-          {{ hypersystem_desktop_ziti_identity_name | default('') | string | length == 0
-             or hypersystem_desktop_ziti_identity_name | string is match('^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$') }}
+          {{ workstation_hypersystem_desktop_ziti_identity_name | default('') | string | length == 0
+             or workstation_hypersystem_desktop_ziti_identity_name | string is match('^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$') }}
         msg: >-
-          hypersystem_desktop_ziti_identity_name must be empty or a file-safe name of
+          workstation_hypersystem_desktop_ziti_identity_name must be empty or a file-safe name of
           at most 128 letters, digits, dots, dashes and underscores (it names
           <identity_dir>/<name>.json), such as laptop-17; got
-          {{ hypersystem_desktop_ziti_identity_name | default(none) | to_json }}.
+          {{ workstation_hypersystem_desktop_ziti_identity_name | default(none) | to_json }}.
       - ok: "{{ _hsd_services | map('string') | reject('match', _hsd_name_re) | list | length == 0 }}"
         msg: >-
-          hypersystem_desktop_ziti_services entries must be Ziti service names
+          workstation_hypersystem_desktop_ziti_services entries must be Ziti service names
           (letters, digits, dot, dash, underscore), such as notebooks.hypersystem; got
           {{ _hsd_services | map('string') | reject('match', _hsd_name_re) | list | to_json }}.
       - ok: >-
-          {{ hypersystem_desktop_ziti_service_wait | default(30) | string is match(_whole_number_re)
-             and hypersystem_desktop_catalog_timeout | default(30) | string is match(_whole_number_re)
-             and hypersystem_desktop_catalog_timeout | default(30) | int >= 1 }}
+          {{ workstation_hypersystem_desktop_ziti_service_wait | default(30) | string is match(_whole_number_re)
+             and workstation_hypersystem_desktop_catalog_timeout | default(30) | string is match(_whole_number_re)
+             and workstation_hypersystem_desktop_catalog_timeout | default(30) | int >= 1 }}
         msg: >-
-          hypersystem_desktop_ziti_service_wait must be a whole number of seconds (0 or
-          more) and hypersystem_desktop_catalog_timeout one of at least 1; got
-          {{ hypersystem_desktop_ziti_service_wait | default(none) | to_json }} and
-          {{ hypersystem_desktop_catalog_timeout | default(none) | to_json }}.
-      - ok: "{{ hypersystem_desktop_ziti_tunnel_command | default('ziti-edge-tunnel') | string is match('^([A-Za-z0-9._+-]+|/[A-Za-z0-9._+/-]+)$') }}"
+          workstation_hypersystem_desktop_ziti_service_wait must be a whole number of seconds (0 or
+          more) and workstation_hypersystem_desktop_catalog_timeout one of at least 1; got
+          {{ workstation_hypersystem_desktop_ziti_service_wait | default(none) | to_json }} and
+          {{ workstation_hypersystem_desktop_catalog_timeout | default(none) | to_json }}.
+      - ok: "{{ workstation_hypersystem_desktop_ziti_tunnel_command | default('ziti-edge-tunnel') | string is match('^([A-Za-z0-9._+-]+|/[A-Za-z0-9._+/-]+)$') }}"
         msg: >-
-          hypersystem_desktop_ziti_tunnel_command must be a command name on PATH, such
+          workstation_hypersystem_desktop_ziti_tunnel_command must be a command name on PATH, such
           as ziti-edge-tunnel, or an absolute path, without spaces or shell characters; got
-          {{ hypersystem_desktop_ziti_tunnel_command | default(none) | to_json }}.
-      - ok: "{{ hypersystem_desktop_ziti_dns_ip_range | default('100.64.0.0/10') | string is match('^[0-9]{1,3}([.][0-9]{1,3}){3}/[0-9]{1,2}$') }}"
+          {{ workstation_hypersystem_desktop_ziti_tunnel_command | default(none) | to_json }}.
+      - ok: "{{ workstation_hypersystem_desktop_ziti_dns_ip_range | default('100.64.0.0/10') | string is match('^[0-9]{1,3}([.][0-9]{1,3}){3}/[0-9]{1,2}$') }}"
         msg: >-
-          hypersystem_desktop_ziti_dns_ip_range must be the tunnel's IPv4 DNS range in
+          workstation_hypersystem_desktop_ziti_dns_ip_range must be the tunnel's IPv4 DNS range in
           CIDR form, such as 100.64.0.0/10; got
-          {{ hypersystem_desktop_ziti_dns_ip_range | default(none) | to_json }}.
+          {{ workstation_hypersystem_desktop_ziti_dns_ip_range | default(none) | to_json }}.
       - ok: >-
-          {{ catalog_integrity_mode | default('warn') != 'enforce'
-             or catalog_signing_key_fingerprint | default('') | string | trim is match('^[0-9A-Fa-f]{40}$') }}
+          {{ workstation_catalog_integrity_mode | default('warn') != 'enforce'
+             or workstation_catalog_signing_key_fingerprint | default('') | string | trim is match('^[0-9A-Fa-f]{40}$') }}
         msg: >-
-          catalog_integrity_mode enforce needs catalog_signing_key_fingerprint,
+          workstation_catalog_integrity_mode enforce needs workstation_catalog_signing_key_fingerprint,
           the 40-character fingerprint of the trusted signing key; got
-          {{ catalog_signing_key_fingerprint | default('') | to_json }}. Use warn until the key is provisioned.
-      - ok: "{{ not (coder_cli_enabled | default(false) | bool) or coder_deployment_url | default('') | length > 0 }}"
+          {{ workstation_catalog_signing_key_fingerprint | default('') | to_json }}. Use warn until the key is provisioned.
+      - ok: "{{ not (workstation_coder_cli_enabled | default(false) | bool) or workstation_coder_deployment_url | default('') | length > 0 }}"
         msg: >-
-          coder_cli_enabled is true, so coder_deployment_url must be set to the
+          workstation_coder_cli_enabled is true, so workstation_coder_deployment_url must be set to the
           lab's own Coder deployment, such as https://coder.example.org; it is empty.
       - ok: >-
           {{ workstation_profile | default('') != 'workspace'
-             or accessibility_packages | default([]) | length == 0 }}
+             or workstation_accessibility_packages | default([]) | length == 0 }}
         msg: >-
-          accessibility_packages lists {{ accessibility_packages | default([]) | to_json }}, but
+          workstation_accessibility_packages lists {{ workstation_accessibility_packages | default([]) | to_json }}, but
           workstation_profile workspace has no desktop session to run them in;
           they install on desktop, thin-client and byod-kiosk. Leave the list
           empty on a workspace.
       - ok: >-
           {{ workstation_profile | default('') != 'workspace'
-             or not (workspace_git_auth_helper_enabled | default(false) | bool)
+             or not (workstation_workspace_git_auth_helper_enabled | default(false) | bool)
              or _workspace_helper_unset | length == 0 }}
         msg: >-
-          workspace_git_auth_helper_enabled is true, so workspace_git_host (the
-          git server, such as git.example.org), workspace_external_auth_provider
+          workstation_workspace_git_auth_helper_enabled is true, so workstation_workspace_git_host (the
+          git server, such as git.example.org), workstation_workspace_external_auth_provider
           (the workspace service's id for its external-auth provider),
-          workspace_external_auth_binary and workspace_git_auth_username
+          workstation_workspace_external_auth_binary and workstation_workspace_git_auth_username
           must all be set; empty: {{ _workspace_helper_unset | join(', ') }}
           (docs/workspace-providers.md).
-      - ok: "{{ workspace_git_host | default('') | string is match(_workspace_host_re) }}"
+      - ok: "{{ workstation_workspace_git_host | default('') | string is match(_workspace_host_re) }}"
         msg: >-
-          workspace_git_host must be empty or a host name with an optional
+          workstation_workspace_git_host must be empty or a host name with an optional
           :port, without scheme, path or login, such as git.example.org; got
-          {{ workspace_git_host | default('') | regex_replace('://[^/@\s]*@', '://***@') | to_json }}.
+          {{ workstation_workspace_git_host | default('') | regex_replace('://[^/@\s]*@', '://***@') | to_json }}.
       - ok: >-
-          {{ [workspace_external_auth_provider | default(''), workspace_git_auth_username | default('oauth2')]
+          {{ [workstation_workspace_external_auth_provider | default(''), workstation_workspace_git_auth_username | default('oauth2')]
              | map('string') | reject('match', _workspace_name_re) | list | length == 0 }}
         msg: >-
-          workspace_external_auth_provider and workspace_git_auth_username
+          workstation_workspace_external_auth_provider and workstation_workspace_git_auth_username
           may use only letters, digits, dot, dash and underscore; got
-          {{ workspace_external_auth_provider | default('') | to_json }} and
-          {{ workspace_git_auth_username | default('') | to_json }}.
-      - ok: "{{ workspace_external_auth_binary | default('') | string is match(_workspace_command_re) }}"
+          {{ workstation_workspace_external_auth_provider | default('') | to_json }} and
+          {{ workstation_workspace_git_auth_username | default('') | to_json }}.
+      - ok: "{{ workstation_workspace_external_auth_binary | default('') | string is match(_workspace_command_re) }}"
         msg: >-
-          workspace_external_auth_binary must be a command name on PATH, such as
+          workstation_workspace_external_auth_binary must be a command name on PATH, such as
           coder, or an absolute path, without spaces or shell characters; got
-          {{ workspace_external_auth_binary | default('') | to_json }}.
+          {{ workstation_workspace_external_auth_binary | default('') | to_json }}.
       - ok: >-
           {{ (_workspace_env | list + _workspace_env_unset) | map('string')
              | reject('match', _env_name_re) | list | length == 0 }}
         msg: >-
-          workspace_login_env keys and workspace_login_env_unset entries must be
+          workstation_workspace_login_env keys and workstation_workspace_login_env_unset entries must be
           environment variable names (letters, digits and underscore, not
           starting with a digit), such as GITLAB_HOST; got
           {{ (_workspace_env | list + _workspace_env_unset) | map('string') | reject('match', _env_name_re) | list | to_json }}.
@@ -469,109 +469,109 @@
              and _workspace_env | dict2items | map(attribute='value') | map('string')
              | select('search', '[\r\n]') | list | length == 0 }}
         msg: >-
-          workspace_login_env values must be single-line strings or numbers; got
+          workstation_workspace_login_env values must be single-line strings or numbers; got
           {{ _workspace_env | to_json }}.
       - ok: >-
-          {{ user_dotfiles_repo | default('') | length == 0
-             or user_dotfiles_apply | default('force') != 'review'
-             or (user_dotfiles_review_argv | default([]) | length > 0
-                 and user_dotfiles_review_argv[0] | string is match('^/')) }}
+          {{ workstation_user_dotfiles_repo | default('') | length == 0
+             or workstation_user_dotfiles_apply | default('force') != 'review'
+             or (workstation_user_dotfiles_review_argv | default([]) | length > 0
+                 and workstation_user_dotfiles_review_argv[0] | string is match('^/')) }}
         msg: >-
-          user_dotfiles_apply is review, so user_dotfiles_review_argv must be the
+          workstation_user_dotfiles_apply is review, so workstation_user_dotfiles_review_argv must be the
           dotfiles repo's own review gate as an argv list starting with an
           absolute path, such as ["/home/example/.local/bin/dotfiles-review", "sync"];
-          got {{ user_dotfiles_review_argv | default([]) | to_json }}.
-      - ok: "{{ workstation_profile | default('') != 'byod-kiosk' or kiosk_target_url | default('') | length > 0 }}"
+          got {{ workstation_user_dotfiles_review_argv | default([]) | to_json }}.
+      - ok: "{{ workstation_profile | default('') != 'byod-kiosk' or workstation_kiosk_target_url | default('') | length > 0 }}"
         msg: >-
-          workstation_profile byod-kiosk needs kiosk_target_url, the page the
+          workstation_profile byod-kiosk needs workstation_kiosk_target_url, the page the
           kiosk opens (such as https://portal.example.org); it is empty.
       - ok: >-
           {{ workstation_profile | default('') != 'thin-client'
-             or not (missionctl_enabled | default(false) | bool)
-             or (missionctl_install_url | default('') | length > 0
-                 and missionctl_install_sha256 | default('') | length > 0) }}
+             or not (workstation_missionctl_enabled | default(false) | bool)
+             or (workstation_missionctl_install_url | default('') | length > 0
+                 and workstation_missionctl_install_sha256 | default('') | length > 0) }}
         msg: >-
-          missionctl_enabled is true on a thin-client, so missionctl_install_url
-          (a direct https:// link to the binary) and missionctl_install_sha256
+          workstation_missionctl_enabled is true on a thin-client, so workstation_missionctl_install_url
+          (a direct https:// link to the binary) and workstation_missionctl_install_sha256
           (its trusted SHA-256) must both be set; got
-          {{ missionctl_install_url | default('') | regex_replace('://[^/@\s]*@', '://***@') | to_json }} and
-          {{ missionctl_install_sha256 | default('') | to_json }}.
+          {{ workstation_missionctl_install_url | default('') | regex_replace('://[^/@\s]*@', '://***@') | to_json }} and
+          {{ workstation_missionctl_install_sha256 | default('') | to_json }}.
       - ok: >-
           {{ workstation_profile | default('') == 'byod-kiosk'
-             or not (focuspass_screenlock_enabled | default(false) | bool)
-             or (focuspass_screenlock_install_url | default('') | length > 0
-                 and focuspass_screenlock_install_sha256 | default('') | length > 0) }}
+             or not (workstation_focuspass_screenlock_enabled | default(false) | bool)
+             or (workstation_focuspass_screenlock_install_url | default('') | length > 0
+                 and workstation_focuspass_screenlock_install_sha256 | default('') | length > 0) }}
         msg: >-
-          focuspass_screenlock_enabled is true, so focuspass_screenlock_install_url
-          (an https:// link to the .deb) and focuspass_screenlock_install_sha256
+          workstation_focuspass_screenlock_enabled is true, so workstation_focuspass_screenlock_install_url
+          (an https:// link to the .deb) and workstation_focuspass_screenlock_install_sha256
           (its trusted SHA-256) must both be set; got
-          {{ focuspass_screenlock_install_url | default('') | regex_replace('://[^/@\s]*@', '://***@') | to_json }} and
-          {{ focuspass_screenlock_install_sha256 | default('') | to_json }}.
+          {{ workstation_focuspass_screenlock_install_url | default('') | regex_replace('://[^/@\s]*@', '://***@') | to_json }} and
+          {{ workstation_focuspass_screenlock_install_sha256 | default('') | to_json }}.
       - ok: >-
-          {{ not (catalog_tools_enabled | default(false) | bool)
-             or (catalog_tools_install_url | default('') | length > 0
-                 and catalog_tools_install_sha256 | default('') | length > 0) }}
+          {{ not (workstation_catalog_tools_enabled | default(false) | bool)
+             or (workstation_catalog_tools_install_url | default('') | length > 0
+                 and workstation_catalog_tools_install_sha256 | default('') | length > 0) }}
         msg: >-
-          catalog_tools_enabled is true, so catalog_tools_install_url (the
+          workstation_catalog_tools_enabled is true, so workstation_catalog_tools_install_url (the
           https:// link to a release's catalog-tools asset) and
-          catalog_tools_install_sha256 (the SHA-256 in its catalog-tools.sha256)
+          workstation_catalog_tools_install_sha256 (the SHA-256 in its catalog-tools.sha256)
           must both be set; got
-          {{ catalog_tools_install_url | default('') | regex_replace('://[^/@\s]*@', '://***@') | to_json }} and
-          {{ catalog_tools_install_sha256 | default('') | to_json }}.
+          {{ workstation_catalog_tools_install_url | default('') | regex_replace('://[^/@\s]*@', '://***@') | to_json }} and
+          {{ workstation_catalog_tools_install_sha256 | default('') | to_json }}.
       - ok: >-
           {{ workstation_profile | default('') not in ['desktop', 'thin-client', 'byod-kiosk']
-             or not (keycloak_sso_enabled | default(false) | bool)
-             or [keycloak_host | default(''), keycloak_realm | default(''), keycloak_desktop_client_id | default('')]
+             or not (workstation_keycloak_sso_enabled | default(false) | bool)
+             or [workstation_keycloak_host | default(''), workstation_keycloak_realm | default(''), workstation_keycloak_desktop_client_id | default('')]
                 | map('string') | select('eq', '') | list | length == 0 }}
         msg: >-
-          keycloak_sso_enabled is true, so keycloak_host, keycloak_realm and
-          keycloak_desktop_client_id must all be set; got
-          {{ keycloak_host | default('') | to_json }}, {{ keycloak_realm | default('') | to_json }} and
-          {{ keycloak_desktop_client_id | default('') | to_json }}.
+          workstation_keycloak_sso_enabled is true, so workstation_keycloak_host, workstation_keycloak_realm and
+          workstation_keycloak_desktop_client_id must all be set; got
+          {{ workstation_keycloak_host | default('') | to_json }}, {{ workstation_keycloak_realm | default('') | to_json }} and
+          {{ workstation_keycloak_desktop_client_id | default('') | to_json }}.
       - ok: >-
           {{ workstation_profile | default('') == 'thin-client'
-             or not (weechat_enabled | default(false) | bool)
-             or not (weechat_teams_enabled | default(false) | bool)
-             or weechat_teams_client_id | default('') | length > 0 }}
+             or not (workstation_weechat_enabled | default(false) | bool)
+             or not (workstation_weechat_teams_enabled | default(false) | bool)
+             or workstation_weechat_teams_client_id | default('') | length > 0 }}
         msg: >-
-          weechat_teams_enabled is true, so weechat_teams_client_id must be set
+          workstation_weechat_teams_enabled is true, so workstation_weechat_teams_client_id must be set
           to the operator's Teams public client ID; it is empty.
       - ok: >-
           {{ workstation_profile | default('') != 'desktop'
-             or not (jellyfin_desktop_enabled | default(false) | bool)
-             or jellyfin_web_url | default('') | length > 0 }}
+             or not (workstation_jellyfin_desktop_enabled | default(false) | bool)
+             or workstation_jellyfin_web_url | default('') | length > 0 }}
         msg: >-
-          jellyfin_desktop_enabled is true, so jellyfin_web_url must be set to
+          workstation_jellyfin_desktop_enabled is true, so workstation_jellyfin_web_url must be set to
           the Jellyfin server's address, such as https://jellyfin.example.org; it is empty.
       - ok: >-
-          {{ not (fleetd_enabled | default(false) | bool)
-             or (fleetd_registry_id | default('') | length > 0
-                 and fleetd_package_base_url | default('') | length > 0) }}
+          {{ not (workstation_fleetd_enabled | default(false) | bool)
+             or (workstation_fleetd_registry_id | default('') | length > 0
+                 and workstation_fleetd_package_base_url | default('') | length > 0) }}
         msg: >-
-          fleetd_enabled is true, so fleetd_registry_id (this device's registry
-          id) and fleetd_package_base_url (https, no trailing slash) must both be
-          set; got {{ fleetd_registry_id | default('') | to_json }} and
-          {{ fleetd_package_base_url | default('') | regex_replace('://[^/@\s]*@', '://***@') | to_json }}.
+          workstation_fleetd_enabled is true, so workstation_fleetd_registry_id (this device's registry
+          id) and workstation_fleetd_package_base_url (https, no trailing slash) must both be
+          set; got {{ workstation_fleetd_registry_id | default('') | to_json }} and
+          {{ workstation_fleetd_package_base_url | default('') | regex_replace('://[^/@\s]*@', '://***@') | to_json }}.
       - ok: >-
           {{ workstation_profile | default('') not in ['desktop', 'thin-client', 'byod-kiosk']
-             or pia_tunnel_apps | default([]) | length == 0
-             or not ((hardware_profiles | default({})).get(hardware_profile | default(''), {}).get('pia_vpn', false) | bool) }}
+             or workstation_pia_tunnel_apps | default([]) | length == 0
+             or not ((workstation_hardware_profiles | default({})).get(workstation_hardware_profile | default(''), {}).get('pia_vpn', false) | bool) }}
         msg: >-
-          hardware profile {{ hardware_profile | default('') | to_json }} sets pia_vpn: true (the
-          PIA desktop app split tunnel) and pia_tunnel_apps lists
-          {{ pia_tunnel_apps | default([]) | to_json }}. Use one mechanism per host: empty
-          pia_tunnel_apps, or a hardware profile without pia_vpn.
+          hardware profile {{ workstation_hardware_profile | default('') | to_json }} sets pia_vpn: true (the
+          PIA desktop app split tunnel) and workstation_pia_tunnel_apps lists
+          {{ workstation_pia_tunnel_apps | default([]) | to_json }}. Use one mechanism per host: empty
+          workstation_pia_tunnel_apps, or a hardware profile without pia_vpn.
       - ok: >-
-          {{ not ((hardware_profiles | default({})).get(hardware_profile | default(''), {}).get('pia_vpn', false) | bool)
-             or (pia_installer_build | default('') | string is match('^[0-9]+([.][0-9]+)*-[0-9]+$')
-                 and (pia_installer_x86_64_sha256 | default('') | length > 0
-                      or pia_installer_aarch64_sha256 | default('') | length > 0)) }}
+          {{ not ((workstation_hardware_profiles | default({})).get(workstation_hardware_profile | default(''), {}).get('pia_vpn', false) | bool)
+             or (workstation_pia_installer_build | default('') | string is match('^[0-9]+([.][0-9]+)*-[0-9]+$')
+                 and (workstation_pia_installer_x86_64_sha256 | default('') | length > 0
+                      or workstation_pia_installer_aarch64_sha256 | default('') | length > 0)) }}
         msg: >-
-          hardware profile {{ hardware_profile | default('') | to_json }} sets pia_vpn: true, so
-          pia_installer_build must name a PIA build such as "3.8-08539" and
-          pia_installer_x86_64_sha256 or pia_installer_aarch64_sha256 its SHA-256 (PIA publishes
+          hardware profile {{ workstation_hardware_profile | default('') | to_json }} sets pia_vpn: true, so
+          workstation_pia_installer_build must name a PIA build such as "3.8-08539" and
+          workstation_pia_installer_x86_64_sha256 or workstation_pia_installer_aarch64_sha256 its SHA-256 (PIA publishes
           no checksum; docs/pia-vpn-and-wifi.md#updating-the-pinned-installer); got
-          {{ pia_installer_build | default('') | to_json }}.
+          {{ workstation_pia_installer_build | default('') | to_json }}.
 
 # Rules that read a secret. no_log keeps the values out of every output
 # (tests/test_no_log_policy.py); only the messages, which name the variable and
@@ -583,18 +583,18 @@
     _config_hidden_rules:
       - ok: >-
           {{ workstation_profile | default('') not in ['desktop', 'thin-client', 'byod-kiosk']
-             or wifi_ssid | default('') | length == 0
-             or wifi_psk | default('') | string | length >= 8 }}
+             or workstation_wifi_ssid | default('') | length == 0
+             or workstation_wifi_psk | default('') | string | length >= 8 }}
         msg: >-
-          wifi_ssid is set, so wifi_psk (the network's passphrase) must have at
+          workstation_wifi_ssid is set, so workstation_wifi_psk (the network's passphrase) must have at
           least 8 characters; its value is not shown. Keep it in Ansible Vault
           or protected host variables.
       - ok: >-
-          {{ hypersystem_desktop_ziti_enrollment_jwt | default('') | string | length == 0
-             or hypersystem_desktop_ziti_identity_name | default('') | string | length > 0 }}
+          {{ workstation_hypersystem_desktop_ziti_enrollment_jwt | default('') | string | length == 0
+             or workstation_hypersystem_desktop_ziti_identity_name | default('') | string | length > 0 }}
         msg: >-
-          hypersystem_desktop_ziti_enrollment_jwt is set, so
-          hypersystem_desktop_ziti_identity_name must name the identity it enrols
+          workstation_hypersystem_desktop_ziti_enrollment_jwt is set, so
+          workstation_hypersystem_desktop_ziti_identity_name must name the identity it enrols
           (<identity_dir>/<name>.json); the token is not shown. Keep it in Ansible
           Vault or pass it with -e @file, never in Git.
   no_log: true

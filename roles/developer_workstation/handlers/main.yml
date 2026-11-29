@@ -66,12 +66,12 @@
 - name: Restart Sunshine user service
   ansible.builtin.shell: |
     set -e
-    uid=$(id -u "{{ dev_user }}")
-    runuser -u "{{ dev_user }}" -- env \
+    uid=$(id -u "{{ workstation_dev_user }}")
+    runuser -u "{{ workstation_dev_user }}" -- env \
       XDG_RUNTIME_DIR="/run/user/$uid" \
       DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
       systemctl --user daemon-reload
-    runuser -u "{{ dev_user }}" -- env \
+    runuser -u "{{ workstation_dev_user }}" -- env \
       XDG_RUNTIME_DIR="/run/user/$uid" \
       DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
       systemctl --user restart sunshine.service
@@ -97,7 +97,7 @@
           systemctl --user daemon-reload
       - reload-agent-cpu-policy
       - "{{ item }}"
-  loop: "{{ dev_users | map(attribute='name') | list }}"
+  loop: "{{ workstation_dev_users | map(attribute='name') | list }}"
   changed_when: true
   failed_when: false
 
@@ -133,7 +133,7 @@
   ansible.builtin.script:
     cmd: curiosity-ziti-safe-restart
   environment:
-    ZITI_SAFE_UNIT: "{{ ziti_service_name }}"
+    ZITI_SAFE_UNIT: "{{ workstation_ziti_service_name }}"
   register: _ziti_safe_restart
   changed_when: "'restarted' in _ziti_safe_restart.stdout"
 
@@ -187,7 +187,7 @@
   ansible.builtin.systemd:
     name: curiosity-console-tuning.service
     state: restarted
-  when: console_tuning_apply_now | default(true) | bool
+  when: workstation_console_tuning_apply_now | default(true) | bool
 
 - name: Save console-setup font cache
   # Copies the configured font into /etc/console-setup; touches no display.
@@ -228,7 +228,7 @@
       - generate
   changed_when: true
 
-# Applies a changed tmp_hygiene_nr_inodes to the running tmpfs; the drop-in
+# Applies a changed workstation_tmp_hygiene_nr_inodes to the running tmpfs; the drop-in
 # makes it permanent. Only a tmpfs /tmp mount point is remounted.
 - name: Check that /tmp is a tmpfs mount point before remounting
   ansible.builtin.command:

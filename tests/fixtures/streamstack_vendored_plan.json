@@ -889,7 +889,7 @@
   "module": "ansible.builtin.stat",
   "name": "Check the installed OpenVINO packages",
   "when": [
-   "_streamstack_python_tag.stdout == streamstack_openvino_python_tag"
+   "_streamstack_python_tag.stdout == workstation_streamstack_openvino_python_tag"
   ]
  },
  {
@@ -905,7 +905,7 @@
   "module": "ansible.builtin.file",
   "name": "Ensure the verified artifact cache exists",
   "when": [
-   "_streamstack_python_tag.stdout == streamstack_openvino_python_tag",
+   "_streamstack_python_tag.stdout == workstation_streamstack_openvino_python_tag",
    "_streamstack_openvino_installed.results | map(attribute='stat.exists') | reject | list | length > 0"
   ]
  },
@@ -937,7 +937,7 @@
   "module": "ansible.builtin.get_url",
   "name": "Download the OpenVINO wheels",
   "when": [
-   "_streamstack_python_tag.stdout == streamstack_openvino_python_tag",
+   "_streamstack_python_tag.stdout == workstation_streamstack_openvino_python_tag",
    "_streamstack_openvino_installed.results | map(attribute='stat.exists') | reject | list | length > 0"
   ]
  },
@@ -955,7 +955,7 @@
   "module": "ansible.builtin.find",
   "name": "Find OpenVINO packages of other versions",
   "when": [
-   "_streamstack_python_tag.stdout == streamstack_openvino_python_tag",
+   "_streamstack_python_tag.stdout == workstation_streamstack_openvino_python_tag",
    "_streamstack_openvino_installed.results | map(attribute='stat.exists') | reject | list | length > 0"
   ]
  },
@@ -971,9 +971,9 @@
   "module": "ansible.builtin.file",
   "name": "Remove OpenVINO packages of other versions",
   "when": [
-   "_streamstack_python_tag.stdout == streamstack_openvino_python_tag",
+   "_streamstack_python_tag.stdout == workstation_streamstack_openvino_python_tag",
    "_streamstack_openvino_installed.results | map(attribute='stat.exists') | reject | list | length > 0",
-   "(item.path | basename) not in [\n  'openvino-' ~ streamstack_openvino_release ~ '.dist-info',\n  'openvino_telemetry-' ~ streamstack_openvino_telemetry_release ~ '.dist-info']"
+   "(item.path | basename) not in [\n  'openvino-' ~ workstation_streamstack_openvino_release ~ '.dist-info',\n  'openvino_telemetry-' ~ workstation_streamstack_openvino_telemetry_release ~ '.dist-info']"
   ]
  },
  {
@@ -1003,7 +1003,7 @@
   "module": "ansible.builtin.command",
   "name": "Install the OpenVINO wheels with pip --target",
   "when": [
-   "_streamstack_python_tag.stdout == streamstack_openvino_python_tag",
+   "_streamstack_python_tag.stdout == workstation_streamstack_openvino_python_tag",
    "_streamstack_openvino_installed.results | map(attribute='stat.exists') | reject | list | length > 0"
   ]
  },
@@ -1027,7 +1027,7 @@
    {
     "ansible.builtin.get_url": {
      "checksum": "sha256:8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
-     "dest": "{{ item.item.home }}/.local/share/streamstack/models/{{ streamstack_framing_model_file }}",
+     "dest": "{{ item.item.home }}/.local/share/streamstack/models/{{ workstation_streamstack_framing_model_file }}",
      "force": false,
      "group": "{{ item.stat.gid }}",
      "mode": "0644",

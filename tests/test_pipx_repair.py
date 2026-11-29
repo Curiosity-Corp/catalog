@@ -47,4 +47,4 @@ def test_repair_interpreter_default_is_system_python() -> None:
     defaults = yaml.safe_load(
         (ROOT / "roles/developer_workstation/defaults/main.yml").read_text()
     )
-    assert defaults["pipx_repair_python"] == "/usr/bin/python3"
+    assert defaults["workstation_pipx_repair_python"] == "/usr/bin/python3"

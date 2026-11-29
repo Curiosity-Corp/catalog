@@ -22,7 +22,7 @@ DETECT = "Detect installed Chromium-family browsers for the Bitwarden extension"
 CREATE_DIR = "Ensure Chromium-family managed policy directories exist"
 DEPLOY = "Force-install the Bitwarden extension in Chromium-family browsers"
 
-TARGETS = DEFAULTS["bitwarden_chromium_extension_targets"]
+TARGETS = DEFAULTS["workstation_bitwarden_chromium_extension_targets"]
 
 
 def _task(name: str) -> dict:
@@ -74,7 +74,7 @@ def _installed(*existing: str) -> list[dict]:
 
 
 def test_the_switch_defaults_on():
-    assert DEFAULTS["bitwarden_browser_extensions_enabled"] is True
+    assert DEFAULTS["workstation_bitwarden_browser_extensions_enabled"] is True
 
 
 def test_targets_cover_chrome_edge_and_brave_with_distinct_policy_dirs():
@@ -124,7 +124,7 @@ def test_every_task_is_gated_by_the_switch(name):
     assert isinstance(when, str)
     env = _environment()
     assert env.from_string("{{ " + when + " }}").render() == "True"
-    off = env.from_string("{{ " + when + " }}").render(bitwarden_browser_extensions_enabled=False)
+    off = env.from_string("{{ " + when + " }}").render(workstation_bitwarden_browser_extensions_enabled=False)
     assert off == "False"
 
 

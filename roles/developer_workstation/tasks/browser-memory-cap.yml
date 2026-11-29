@@ -1,6 +1,6 @@
 ---
 # =============================================================================
-# Memory-capped browser launcher (opt-in: browser_memory_cap_enabled)
+# Memory-capped browser launcher (opt-in: workstation_browser_memory_cap_enabled)
 # =============================================================================
 # On 2026-10-17 a browser grew to 257 processes and ~46 GB on a 61 GB
 # workstation and the kernel OOM killer ran seven times (catalog#95). A cap on
@@ -8,8 +8,8 @@
 # makes the kernel reclaim the browser's own memory (it slows down), and
 # MemoryMax makes the kernel OOM-kill inside the browser's scope only.
 #
-# For each user in dev_users and each installed browser of
-# browser_memory_cap_browsers this writes ~/.local/bin/<name>-capped (a
+# For each user in workstation_dev_users and each installed browser of
+# workstation_browser_memory_cap_browsers this writes ~/.local/bin/<name>-capped (a
 # systemd user scope around the browser's own launcher) and a
 # ~/.local/share/applications/<desktop_id> override that starts it, so the
 # menu and xdg-open use the cap. Both carry the marker
@@ -18,7 +18,7 @@
 # routed by the PIA tunnel) are deleted. Nothing is started or stopped: a
 # running browser keeps running uncapped until it is next started.
 #
-# A browser routed by the PIA tunnel (pia_tunnel_apps) is skipped: the tunnel
+# A browser routed by the PIA tunnel (workstation_pia_tunnel_apps) is skipped: the tunnel
 # launcher caps it in its own scope and rewrites the same entries, so a second
 # writer would flap and could start the browser outside the tunnel.
 # docs/memory-resilience.md has the details.
@@ -33,16 +33,16 @@
 - name: Work out which browsers get a memory-capped launcher
   ansible.builtin.set_fact:
     _bmc_candidates: >-
-      {{ (browser_memory_cap_browsers
+      {{ (workstation_browser_memory_cap_browsers
           | rejectattr('desktop_id', 'in', _bmc_routed_desktop_ids)
           | rejectattr('command', 'in', _bmc_routed_commands)
           | list)
-         if browser_memory_cap_enabled | bool else [] }}
+         if workstation_browser_memory_cap_enabled | bool else [] }}
   vars:
     _bmc_routed_specs: >-
-      {{ pia_tunnel_apps | default([])
-         | select('in', pia_tunnel_app_definitions | default({}))
-         | map('extract', pia_tunnel_app_definitions) | list }}
+      {{ workstation_pia_tunnel_apps | default([])
+         | select('in', workstation_pia_tunnel_app_definitions | default({}))
+         | map('extract', workstation_pia_tunnel_app_definitions) | list }}
     _bmc_routed_desktop_ids: "{{ _bmc_routed_specs | map(attribute='desktop_ids', default=[]) | flatten }}"
     _bmc_routed_commands: >-
       {{ (_bmc_routed_specs | map(attribute='diverted', default=[]) | flatten)
@@ -87,7 +87,7 @@
     file: browser-memory-cap-user.yml
     apply:
       tags: [tuning, system, browser-memory-cap]
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"

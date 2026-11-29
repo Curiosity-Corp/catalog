@@ -1,6 +1,6 @@
 ---
 # =============================================================================
-# System locale (variables: locale_lang, locale_extra; gate: locale_manage)
+# System locale (variables: workstation_locale_lang, workstation_locale_extra; gate: workstation_locale_manage)
 # =============================================================================
 # Off by default, so no machine's language is changed unless the operator asks.
 # Generates the requested UTF-8 locales and sets LANG in /etc/default/locale.
@@ -13,8 +13,8 @@
 - name: Require a locale to be named when locale management is on
   ansible.builtin.assert:
     that:
-      - locale_lang | length > 0
-    fail_msg: locale_manage is true but locale_lang is empty; set it to a locale such as en_GB.UTF-8.
+      - workstation_locale_lang | length > 0
+    fail_msg: workstation_locale_manage is true but workstation_locale_lang is empty; set it to a locale such as en_GB.UTF-8.
     quiet: true
 
 - name: Install the locales package
@@ -27,14 +27,14 @@
   community.general.locale_gen:
     name: "{{ item }}"
     state: present
-  loop: "{{ ([locale_lang] + locale_extra) | unique }}"
+  loop: "{{ ([workstation_locale_lang] + workstation_locale_extra) | unique }}"
   when: item != 'C.UTF-8'
 
 - name: Set the system default locale
   ansible.builtin.lineinfile:
     path: /etc/default/locale
     regexp: '^LANG='
-    line: "LANG={{ locale_lang }}"
+    line: "LANG={{ workstation_locale_lang }}"
     create: true
     owner: root
     group: root

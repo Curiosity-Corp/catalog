@@ -8,7 +8,7 @@
 
 - name: Install all APT packages  # noqa: args
   # Names a distribution does not ship (software-properties-common on
-  # Debian 13, catalog#162) are filtered by apt_packages_excluded.
+  # Debian 13, catalog#162) are filtered by workstation_apt_packages_excluded.
   vars:
     _apt_packages:
       # --- Build tools ---
@@ -220,7 +220,7 @@
       - libhdf5-dev
       - libegl1
   ansible.builtin.apt:
-    name: "{{ _apt_packages | reject('in', apt_packages_excluded) | list }}"
+    name: "{{ _apt_packages | reject('in', workstation_apt_packages_excluded) | list }}"
     state: present
     update_cache: true
 

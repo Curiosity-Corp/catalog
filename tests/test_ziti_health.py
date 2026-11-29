@@ -48,13 +48,13 @@ def _render(name: str, **overrides: object) -> str:
 
 
 def test_defaults() -> None:
-    assert DEFAULTS["ziti_health_check_enabled"] is True
-    assert DEFAULTS["ziti_health_check_interval"] == "2min"
+    assert DEFAULTS["workstation_ziti_health_check_enabled"] is True
+    assert DEFAULTS["workstation_ziti_health_check_interval"] == "2min"
     # The public role names no private host; each host sets its own probe.
-    assert DEFAULTS["ziti_health_check_probe_hosts"] == []
-    assert DEFAULTS["ziti_health_check_identities"] == []
-    assert DEFAULTS["ziti_health_check_grace"] == 60
-    assert DEFAULTS["ziti_health_check_min_interval"] == 600
+    assert DEFAULTS["workstation_ziti_health_check_probe_hosts"] == []
+    assert DEFAULTS["workstation_ziti_health_check_identities"] == []
+    assert DEFAULTS["workstation_ziti_health_check_grace"] == 60
+    assert DEFAULTS["workstation_ziti_health_check_min_interval"] == 600
 
 
 def test_ziti_tasks_install_the_check_and_retire_it_when_disabled() -> None:
@@ -66,10 +66,10 @@ def test_ziti_tasks_install_the_check_and_retire_it_when_disabled() -> None:
         "Install Ziti health check systemd timer",
         "Enable Ziti health check timer",
     ):
-        assert by_name[name]["when"] == "ziti_health_check_enabled | bool"
+        assert by_name[name]["when"] == "workstation_ziti_health_check_enabled | bool"
     assert by_name["Enable Ziti health check timer"]["ansible.builtin.systemd"]["enabled"] is True
     retire = by_name["Remove Ziti health check files when it is not wanted"]
-    assert retire["when"] == "not (ziti_health_check_enabled | bool)"
+    assert retire["when"] == "not (workstation_ziti_health_check_enabled | bool)"
     assert len(retire["loop"]) == 3
     handlers = {h["name"] for h in yaml.safe_load((ROLE / "handlers/main.yml").read_text())}
     assert by_name["Install Ziti health check systemd timer"]["notify"] in handlers
@@ -85,15 +85,15 @@ def _main_tasks() -> dict[str, dict]:
     return {t["name"]: t for t in tasks}
 
 
-def _include_runs(*, ziti_enabled: bool, unit_files: str | None, health: bool = True) -> bool:
+def _include_runs(*, workstation_ziti_enabled: bool, unit_files: str | None, health: bool = True) -> bool:
     """Evaluate the `when` list of the health include the way Ansible would."""
     include = _main_tasks()["Include Ziti tunnel health check"]
     env = jinja2.Environment(undefined=jinja2.StrictUndefined)
     env.filters["bool"] = lambda v: v is True or str(v).lower() in ("1", "true", "yes", "on")
     context: dict[str, object] = {
         "workstation_profile": "desktop",
-        "ziti_enabled": ziti_enabled,
-        "ziti_health_check_enabled": health,
+        "workstation_ziti_enabled": workstation_ziti_enabled,
+        "workstation_ziti_health_check_enabled": health,
         "_workstation_capabilities_active": ["security"],
     }
     if unit_files is not None:  # None: the lookup was skipped and registered no stdout
@@ -112,25 +112,25 @@ def test_health_tasks_are_not_in_ziti_yml() -> None:
 
 
 def test_catalog_managed_tunnel_gets_the_guard() -> None:
-    assert _include_runs(ziti_enabled=True, unit_files=None)
+    assert _include_runs(workstation_ziti_enabled=True, unit_files=None)
 
 
 def test_hand_managed_tunnel_with_the_unit_present_gets_the_guard() -> None:
-    assert _include_runs(ziti_enabled=False, unit_files="ziti-edge-tunnel.service enabled enabled\n")
+    assert _include_runs(workstation_ziti_enabled=False, unit_files="ziti-edge-tunnel.service enabled enabled\n")
 
 
 def test_host_without_a_tunnel_unit_is_left_alone() -> None:
-    assert not _include_runs(ziti_enabled=False, unit_files="")
-    assert not _include_runs(ziti_enabled=False, unit_files="\n")
+    assert not _include_runs(workstation_ziti_enabled=False, unit_files="")
+    assert not _include_runs(workstation_ziti_enabled=False, unit_files="\n")
 
 
 def test_disabled_guard_is_not_installed_on_an_unmanaged_tunnel() -> None:
-    assert not _include_runs(ziti_enabled=False, unit_files="ziti-edge-tunnel.service enabled enabled", health=False)
+    assert not _include_runs(workstation_ziti_enabled=False, unit_files="ziti-edge-tunnel.service enabled enabled", health=False)
 
 
 def test_managed_tunnel_still_retires_a_disabled_guard() -> None:
     # The retire tasks live in ziti-health.yml, so a managed host must still reach it.
-    assert _include_runs(ziti_enabled=True, unit_files=None, health=False)
+    assert _include_runs(workstation_ziti_enabled=True, unit_files=None, health=False)
 
 
 def test_unit_lookup_is_read_only_and_runs_in_check_mode() -> None:
@@ -138,13 +138,13 @@ def test_unit_lookup_is_read_only_and_runs_in_check_mode() -> None:
     assert lookup["register"] == "_ziti_unit_files"
     assert lookup["changed_when"] is False and lookup["failed_when"] is False
     assert lookup["check_mode"] is False
-    assert "{{ ziti_service_name }}" in lookup["ansible.builtin.command"]["cmd"]
+    assert "{{ workstation_ziti_service_name }}" in lookup["ansible.builtin.command"]["cmd"]
     # a managed tunnel needs no lookup
-    assert any("ziti_enabled" in c for c in lookup["when"])
+    assert any("workstation_ziti_enabled" in c for c in lookup["when"])
 
 
 def test_guard_restarts_only_the_default_tunnel_unit() -> None:
-    assert DEFAULTS["ziti_service_name"] == "ziti-edge-tunnel.service"
+    assert DEFAULTS["workstation_ziti_service_name"] == "ziti-edge-tunnel.service"
     text = _render("curiosity-ziti-health.service.j2")
     assert "Environment=ZITI_HEALTH_UNIT=ziti-edge-tunnel.service" in text
 
@@ -152,9 +152,9 @@ def test_guard_restarts_only_the_default_tunnel_unit() -> None:
 def test_service_runs_as_root_oneshot_against_the_configured_unit() -> None:
     text = _render(
         "curiosity-ziti-health.service.j2",
-        ziti_service_name="ziti-edge-tunnel.service",
-        ziti_health_check_identities=["a", "b"],
-        ziti_health_check_probe_hosts=["git.example.org", "x.example.org"],
+        workstation_ziti_service_name="ziti-edge-tunnel.service",
+        workstation_ziti_health_check_identities=["a", "b"],
+        workstation_ziti_health_check_probe_hosts=["git.example.org", "x.example.org"],
     )
     assert "Type=oneshot" in text
     assert "User=" not in text
@@ -452,14 +452,14 @@ def _load_script():
 
 
 def test_default_tunnel_bin_is_the_package_path() -> None:
-    assert DEFAULTS["ziti_health_check_tunnel_bin"] == "/opt/openziti/bin/ziti-edge-tunnel"
-    assert _load_script().DEFAULT_TUNNEL_BIN == DEFAULTS["ziti_health_check_tunnel_bin"]
+    assert DEFAULTS["workstation_ziti_health_check_tunnel_bin"] == "/opt/openziti/bin/ziti-edge-tunnel"
+    assert _load_script().DEFAULT_TUNNEL_BIN == DEFAULTS["workstation_ziti_health_check_tunnel_bin"]
 
 
 def test_service_passes_the_tunnel_binary_to_the_check() -> None:
     text = _render("curiosity-ziti-health.service.j2")
     assert "Environment=ZITI_HEALTH_TUNNEL_BIN=/opt/openziti/bin/ziti-edge-tunnel" in text
-    custom = _render("curiosity-ziti-health.service.j2", ziti_health_check_tunnel_bin="/srv/zet")
+    custom = _render("curiosity-ziti-health.service.j2", workstation_ziti_health_check_tunnel_bin="/srv/zet")
     assert "Environment=ZITI_HEALTH_TUNNEL_BIN=/srv/zet" in custom
 
 

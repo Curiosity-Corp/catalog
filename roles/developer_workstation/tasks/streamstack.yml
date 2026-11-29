@@ -15,7 +15,7 @@
 # web) require before they list a virtual camera.
 #
 # The application (CLI, Console, native engine, voice chain, panel menu, auto
-# mode, presets) is the StreamStack project. `streamstack_source` says where it
+# mode, presets) is the StreamStack project. `workstation_streamstack_source` says where it
 # comes from: `vendored` (the default) is the Python release vendored at
 # files/streamstack as a squashed git subtree of a release tag and installed
 # under /usr/local; `apt` is the native build from StreamStack's signed apt
@@ -24,7 +24,7 @@
 # and the user services. There is no OBS Studio and no Easy Effects
 # any more; a host that still has them gets them removed.
 #
-# Included only when `streamstack_enabled` is true (the hardware profile's
+# Included only when `workstation_streamstack_enabled` is true (the hardware profile's
 # `streamstack` flag, or a host-local override). Per-user defaults are seeded
 # once and never overwritten; `streamstack setup --force` restores them on
 # request. See docs/streamstack.md.
@@ -33,39 +33,39 @@
 - name: Validate the StreamStack settings
   ansible.builtin.assert:
     that:
-      - streamstack_camera_video_nr | int >= 0
-      - streamstack_program_video_nr | int >= 0
-      - streamstack_camera_video_nr | int != streamstack_program_video_nr | int
-      - streamstack_camera_label | length > 0
-      - streamstack_program_label | length > 0
-      - streamstack_camera_label is not search('[,"\n]')
-      - streamstack_camera_card_label | length > 0
-      - streamstack_camera_card_label | length <= 31
-      - streamstack_camera_card_label is not search('[,"\n]')
-      - streamstack_program_label is not search('[,"\n]')
-      - streamstack_width | string is match('^[0-9]+$')
-      - streamstack_height | string is match('^[0-9]+$')
-      - streamstack_fps | string is match('^[0-9]+$')
-      - streamstack_width | int % 4 == 0
-      - streamstack_height | int % 4 == 0
-      - streamstack_source in ['vendored', 'apt']
-      - streamstack_canon_bridge in ['gphoto2', 'command', 'none']
-      - streamstack_canon_bridge != 'command' or streamstack_canon_bridge_command | length > 0
-      - streamstack_canon_bridge_command is not search("['\n]")
-      - streamstack_auto_backend in ['claude-cli', 'api', 'local']
-      - streamstack_auto_model is match('^[A-Za-z0-9._:-]*$')
-      - streamstack_microphone is not search("['\n]")
-      - streamstack_auto_interval | int >= 5
-      - streamstack_auto_ai_interval | int >= 60
-      - streamstack_camlink_usb_ids | select('match', '^[0-9a-f]{4}:[0-9a-f]{4}$') | list | length == streamstack_camlink_usb_ids | length
-      - streamstack_property is not search("['\n]")
-      - (streamstack_latitude | string | length == 0) == (streamstack_longitude | string | length == 0)
-      - streamstack_latitude | string | length == 0 or (streamstack_latitude | string is match('^-?[0-9]+(\.[0-9]+)?$') and streamstack_latitude | float >= -90 and streamstack_latitude | float <= 90)
-      - streamstack_longitude | string | length == 0 or (streamstack_longitude | string is match('^-?[0-9]+(\.[0-9]+)?$') and streamstack_longitude | float >= -180 and streamstack_longitude | float <= 180)
+      - workstation_streamstack_camera_video_nr | int >= 0
+      - workstation_streamstack_program_video_nr | int >= 0
+      - workstation_streamstack_camera_video_nr | int != workstation_streamstack_program_video_nr | int
+      - workstation_streamstack_camera_label | length > 0
+      - workstation_streamstack_program_label | length > 0
+      - workstation_streamstack_camera_label is not search('[,"\n]')
+      - workstation_streamstack_camera_card_label | length > 0
+      - workstation_streamstack_camera_card_label | length <= 31
+      - workstation_streamstack_camera_card_label is not search('[,"\n]')
+      - workstation_streamstack_program_label is not search('[,"\n]')
+      - workstation_streamstack_width | string is match('^[0-9]+$')
+      - workstation_streamstack_height | string is match('^[0-9]+$')
+      - workstation_streamstack_fps | string is match('^[0-9]+$')
+      - workstation_streamstack_width | int % 4 == 0
+      - workstation_streamstack_height | int % 4 == 0
+      - workstation_streamstack_source in ['vendored', 'apt']
+      - workstation_streamstack_canon_bridge in ['gphoto2', 'command', 'none']
+      - workstation_streamstack_canon_bridge != 'command' or workstation_streamstack_canon_bridge_command | length > 0
+      - workstation_streamstack_canon_bridge_command is not search("['\n]")
+      - workstation_streamstack_auto_backend in ['claude-cli', 'api', 'local']
+      - workstation_streamstack_auto_model is match('^[A-Za-z0-9._:-]*$')
+      - workstation_streamstack_microphone is not search("['\n]")
+      - workstation_streamstack_auto_interval | int >= 5
+      - workstation_streamstack_auto_ai_interval | int >= 60
+      - workstation_streamstack_camlink_usb_ids | select('match', '^[0-9a-f]{4}:[0-9a-f]{4}$') | list | length == workstation_streamstack_camlink_usb_ids | length
+      - workstation_streamstack_property is not search("['\n]")
+      - (workstation_streamstack_latitude | string | length == 0) == (workstation_streamstack_longitude | string | length == 0)
+      - workstation_streamstack_latitude | string | length == 0 or (workstation_streamstack_latitude | string is match('^-?[0-9]+(\.[0-9]+)?$') and workstation_streamstack_latitude | float >= -90 and workstation_streamstack_latitude | float <= 90)
+      - workstation_streamstack_longitude | string | length == 0 or (workstation_streamstack_longitude | string is match('^-?[0-9]+(\.[0-9]+)?$') and workstation_streamstack_longitude | float >= -180 and workstation_streamstack_longitude | float <= 180)
     fail_msg: >-
       StreamStack needs a source of vendored or apt, two different loopback device numbers, labels without
       commas or quotes, a width/height divisible by 4, a numeric frame rate,
-      a bridge of gphoto2, command (with streamstack_canon_bridge_command)
+      a bridge of gphoto2, command (with workstation_streamstack_canon_bridge_command)
       or none, and an auto backend of claude-cli, api or local with a local
       interval of at least 5 s and a Claude interval of at least 60 s. A
       property location needs both a decimal latitude (-90 to 90) and
@@ -76,12 +76,12 @@
 # /etc/systemd/user, or the package's /usr/bin and /usr/lib/systemd/user.
 - name: Locate the StreamStack commands and packaged user units
   ansible.builtin.set_fact:
-    _streamstack_bin_dir: "{{ '/usr/bin' if streamstack_source == 'apt' else '/usr/local/bin' }}"
-    _streamstack_unit_dir: "{{ '/usr/lib/systemd/user' if streamstack_source == 'apt' else '/etc/systemd/user' }}"
+    _streamstack_bin_dir: "{{ '/usr/bin' if workstation_streamstack_source == 'apt' else '/usr/local/bin' }}"
+    _streamstack_unit_dir: "{{ '/usr/lib/systemd/user' if workstation_streamstack_source == 'apt' else '/etc/systemd/user' }}"
 
 - name: Install the StreamStack studio packages
   ansible.builtin.apt:
-    name: "{{ streamstack_packages }}"
+    name: "{{ workstation_streamstack_packages }}"
     state: present
 
 # StreamStack makes the program camera and the microphone itself (native video
@@ -90,7 +90,7 @@
 # Easy Effects voice presets once.
 - name: Remove OBS Studio, Easy Effects and the OBS background plugin
   ansible.builtin.apt:
-    name: "{{ streamstack_retired_packages }}"
+    name: "{{ workstation_streamstack_retired_packages }}"
     state: absent
 
 - name: Remove the OBS background plugin links and the Easy Effects autostart
@@ -137,7 +137,7 @@
     group: root
     mode: "0755"
 
-# With streamstack_camera_external another tool on the host (for example a
+# With workstation_streamstack_camera_external another tool on the host (for example a
 # camera fleet service) owns the module options and feeds the camera node;
 # StreamStack then only adds its program node next to it.
 - name: Configure the StreamStack loopback cameras
@@ -148,16 +148,17 @@
     mode: "0644"
     content: |
       # Managed by the curiosity workstation role (streamstack task group).
-      # video{{ streamstack_camera_video_nr }}: camera bridge, video{{ streamstack_program_video_nr }}: program camera (the native engine).
+      # video{{ workstation_streamstack_camera_video_nr }}: camera bridge, video{{ workstation_streamstack_program_video_nr }}: program camera (the native engine).
       # Names apply when the module loads. Changing one here never reloads the module: it takes effect at the next planned reload.
-      options v4l2loopback devices=2 video_nr={{ streamstack_camera_video_nr }},{{ streamstack_program_video_nr }} card_label="{{ streamstack_camera_card_label }},{{ streamstack_program_label }}" exclusive_caps=1,1 max_buffers=2
-  when: not (streamstack_camera_external | bool)
+      options v4l2loopback devices=2 video_nr={{ workstation_streamstack_camera_video_nr }},{{ workstation_streamstack_program_video_nr
+      }} card_label="{{ workstation_streamstack_camera_card_label }},{{ workstation_streamstack_program_label }}" exclusive_caps=1,1 max_buffers=2
+  when: not (workstation_streamstack_camera_external | bool)
 
 - name: Leave the loopback options to the tool that owns the camera
   ansible.builtin.file:
     path: /etc/modprobe.d/curiosity-streamstack-v4l2loopback.conf
     state: absent
-  when: streamstack_camera_external | bool
+  when: workstation_streamstack_camera_external | bool
 
 # The package's own loopback options (/usr/lib/modprobe.d/streamstack-v4l2loopback.conf)
 # sort after the role's file, so modprobe would apply its values last. A file of
@@ -173,7 +174,7 @@
       # Managed by the curiosity workstation role (streamstack task group).
       # Masks /usr/lib/modprobe.d/streamstack-v4l2loopback.conf from the StreamStack package: the loopback
       # options are in curiosity-streamstack-v4l2loopback.conf, or with the tool that owns the camera.
-  when: streamstack_source == 'apt'
+  when: workstation_streamstack_source == 'apt'
 
 - name: Load v4l2loopback at boot
   ansible.builtin.copy:
@@ -184,14 +185,14 @@
     content: |
       # Managed by the curiosity workstation role (streamstack task group).
       v4l2loopback
-  when: streamstack_source == 'vendored'
+  when: workstation_streamstack_source == 'vendored'
 
 # The package loads it (/usr/lib/modules-load.d/streamstack-v4l2loopback.conf).
 - name: Leave loading v4l2loopback at boot to the StreamStack package
   ansible.builtin.file:
     path: /etc/modules-load.d/curiosity-streamstack.conf
     state: absent
-  when: streamstack_source == 'apt'
+  when: workstation_streamstack_source == 'apt'
 
 # Earlier catalog releases configured a single loopback camera from the
 # deskmeet-b760 hardware profile; StreamStack owns both nodes now.
@@ -209,7 +210,7 @@
     executable: /bin/bash
   register: _streamstack_foreign_loopback
   changed_when: false
-  when: not (streamstack_camera_external | bool)
+  when: not (workstation_streamstack_camera_external | bool)
 
 - name: Warn about v4l2loopback options StreamStack does not own
   ansible.builtin.debug:
@@ -217,10 +218,10 @@
       {{ _streamstack_foreign_loopback.stdout_lines | join(', ') }} also set
       v4l2loopback options, and modprobe applies the last one it reads. Remove
       them (and any service feeding their device) so the StreamStack cameras
-      come up as video{{ streamstack_camera_video_nr }}/video{{ streamstack_program_video_nr }},
-      or set streamstack_camera_external to adopt that camera instead.
+      come up as video{{ workstation_streamstack_camera_video_nr }}/video{{ workstation_streamstack_program_video_nr }},
+      or set workstation_streamstack_camera_external to adopt that camera instead.
   when:
-    - not (streamstack_camera_external | bool)
+    - not (workstation_streamstack_camera_external | bool)
     - _streamstack_foreign_loopback.stdout_lines | length > 0
 
 - name: Grant the console user the StreamStack cameras
@@ -233,10 +234,10 @@
       # Managed by the curiosity workstation role (streamstack task group).
       # Loopback nodes: match on KERNEL only, ATTR{name} is not populated yet
       # when the add event is processed.
-      SUBSYSTEM=="video4linux", KERNEL=="video{{ streamstack_camera_video_nr }}", GROUP="video", MODE="0660", TAG+="uaccess"
-      SUBSYSTEM=="video4linux", KERNEL=="video{{ streamstack_program_video_nr }}", GROUP="video", MODE="0660", TAG+="uaccess"
+      SUBSYSTEM=="video4linux", KERNEL=="video{{ workstation_streamstack_camera_video_nr }}", GROUP="video", MODE="0660", TAG+="uaccess"
+      SUBSYSTEM=="video4linux", KERNEL=="video{{ workstation_streamstack_program_video_nr }}", GROUP="video", MODE="0660", TAG+="uaccess"
       # Stable capture-card path for the native engine: /dev/streamstack/camlink
-      {% for usb_id in streamstack_camlink_usb_ids %}
+      {% for usb_id in workstation_streamstack_camlink_usb_ids %}
       SUBSYSTEM=="video4linux", ATTRS{idVendor}=="{{ usb_id.split(':')[0] }}", ATTRS{idProduct}=="{{ usb_id.split(':')[1] }}", ATTR{index}=="0", SYMLINK+="streamstack/camlink"
       {% endfor %}
   register: _streamstack_udev
@@ -254,7 +255,7 @@
     name: "{{ item }}"
     groups: video
     append: true
-  loop: "{{ streamstack_video_group_users | select('in', getent_passwd.keys()) | list }}"
+  loop: "{{ workstation_streamstack_video_group_users | select('in', getent_passwd.keys()) | list }}"
 
 - name: Reload udev rules for StreamStack  # noqa: no-handler
   ansible.builtin.command: udevadm control --reload
@@ -274,28 +275,28 @@
     mode: "0644"
     content: |
       # Managed by the curiosity workstation role (streamstack task group).
-      STREAMSTACK_CAMERA_DEVICE=/dev/video{{ streamstack_camera_video_nr | int }}
-      STREAMSTACK_CAMERA_LABEL={{ streamstack_camera_label | quote }}
-      STREAMSTACK_PROGRAM_DEVICE=/dev/video{{ streamstack_program_video_nr | int }}
-      STREAMSTACK_PROGRAM_LABEL={{ streamstack_program_label | quote }}
-      STREAMSTACK_WIDTH={{ streamstack_width | int }}
-      STREAMSTACK_HEIGHT={{ streamstack_height | int }}
-      STREAMSTACK_FPS={{ streamstack_fps | int }}
-      STREAMSTACK_CAMERA_EXTERNAL={{ streamstack_camera_external | bool | lower }}
-      STREAMSTACK_CANON_BRIDGE={{ 'none' if streamstack_camera_external | bool else streamstack_canon_bridge }}
-      STREAMSTACK_CANON_COMMAND='{{ streamstack_canon_bridge_command }}'
-      STREAMSTACK_VOICE_PRESET={{ streamstack_voice_preset | quote }}
-      STREAMSTACK_MICROPHONE='{{ streamstack_microphone }}'
-      STREAMSTACK_AUTO_BACKEND={{ streamstack_auto_backend }}
-      STREAMSTACK_AUTO_MODEL={{ streamstack_auto_model | quote }}
-      STREAMSTACK_AUTO_INTERVAL={{ streamstack_auto_interval | int }}
-      STREAMSTACK_AUTO_AI_INTERVAL={{ streamstack_auto_ai_interval | int }}
-      STREAMSTACK_AUTO_VIDEO={{ streamstack_auto_video | bool | lower }}
-      STREAMSTACK_AUTO_AUDIO={{ streamstack_auto_audio | bool | lower }}
-      STREAMSTACK_AUTO_NOTIFY={{ streamstack_auto_notify | bool | lower }}
-      STREAMSTACK_PROPERTY='{{ streamstack_property }}'
-      STREAMSTACK_LATITUDE={{ streamstack_latitude }}
-      STREAMSTACK_LONGITUDE={{ streamstack_longitude }}
+      STREAMSTACK_CAMERA_DEVICE=/dev/video{{ workstation_streamstack_camera_video_nr | int }}
+      STREAMSTACK_CAMERA_LABEL={{ workstation_streamstack_camera_label | quote }}
+      STREAMSTACK_PROGRAM_DEVICE=/dev/video{{ workstation_streamstack_program_video_nr | int }}
+      STREAMSTACK_PROGRAM_LABEL={{ workstation_streamstack_program_label | quote }}
+      STREAMSTACK_WIDTH={{ workstation_streamstack_width | int }}
+      STREAMSTACK_HEIGHT={{ workstation_streamstack_height | int }}
+      STREAMSTACK_FPS={{ workstation_streamstack_fps | int }}
+      STREAMSTACK_CAMERA_EXTERNAL={{ workstation_streamstack_camera_external | bool | lower }}
+      STREAMSTACK_CANON_BRIDGE={{ 'none' if workstation_streamstack_camera_external | bool else workstation_streamstack_canon_bridge }}
+      STREAMSTACK_CANON_COMMAND='{{ workstation_streamstack_canon_bridge_command }}'
+      STREAMSTACK_VOICE_PRESET={{ workstation_streamstack_voice_preset | quote }}
+      STREAMSTACK_MICROPHONE='{{ workstation_streamstack_microphone }}'
+      STREAMSTACK_AUTO_BACKEND={{ workstation_streamstack_auto_backend }}
+      STREAMSTACK_AUTO_MODEL={{ workstation_streamstack_auto_model | quote }}
+      STREAMSTACK_AUTO_INTERVAL={{ workstation_streamstack_auto_interval | int }}
+      STREAMSTACK_AUTO_AI_INTERVAL={{ workstation_streamstack_auto_ai_interval | int }}
+      STREAMSTACK_AUTO_VIDEO={{ workstation_streamstack_auto_video | bool | lower }}
+      STREAMSTACK_AUTO_AUDIO={{ workstation_streamstack_auto_audio | bool | lower }}
+      STREAMSTACK_AUTO_NOTIFY={{ workstation_streamstack_auto_notify | bool | lower }}
+      STREAMSTACK_PROPERTY='{{ workstation_streamstack_property }}'
+      STREAMSTACK_LATITUDE={{ workstation_streamstack_latitude }}
+      STREAMSTACK_LONGITUDE={{ workstation_streamstack_longitude }}
 
 - name: Install the StreamStack loopback bring-up
   ansible.builtin.copy:
@@ -346,7 +347,7 @@
 # The vendored release, self-contained: the package under /usr/local/lib/streamstack
 # and isolated-mode launchers on PATH, so nothing touches the system Python.
 - name: Install the vendored StreamStack
-  when: streamstack_source == 'vendored'
+  when: workstation_streamstack_source == 'vendored'
   block:
     - name: Read the vendored StreamStack version
       ansible.builtin.set_fact:
@@ -448,13 +449,13 @@
 - name: Install StreamStack from the apt repository
   ansible.builtin.include_tasks:
     file: streamstack-apt.yml
-  when: streamstack_source == 'apt'
+  when: workstation_streamstack_source == 'apt'
 
 - name: Decide whether the Canon bridge starts at login
   ansible.builtin.set_fact:
     _streamstack_bridge_autostart: >-
-      {{ streamstack_canon_bridge_autostart | bool and streamstack_canon_bridge != 'none'
-         and not (streamstack_camera_external | bool) }}
+      {{ workstation_streamstack_canon_bridge_autostart | bool and workstation_streamstack_canon_bridge != 'none'
+         and not (workstation_streamstack_camera_external | bool) }}
 
 - name: Install the Canon bridge user service
   ansible.builtin.copy:
@@ -463,7 +464,7 @@
     owner: root
     group: root
     mode: "0644"
-  when: streamstack_source == 'vendored'
+  when: workstation_streamstack_source == 'vendored'
 
 - name: Ensure the global user default.target.wants directory exists
   ansible.builtin.file:
@@ -504,7 +505,7 @@
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ ['streamstack-audio-chain', 'streamstack-deck'] if streamstack_source == 'vendored' else ['streamstack-deck'] }}"
+  loop: "{{ ['streamstack-audio-chain', 'streamstack-deck'] if workstation_streamstack_source == 'vendored' else ['streamstack-deck'] }}"
 
 # The package ships the voice chain, auto mode, Canon bridge and lights units in
 # /usr/lib/systemd/user; a copy left in /etc/systemd/user by the vendored release
@@ -514,7 +515,7 @@
     path: "/etc/systemd/user/{{ item }}.service"
     state: absent
   loop: [streamstack-audio-chain, streamstack-auto, streamstack-canon, streamstack-lights]
-  when: streamstack_source == 'apt'
+  when: workstation_streamstack_source == 'apt'
 
 - name: Install the StreamStack auto mode user service
   ansible.builtin.copy:
@@ -523,7 +524,7 @@
     owner: root
     group: root
     mode: "0644"
-  when: streamstack_source == 'vendored'
+  when: workstation_streamstack_source == 'vendored'
 
 - name: Ensure the global user graphical-session.target.wants directory exists
   ansible.builtin.file:
@@ -532,7 +533,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: (streamstack_auto_autostart | bool) or (streamstack_lights_autostart | bool)
+  when: (workstation_streamstack_auto_autostart | bool) or (workstation_streamstack_lights_autostart | bool)
 
 # Off by default: auto mode sends a camera still to Claude every few minutes,
 # so each person turns it on (`streamstack auto on`, or the panel menu).
@@ -544,13 +545,13 @@
     owner: root
     group: root
     force: true
-  when: streamstack_auto_autostart | bool
+  when: workstation_streamstack_auto_autostart | bool
 
 - name: Leave StreamStack auto mode to `streamstack auto on`
   ansible.builtin.file:
     path: /etc/systemd/user/graphical-session.target.wants/streamstack-auto.service
     state: absent
-  when: not (streamstack_auto_autostart | bool)
+  when: not (workstation_streamstack_auto_autostart | bool)
 
 # The packaged unit names the launcher as @STREAMSTACK@ (`streamstack lights
 # enable` fills it in per user); the system-wide copy points at /usr/local/bin.
@@ -561,7 +562,7 @@
     owner: root
     group: root
     mode: "0644"
-  when: streamstack_source == 'vendored'
+  when: workstation_streamstack_source == 'vendored'
 
 - name: Start StreamStack camera follow and the light schedule at login
   ansible.builtin.file:
@@ -571,13 +572,13 @@
     owner: root
     group: root
     force: true
-  when: streamstack_lights_autostart | bool
+  when: workstation_streamstack_lights_autostart | bool
 
 - name: Leave StreamStack camera follow to `streamstack lights enable`
   ansible.builtin.file:
     path: /etc/systemd/user/graphical-session.target.wants/streamstack-lights.service
     state: absent
-  when: not (streamstack_lights_autostart | bool)
+  when: not (workstation_streamstack_lights_autostart | bool)
 
 # The Console hosts the native video engine, which is the only writer of the
 # program camera, and starts the voice chain. Headless (no window) it runs for
@@ -602,7 +603,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: streamstack_source == 'vendored'
+  when: workstation_streamstack_source == 'vendored'
 
 # The native build has no Python package for the helper to import its call
 # detection from: the same decisions, asking the running Console instead.
@@ -613,7 +614,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: streamstack_source == 'apt'
+  when: workstation_streamstack_source == 'apt'
 
 - name: Install the call-safe StreamStack Console restart decisions
   ansible.builtin.copy:
@@ -622,7 +623,7 @@
     owner: root
     group: root
     mode: "0644"
-  when: streamstack_source == 'apt'
+  when: workstation_streamstack_source == 'apt'
 
 - name: Install the call-safe StreamStack Console restart for the native StreamStack
   ansible.builtin.copy:
@@ -631,7 +632,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: streamstack_source == 'apt'
+  when: workstation_streamstack_source == 'apt'
 
 - name: Install the deferred StreamStack Console restart user units
   ansible.builtin.copy:
@@ -649,7 +650,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: streamstack_console_users | length > 0
+  when: workstation_streamstack_console_users | length > 0
 
 - name: Start the StreamStack Console (video engine and voice chain) at login
   ansible.builtin.file:
@@ -659,13 +660,13 @@
     owner: root
     group: root
     force: true
-  when: streamstack_console_users | length > 0
+  when: workstation_streamstack_console_users | length > 0
 
 - name: Leave the StreamStack Console to `streamstack console`
   ansible.builtin.file:
     path: /etc/systemd/user/graphical-session.target.wants/streamstack-console.service
     state: absent
-  when: streamstack_console_users | length == 0
+  when: workstation_streamstack_console_users | length == 0
 
 # WirePlumber probes the exclusive_caps program camera at module load, before the
 # Console feeds it, and never again; this one-shot restarts WirePlumber once after
@@ -687,13 +688,13 @@
     owner: root
     group: root
     force: true
-  when: streamstack_console_users | length > 0
+  when: workstation_streamstack_console_users | length > 0
 
 - name: Leave PipeWire's camera list to the Console
   ansible.builtin.file:
     path: /etc/systemd/user/graphical-session.target.wants/streamstack-camera-publish.service
     state: absent
-  when: streamstack_console_users | length == 0
+  when: workstation_streamstack_console_users | length == 0
 
 - name: Start the StreamStack panel icon at login
   ansible.builtin.copy:
@@ -703,8 +704,8 @@
     group: root
     mode: "0644"
   when:
-    - streamstack_tray_autostart | bool
-    - streamstack_source == 'vendored'
+    - workstation_streamstack_tray_autostart | bool
+    - workstation_streamstack_source == 'vendored'
 
 - name: Start the packaged StreamStack panel icon at login
   ansible.builtin.file:
@@ -715,19 +716,19 @@
     group: root
     force: true
   when:
-    - streamstack_tray_autostart | bool
-    - streamstack_source == 'apt'
+    - workstation_streamstack_tray_autostart | bool
+    - workstation_streamstack_source == 'apt'
 
 - name: Leave the StreamStack panel icon to the application menu
   ansible.builtin.file:
     path: /etc/xdg/autostart/streamstack-tray.desktop
     state: absent
-  when: not (streamstack_tray_autostart | bool)
+  when: not (workstation_streamstack_tray_autostart | bool)
 
 - name: Check managed user homes for StreamStack defaults
   ansible.builtin.stat:
     path: "{{ item.home }}"
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     label: "{{ item.name }}"
   register: _streamstack_homes
@@ -759,7 +760,7 @@
 - name: Check which Console accounts have a running user manager
   ansible.builtin.stat:
     path: "/run/user/{{ getent_passwd[item][1] }}/bus"
-  loop: "{{ streamstack_console_users | select('in', getent_passwd.keys()) | list }}"
+  loop: "{{ workstation_streamstack_console_users | select('in', getent_passwd.keys()) | list }}"
   register: _streamstack_console_managers
 
 - name: Start the StreamStack Console, restarting it after a package replacement unless a call is on
@@ -806,7 +807,7 @@
 - name: Check which desktop users have a running user manager
   ansible.builtin.stat:
     path: "/run/user/{{ getent_passwd[item.name][1] }}/bus"
-  loop: "{{ (dev_users | selectattr('name', 'in', getent_passwd.keys()) | list) if _streamstack_package_replaced is changed else [] }}"
+  loop: "{{ (workstation_dev_users | selectattr('name', 'in', getent_passwd.keys()) | list) if _streamstack_package_replaced is changed else [] }}"
   loop_control:
     label: "{{ item.name }}"
   register: _streamstack_user_managers

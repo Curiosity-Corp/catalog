@@ -9,20 +9,20 @@ its victims itself.
 
 The role answers that with three parts, each behind its own variable, all in
 `tasks/system-tuning.yml` (tags `tuning, system`; desktop profile with
-`system_tuning_enabled`):
+`workstation_system_tuning_enabled`):
 
 | Part | Variable | Default | Effect |
 | --- | --- | --- | --- |
-| [zram swap](#zram-swap) | `zram_swap_enabled` | `false` | Compressed swap in RAM, used before the swap file |
+| [zram swap](#zram-swap) | `workstation_zram_swap_enabled` | `false` | Compressed swap in RAM, used before the swap file |
 | [earlyoom](#earlyoom) | `earlyoom_*` | on, `-r 300 -m 8,4 -s 15,8` | Stops the browser before the kernel OOM killer runs |
-| [Memory-capped browser](#memory-capped-browser) | `browser_memory_cap_enabled` | `false` | Slows, then stops, a runaway browser inside its own cgroup |
+| [Memory-capped browser](#memory-capped-browser) | `workstation_browser_memory_cap_enabled` | `false` | Slows, then stops, a runaway browser inside its own cgroup |
 
 Turn all three on for a busy workstation, for example in
 `/etc/ansible/local-vars.yml` or the host's variables:
 
 ```yaml
-zram_swap_enabled: true
-browser_memory_cap_enabled: true
+workstation_zram_swap_enabled: true
+workstation_browser_memory_cap_enabled: true
 ```
 
 The earlyoom defaults already apply. `tests/memory_resilience/play-fixture.yml`
@@ -31,18 +31,18 @@ browser launcher tasks against a throwaway home.
 
 ## zram swap
 
-`zram_swap_enabled: true` installs `systemd-zram-generator` and writes
+`workstation_zram_swap_enabled: true` installs `systemd-zram-generator` and writes
 `/etc/systemd/zram-generator.conf`:
 
 | Variable | Default |
 | --- | --- |
-| `zram_swap_size_expression` | `min(ram / 2, 32768)` (MiB: half the RAM, at most 32 GiB) |
-| `zram_swap_algorithm` | `zstd` |
-| `zram_swap_priority` | `100` |
-| `vm_swappiness` | `100` with zram, else `10` |
-| `vm_page_cluster` | `0` with zram, else not written (kernel default 3) |
+| `workstation_zram_swap_size_expression` | `min(ram / 2, 32768)` (MiB: half the RAM, at most 32 GiB) |
+| `workstation_zram_swap_algorithm` | `zstd` |
+| `workstation_zram_swap_priority` | `100` |
+| `workstation_vm_swappiness` | `100` with zram, else `10` |
+| `workstation_vm_page_cluster` | `0` with zram, else not written (kernel default 3) |
 
-The `/swap.img` file of `swap_size_gb` stays as a fallback at priority `-1`,
+The `/swap.img` file of `workstation_swap_size_gb` stays as a fallback at priority `-1`,
 so the kernel fills zram first and the disk file only after it. With swap in
 compressed RAM, anonymous pages cost about as much to reclaim as page cache,
 hence swappiness 100; zram has no seek cost, so swap-in readahead
@@ -65,11 +65,11 @@ written from `templates/earlyoom.default.j2`:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `earlyoom_mem_percent` | `"8,4"` | SIGTERM below 8% available memory, SIGKILL below 4% |
-| `earlyoom_swap_percent` | `"15,8"` | SIGTERM below 15% free swap, SIGKILL below 8% |
-| `earlyoom_report_interval` | `300` | A memory report in the journal every 5 minutes (`0`: none) |
-| `earlyoom_prefer_regex` | browsers | Processes earlyoom picks first |
-| `earlyoom_avoid_regex` | sessions, terminals, desktop, media | Processes earlyoom picks last |
+| `workstation_earlyoom_mem_percent` | `"8,4"` | SIGTERM below 8% available memory, SIGKILL below 4% |
+| `workstation_earlyoom_swap_percent` | `"15,8"` | SIGTERM below 15% free swap, SIGKILL below 8% |
+| `workstation_earlyoom_report_interval` | `300` | A memory report in the journal every 5 minutes (`0`: none) |
+| `workstation_earlyoom_prefer_regex` | browsers | Processes earlyoom picks first |
+| `workstation_earlyoom_avoid_regex` | sessions, terminals, desktop, media | Processes earlyoom picks last |
 
 earlyoom acts only when memory **and** swap are both below their level. With
 zram the swap fills quickly, so the old 50% swap level was crossed long before
@@ -106,7 +106,7 @@ To add names, set the whole regex in the host's variables, for example to
 also prefer compilers and test runners on a build-heavy machine:
 
 ```yaml
-earlyoom_prefer_regex: '^(brave|chrome|chromium|firefox|Web Content|Isolated Web Co|cc1plus|rustc|pytest)$'
+workstation_earlyoom_prefer_regex: '^(brave|chrome|chromium|firefox|Web Content|Isolated Web Co|cc1plus|rustc|pytest)$'
 ```
 
 Quotes, backslashes and line breaks are refused by the configuration check:
@@ -121,8 +121,8 @@ restart.
 
 ## Memory-capped browser
 
-`browser_memory_cap_enabled: true` gives each account in `dev_users` a
-launcher per installed browser of `browser_memory_cap_browsers`:
+`workstation_browser_memory_cap_enabled: true` gives each account in `workstation_dev_users` a
+launcher per installed browser of `workstation_browser_memory_cap_browsers`:
 
 | File | Content |
 | --- | --- |
@@ -137,9 +137,9 @@ browser's scope only, and the rest of the machine never notices.
 
 | Variable | Default |
 | --- | --- |
-| `browser_memory_cap_enabled` | `false` |
-| `browser_memory_cap_slice` | `app-browser.slice` |
-| `browser_memory_cap_browsers` | Brave: `/usr/bin/brave-browser-stable`, `brave-browser.desktop`, 16G / 24G |
+| `workstation_browser_memory_cap_enabled` | `false` |
+| `workstation_browser_memory_cap_slice` | `app-browser.slice` |
+| `workstation_browser_memory_cap_browsers` | Brave: `/usr/bin/brave-browser-stable`, `brave-browser.desktop`, 16G / 24G |
 
 Each entry has `name` (the launcher is `<name>-capped`), `command` (the
 absolute path of the browser's own launcher), `desktop_id`, `memory_high` and
@@ -148,7 +148,7 @@ absolute path of the browser's own launcher), `desktop_id`, `memory_high` and
 browser:
 
 ```yaml
-browser_memory_cap_browsers:
+workstation_browser_memory_cap_browsers:
   - {name: brave-browser, command: /usr/bin/brave-browser-stable, desktop_id: brave-browser.desktop, memory_high: 16G, memory_max: 24G}
   - {name: google-chrome, command: /usr/bin/google-chrome-stable, desktop_id: google-chrome.desktop, memory_high: 25%, memory_max: 40%}
 ```
@@ -168,8 +168,8 @@ Rules and limits:
   launcher; an entry whose system desktop entry is missing gets a launcher but
   no override.
 - **PIA tunnel browsers are skipped.** A browser routed through the
-  [PIA tunnel](pia-tunnel.md) (`pia_tunnel_apps`) is already capped by the
-  tunnel launcher's own scope (`pia_tunnel_app_definitions`, `scope`), and the
+  [PIA tunnel](pia-tunnel.md) (`workstation_pia_tunnel_apps`) is already capped by the
+  tunnel launcher's own scope (`workstation_pia_tunnel_app_definitions`, `scope`), and the
   tunnel owns its desktop entries. A second override would flap with it and
   could start the browser outside the tunnel, so the role writes none.
 - **Snap browsers.** `snap run` moves the browser into a scope of its own, so
@@ -178,7 +178,7 @@ Rules and limits:
   and overrides this role wrote (they carry the marker
   `curiosity-browser-memory-cap`) at the next converge. Files without the
   marker are never touched.
-- **Accounts.** A `dev_users` entry may carry `group` when the account's
+- **Accounts.** A `workstation_dev_users` entry may carry `group` when the account's
   primary group is not named after it; the default is the account name.
 
 ## Checking a host

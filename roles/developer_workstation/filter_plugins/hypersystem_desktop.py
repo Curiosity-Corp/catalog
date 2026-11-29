@@ -13,7 +13,7 @@ bar agree on which apps exist:
   desktop package does not need them to install an app;
 - a malformed entry is dropped and reported, and a duplicate id is reported,
   so one bad row is never installed silently. The task group fails on any
-  problem unless `hypersystem_desktop_catalog_strict` is false.
+  problem unless `workstation_hypersystem_desktop_catalog_strict` is false.
 
 `urls.web` is an absolute http or https URL, as in the suite schema. Each parsed
 entry also carries what the laptop needs to know about that address:
@@ -163,7 +163,7 @@ def hypersystem_desktop_parse_catalog(document: Any, source: str = "catalog", mo
 
     `document` is the compiled catalog (JSON text, a mapping with `schema` and
     `apps`, or a bare list) when `mode` is `document`, or the list from
-    `hypersystem_desktop_apps` when `mode` is `variables`. Variable entries may
+    `workstation_hypersystem_desktop_apps` when `mode` is `variables`. Variable entries may
     leave out `roles` (everyone) and `status` (`ga`). A document that is not a
     catalog at all raises, naming `source`.
     """

@@ -24,7 +24,7 @@ The patch and T460-specific test procedure live in
 
 ## Default behavior
 
-For `hardware_profile: t460` and `hardware_profile: x86-byod-laptop`, the role
+For `workstation_hardware_profile: t460` and `workstation_hardware_profile: x86-byod-laptop`, the role
 installs `/usr/local/bin/curiosity-t460-console-status`. It only reads
 `/proc/cmdline` and DRM/fbcon sysfs state; it does not change display modes,
 GRUB, the kernel, or the bootloader.
@@ -32,7 +32,7 @@ GRUB, the kernel, or the bootloader.
 The horizontal mode is disabled by default:
 
 ```yaml
-t460_fbcon_horizontal_enabled: false
+workstation_t460_fbcon_horizontal_enabled: false
 ```
 
 This preserves the stock kernel and display behavior for normal T460 and BYOD
@@ -45,9 +45,9 @@ booted once, an operator may provide machine-local values in
 `/etc/ansible/local-vars.yml`:
 
 ```yaml
-hardware_profile: t460
-t460_fbcon_horizontal_enabled: true
-t460_fbcon_video_args:
+workstation_hardware_profile: t460
+workstation_t460_fbcon_horizontal_enabled: true
+workstation_t460_fbcon_video_args:
   - video=eDP-1:d
   - video=HDMI-A-1:3840x2160@30
   - video=HDMI-A-2:3840x2160@30
@@ -58,7 +58,7 @@ Ansible then writes the complete test command line to
 into GRUB or reboot the machine. The operator must review the connector names,
 keep a stock-kernel fallback, and perform the signed boot manually.
 
-Set `t460_fbcon_horizontal_enabled: false` to remove the generated command-line
+Set `workstation_t460_fbcon_horizontal_enabled: false` to remove the generated command-line
 artifact and return to the default policy.
 
 ## Validation command

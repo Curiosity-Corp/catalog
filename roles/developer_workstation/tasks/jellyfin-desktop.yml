@@ -10,15 +10,15 @@
 #
 # flatpak.yml installs Flatpak and the GPG-signed Flathub remote; this file
 # installs the app system-wide and refuses an install whose ref is not
-# jellyfin_desktop_flatpak_ref or whose origin is not the Flathub remote, so an
+# workstation_jellyfin_desktop_flatpak_ref or whose origin is not the Flathub remote, so an
 # app of the same id from another remote is never accepted.
 #
 # Menu entries:
 #   /var/lib/flatpak/exports/share/applications/org.jellyfin.JellyfinDesktop.desktop
 #       "Jellyfin Desktop", exported by the Flatpak.
 #   /usr/local/share/applications/curiosity-jellyfin-web.desktop
-#       "Jellyfin (web)": xdg-open of jellyfin_web_url in the user's default
-#       browser. jellyfin_web_url is site configuration (an internal overlay
+#       "Jellyfin (web)": xdg-open of workstation_jellyfin_web_url in the user's default
+#       browser. workstation_jellyfin_web_url is site configuration (an internal overlay
 #       sets it). No browser policy or profile is written; name resolution is
 #       the host's own (for example its Ziti tunnel).
 # Both appear in the rofi launcher (XDG_DATA_DIRS) and in the Openbox
@@ -27,17 +27,17 @@
 # The healthcheck helper is installed only here, so the post-update
 # healthcheck runs only where Jellyfin was installed (update-health.yml, the
 # jellyfin_desktop application contract). The include is x86_64 only, matching
-# jellyfin_desktop_flatpak_ref (see managed-updates.yml).
+# workstation_jellyfin_desktop_flatpak_ref (see managed-updates.yml).
 # =============================================================================
 
 - name: Require a Jellyfin web address
   ansible.builtin.assert:
     that:
-      - jellyfin_web_url is string
-      - jellyfin_web_url is match('^https?://[^\\s/]+[^\\s]*$')
+      - workstation_jellyfin_web_url is string
+      - workstation_jellyfin_web_url is match('^https?://[^\\s/]+[^\\s]*$')
     fail_msg: >-
-      jellyfin_desktop_enabled is true but jellyfin_web_url
-      ('{{ jellyfin_web_url }}') is not an http(s) URL. Set it next to the flag.
+      workstation_jellyfin_desktop_enabled is true but workstation_jellyfin_web_url
+      ('{{ workstation_jellyfin_web_url }}') is not an http(s) URL. Set it next to the flag.
 
 - name: Install Flatpak and the Flathub remote for Jellyfin Desktop
   ansible.builtin.include_tasks:
@@ -47,7 +47,7 @@
 
 - name: Install Jellyfin Desktop from Flathub
   community.general.flatpak:
-    name: "{{ jellyfin_desktop_flatpak_id }}"
+    name: "{{ workstation_jellyfin_desktop_flatpak_id }}"
     remote: "{{ workstation_flatpak_flathub_remote }}"
     method: system
     state: present
@@ -60,7 +60,7 @@
       - info
       - --system
       - "{{ item }}"
-      - "{{ jellyfin_desktop_flatpak_id }}"
+      - "{{ workstation_jellyfin_desktop_flatpak_id }}"
   loop:
     - --show-ref
     - --show-origin
@@ -73,14 +73,14 @@
   ansible.builtin.assert:
     that:
       - _jellyfin_desktop_info.results | map(attribute='rc') | list == [0, 0]
-      - (_jellyfin_desktop_info.results[0].stdout | trim) == jellyfin_desktop_flatpak_ref
+      - (_jellyfin_desktop_info.results[0].stdout | trim) == workstation_jellyfin_desktop_flatpak_ref
       - (_jellyfin_desktop_info.results[1].stdout | trim) == workstation_flatpak_flathub_remote
     fail_msg: >-
-      The installed {{ jellyfin_desktop_flatpak_id }} is not
-      {{ jellyfin_desktop_flatpak_ref }} from {{ workstation_flatpak_flathub_remote }}
+      The installed {{ workstation_jellyfin_desktop_flatpak_id }} is not
+      {{ workstation_jellyfin_desktop_flatpak_ref }} from {{ workstation_flatpak_flathub_remote }}
       (ref '{{ _jellyfin_desktop_info.results[0].stdout | default('') | trim }}',
       origin '{{ _jellyfin_desktop_info.results[1].stdout | default('') | trim }}').
-      Remove it with `flatpak uninstall --system {{ jellyfin_desktop_flatpak_id }}`
+      Remove it with `flatpak uninstall --system {{ workstation_jellyfin_desktop_flatpak_id }}`
       and run the role again.
   when: not ansible_check_mode
 
@@ -94,7 +94,7 @@
 
 - name: Install the Jellyfin (web) menu entry
   ansible.builtin.copy:
-    dest: "{{ jellyfin_web_desktop_entry }}"
+    dest: "{{ workstation_jellyfin_web_desktop_entry }}"
     owner: root
     group: root
     mode: "0644"
@@ -104,8 +104,8 @@
       Type=Application
       Name=Jellyfin (web)
       Comment=Open the Jellyfin media server in the default browser
-      Exec=xdg-open {{ jellyfin_web_url }}
-      Icon={{ jellyfin_desktop_flatpak_id }}
+      Exec=xdg-open {{ workstation_jellyfin_web_url }}
+      Icon={{ workstation_jellyfin_desktop_flatpak_id }}
       Terminal=false
       Categories=AudioVideo;Video;Player;
 
@@ -122,8 +122,8 @@
       # Flathub ref and origin, both menu entries present, and the Flatpak
       # exports dir on the session's XDG_DATA_DIRS. Prints one line.
       set -eu
-      app={{ jellyfin_desktop_flatpak_id }}
-      want_ref={{ jellyfin_desktop_flatpak_ref }}
+      app={{ workstation_jellyfin_desktop_flatpak_id }}
+      want_ref={{ workstation_jellyfin_desktop_flatpak_ref }}
       want_origin={{ workstation_flatpak_flathub_remote }}
       info=$(flatpak info --system "$app" 2>/dev/null) || {
         echo "jellyfin desktop: flatpak info --system $app failed" >&2
@@ -141,7 +141,7 @@
       }
       for path in \
         /var/lib/flatpak/exports/share/applications/$app.desktop \
-        {{ jellyfin_web_desktop_entry }} \
+        {{ workstation_jellyfin_web_desktop_entry }} \
         /etc/profile.d/flatpak.sh \
         /etc/X11/Xsession.d/20flatpak; do
         [ -e "$path" ] || {

@@ -92,7 +92,7 @@
     apt_keyring_name: openziti
     apt_keyring_url: "https://get.openziti.io/tun/package-repos.gpg"
     apt_keyring_dest: /usr/share/keyrings/openziti-archive-keyring.gpg
-    apt_keyring_fingerprint: "{{ openziti_key_fingerprint }}"
+    apt_keyring_fingerprint: "{{ workstation_openziti_key_fingerprint }}"
 
 - name: Add OpenZiti repository
   ansible.builtin.apt_repository:
@@ -143,8 +143,8 @@
     apt_keyring_name: nodesource
     apt_keyring_url: "https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key"
     apt_keyring_dest: /etc/apt/keyrings/nodesource.gpg
-    apt_keyring_fingerprint: "{{ nodesource_key_fingerprint }}"
-  when: thin_client_playwright_enabled | default(false)
+    apt_keyring_fingerprint: "{{ workstation_nodesource_key_fingerprint }}"
+  when: workstation_thin_client_playwright_enabled | default(false)
 
 - name: Add NodeSource Node.js 26 repository
   ansible.builtin.apt_repository:
@@ -152,7 +152,7 @@
     filename: nodesource
     state: present
   notify: Update apt cache
-  when: thin_client_playwright_enabled | default(false)
+  when: workstation_thin_client_playwright_enabled | default(false)
 
 - name: Flush handlers to update apt cache
   ansible.builtin.meta: flush_handlers

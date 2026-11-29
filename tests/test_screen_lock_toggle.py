@@ -1,6 +1,6 @@
 """Per-user screen lock toggle for XScreenSaver (catalog#186).
 
-minimal_desktop_screen_lock (default true) and a dev_users item's
+workstation_minimal_desktop_screen_lock (default true) and a workstation_dev_users item's
 screen_lock decide whether ~/.xscreensaver's managed block locks. Off keeps
 blanking and DPMS, skips the shadow read and the unlockable-password assert,
 and never starts another locker.
@@ -57,28 +57,28 @@ def _task(name: str) -> dict:
 def _selected(user: dict, default: object = None) -> str:
     """The per-user lock decision as the select task renders it."""
     facts = _task(SELECT_TASK)["ansible.builtin.set_fact"]
-    role_default = DEFAULTS["minimal_desktop_screen_lock"] if default is None else default
+    role_default = DEFAULTS["workstation_minimal_desktop_screen_lock"] if default is None else default
     return _expr(
         facts["_minimal_desktop_screen_lock"].strip().removeprefix("{{").removesuffix("}}"),
         dw_user=user,
-        minimal_desktop_screen_lock=role_default,
+        workstation_minimal_desktop_screen_lock=role_default,
     )
 
 
 def _block(lock: bool, monitor_sleep: str = "0") -> list[str]:
     rendered = _render(
         _task(BLOCK_TASK)["ansible.builtin.blockinfile"]["block"],
-        minimal_desktop_idle_lock_minutes="10",
-        monitor_sleep_minutes=monitor_sleep,
+        workstation_minimal_desktop_idle_lock_minutes="10",
+        workstation_monitor_sleep_minutes=monitor_sleep,
         _minimal_desktop_screen_lock=lock,
     )
     return [line for line in rendered.splitlines() if line.strip()]
 
 
 def test_default_is_locked_and_typed() -> None:
-    assert DEFAULTS["minimal_desktop_screen_lock"] is True
+    assert DEFAULTS["workstation_minimal_desktop_screen_lock"] is True
     options = SPECS["argument_specs"]["main"]["options"]
-    assert options["minimal_desktop_screen_lock"] == {"type": "bool"}
+    assert options["workstation_minimal_desktop_screen_lock"] == {"type": "bool"}
 
 
 def test_user_without_override_follows_the_role_default() -> None:
@@ -97,7 +97,7 @@ def test_override_must_be_a_boolean() -> None:
 
     def ok(user: dict) -> bool:
         return all(
-            _expr(check, dw_user=user, minimal_desktop_screen_lock=True) == "True" for check in checks
+            _expr(check, dw_user=user, workstation_minimal_desktop_screen_lock=True) == "True" for check in checks
         )
 
     assert ok({"name": "a", "home": "/home/a"})
@@ -140,7 +140,7 @@ def test_password_assert_and_shadow_read_run_only_when_locking() -> None:
 
 
 def test_no_other_locker_starts_when_the_lock_is_off() -> None:
-    hidden = DEFAULTS["minimal_desktop_xdg_autostart_hidden"]
+    hidden = DEFAULTS["workstation_minimal_desktop_xdg_autostart_hidden"]
     assert {"light-locker", "xfce4-screensaver"} <= set(hidden)
     for task in AUTOSTART:
         assert "screen_lock" not in str(task.get("when", "")), task.get("name")

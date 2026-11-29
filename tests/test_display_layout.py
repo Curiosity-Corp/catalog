@@ -310,15 +310,15 @@ def _task(name: str) -> dict:
 
 
 def test_defaults_keep_existing_hosts_unchanged() -> None:
-    assert DEFAULTS["minimal_desktop_display_layout"] == []
-    assert DEFAULTS["minimal_desktop_touch_outputs"] == []
+    assert DEFAULTS["workstation_minimal_desktop_display_layout"] == []
+    assert DEFAULTS["workstation_minimal_desktop_touch_outputs"] == []
 
 
 def test_layout_touch_and_watcher_files_are_written_only_when_declared() -> None:
     layout = _task("Record the declared display layout")
     assert layout["ansible.builtin.copy"]["dest"] == "/etc/curiosity/display-layout"
-    assert "minimal_desktop_display_layout | length > 0" in layout["when"]
-    assert "minimal_desktop_display_layout | length == 0" in _task("Remove the declared display layout when it is empty")["when"]
+    assert "workstation_minimal_desktop_display_layout | length > 0" in layout["when"]
+    assert "workstation_minimal_desktop_display_layout | length == 0" in _task("Remove the declared display layout when it is empty")["when"]
     touch = _task("Record the touch panel outputs")
     assert touch["ansible.builtin.copy"]["dest"] == "/etc/curiosity/touch-outputs"
     assert "{{ item.output }} {{ item.device }}" in touch["ansible.builtin.copy"]["content"]
@@ -333,7 +333,7 @@ def test_layout_touch_and_watcher_files_are_written_only_when_declared() -> None
 
 def test_the_layout_cannot_be_combined_with_a_guard_pin() -> None:
     that = _task("Validate the declared display layout and touch panels")["ansible.builtin.assert"]["that"]
-    assert "minimal_desktop_display_layout | length == 0 or minimal_desktop_display_guard | length == 0" in that
+    assert "workstation_minimal_desktop_display_layout | length == 0 or workstation_minimal_desktop_display_guard | length == 0" in that
 
 
 def test_a_host_without_a_guard_pin_stops_and_removes_the_running_guard() -> None:

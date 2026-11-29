@@ -31,7 +31,7 @@
       - pipx
       - reinstall-all
       - --python
-      - "{{ pipx_repair_python }}"
+      - "{{ workstation_pipx_repair_python }}"
   become: true
   become_user: "{{ pipx_repair_user }}"
   environment:

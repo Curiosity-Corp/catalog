@@ -4,7 +4,7 @@
 # =============================================================================
 # Controls the Samsung Tizen TV used as this workstation's monitor without the
 # physical remote: power (Wake-on-LAN and KEY_POWER), keys, volume, apps, the
-# TV browser and text entry. Included only when `samsung_tv_cli_enabled` is
+# TV browser and text entry. Included only when `workstation_samsung_tv_cli_enabled` is
 # true (the hardware profile's `samsung_tv_cli` flag). The WebSocket pairing
 # token is not managed here; the tool reads it from $CURIOSITY_TV_TOKEN, the
 # user's 0600 cache or Azure Key Vault (`az`, from the cloud CLI baseline).
@@ -45,9 +45,9 @@
 - name: Validate the Samsung TV Key Vault names
   ansible.builtin.assert:
     that:
-      - samsung_tv_key_vault == '' or samsung_tv_key_vault is match('^[A-Za-z0-9][A-Za-z0-9-]*$')
-      - samsung_tv_key_vault_secret is match('^[A-Za-z0-9][A-Za-z0-9-]*$')
-    fail_msg: samsung_tv_key_vault and samsung_tv_key_vault_secret must be Azure Key Vault names (letters, digits, hyphens).
+      - workstation_samsung_tv_key_vault == '' or workstation_samsung_tv_key_vault is match('^[A-Za-z0-9][A-Za-z0-9-]*$')
+      - workstation_samsung_tv_key_vault_secret is match('^[A-Za-z0-9][A-Za-z0-9-]*$')
+    fail_msg: workstation_samsung_tv_key_vault and workstation_samsung_tv_key_vault_secret must be Azure Key Vault names (letters, digits, hyphens).
 
 - name: Ensure /etc/curiosity exists
   ansible.builtin.file:
@@ -66,5 +66,5 @@
     mode: "0644"
     content: |
       # Managed by the curiosity workstation role (curiosity-tv). Names only.
-      CURIOSITY_TV_KEY_VAULT={{ samsung_tv_key_vault }}
-      CURIOSITY_TV_KEY_VAULT_SECRET={{ samsung_tv_key_vault_secret }}
+      CURIOSITY_TV_KEY_VAULT={{ workstation_samsung_tv_key_vault }}
+      CURIOSITY_TV_KEY_VAULT_SECRET={{ workstation_samsung_tv_key_vault_secret }}

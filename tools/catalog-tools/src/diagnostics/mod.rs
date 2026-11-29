@@ -109,7 +109,7 @@ fn read_checks(path: &Path) -> Result<health::Checks, String> {
     match fs::read_to_string(path) {
         Ok(text) => health::parse_checks(&text),
         Err(error) if error.kind() == ErrorKind::NotFound => Err(format!(
-            "no check list at {}: the role installs it with catalog-tools (catalog_tools_enabled), so services and disk space were not checked",
+            "no check list at {}: the role installs it with catalog-tools (workstation_catalog_tools_enabled), so services and disk space were not checked",
             path.display()
         )),
         Err(error) => Err(format!(

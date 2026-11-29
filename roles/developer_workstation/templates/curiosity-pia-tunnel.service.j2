@@ -1,6 +1,6 @@
 # Managed by curiosity.workstation (tasks/pia-tunnel.yml). Do not edit.
 [Unit]
-Description=PIA WireGuard tunnel for the fail-closed "{{ pia_tunnel_netns }}" network namespace
+Description=PIA WireGuard tunnel for the fail-closed "{{ workstation_pia_tunnel_netns }}" network namespace
 Documentation=file:///usr/local/sbin/curiosity-pia-tunnel
 After=network-online.target
 Wants=network-online.target

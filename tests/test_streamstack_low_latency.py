@@ -49,7 +49,7 @@ def _flatten(tasks: list[dict]) -> list[dict]:
 
 
 def _render(text: str, **extra) -> str:
-    context = {k: v for k, v in DEFAULTS.items() if k.startswith("streamstack_")}
+    context = {k: v for k, v in DEFAULTS.items() if k.startswith("workstation_streamstack_")}
     context.update(extra)
     return _environment().from_string(text).render(**context)
 
@@ -66,9 +66,9 @@ def test_main_includes_low_latency_only_for_opted_in_streamstack_desktops() -> N
     ]
     assert "streamstack-low-latency" in task["tags"]
     assert "streamstack-low-latency" in task["ansible.builtin.include_tasks"]["apply"]["tags"]
-    for condition in ("workstation_profile == 'desktop'", "streamstack_enabled | bool", "streamstack_low_latency | bool"):
+    for condition in ("workstation_profile == 'desktop'", "workstation_streamstack_enabled | bool", "workstation_streamstack_low_latency | bool"):
         assert condition in task["when"]
-    assert DEFAULTS["streamstack_low_latency"] is True
+    assert DEFAULTS["workstation_streamstack_low_latency"] is True
 
 
 def test_pipewire_clock_is_48k_quantum_256_with_128_allowed() -> None:
@@ -152,9 +152,9 @@ def test_spa_json_check_rejects_the_incident_file() -> None:
 
 
 def test_wireplumber_patterns_are_escape_free_and_validated() -> None:
-    patterns = DEFAULTS["streamstack_audio_node_patterns"]
+    patterns = DEFAULTS["workstation_streamstack_audio_node_patterns"]
     assert patterns and not any("\\" in p or '"' in p for p in patterns)
-    assert any("streamstack_audio_node_patterns" in str(c) for c in _task("Validate the StreamStack low-latency settings")["ansible.builtin.assert"]["that"])
+    assert any("workstation_streamstack_audio_node_patterns" in str(c) for c in _task("Validate the StreamStack low-latency settings")["ansible.builtin.assert"]["that"])
 
 
 def _users(*present: str, absent: tuple[str, ...] = ()) -> list[dict]:
@@ -168,7 +168,7 @@ def _users(*present: str, absent: tuple[str, ...] = ()) -> list[dict]:
 
 def _excluded(users: list[dict], **extra) -> list[str]:
     ctx = {"_streamstack_rt_users": {"results": users}}
-    ctx.update({k: v for k, v in DEFAULTS.items() if k.startswith("streamstack_")})
+    ctx.update({k: v for k, v in DEFAULTS.items() if k.startswith("workstation_streamstack_")})
     ctx.update(extra)
     env = _environment()
     for name in ("Decide which users must not manage the studio audio cards", "Choose the accounts that get the studio audio exclusion"):
@@ -178,19 +178,19 @@ def _excluded(users: list[dict], **extra) -> list[str]:
 
 
 def test_only_the_streamstack_owner_keeps_the_studio_audio_cards() -> None:
-    assert DEFAULTS["streamstack_audio_owner_users"] == ["mrh"]
+    assert DEFAULTS["workstation_streamstack_audio_owner_users"] == ["mrh"]
     assert _excluded(_users("mrh", "seantech")) == ["seantech"]
     # A user that does not exist on the host is never touched.
     assert _excluded(_users("mrh", absent=("seantech",))) == []
     # An owner name that is not on the host must not silence everyone.
     assert _excluded(_users("alice", "bob")) == []
-    assert _excluded(_users("mrh", "seantech"), streamstack_audio_exclusive=False) == []
-    assert _excluded(_users("mrh", "seantech", "guest"), streamstack_audio_owner_users=["mrh", "seantech"]) == ["guest"]
+    assert _excluded(_users("mrh", "seantech"), workstation_streamstack_audio_exclusive=False) == []
+    assert _excluded(_users("mrh", "seantech", "guest"), workstation_streamstack_audio_owner_users=["mrh", "seantech"]) == ["guest"]
 
 
 def test_seat_guest_drop_in_disables_the_alsa_and_v4l2_monitors_and_parses() -> None:
     task = _task("Keep the studio hardware out of the other users' WirePlumber")["ansible.builtin.copy"]
-    ctx = {k: v for k, v in DEFAULTS.items() if k.startswith("streamstack_")}
+    ctx = {k: v for k, v in DEFAULTS.items() if k.startswith("workstation_streamstack_")}
     conf = _environment().from_string(task["content"]).render(**ctx)
     _assert_valid_spa_json(conf)
     dest = _environment().from_string(task["dest"]).render(item={"ansible_facts": {"getent_passwd": {"seantech": ["x", "1001", "1001", "", "/home/seantech", "/bin/bash"]}}, "item": {"name": "seantech"}}, **ctx)
@@ -202,18 +202,18 @@ def test_seat_guest_drop_in_disables_the_alsa_and_v4l2_monitors_and_parses() -> 
     # Their PipeWire and WirePlumber keep running: nothing else is switched off, bluetooth is left to its seat monitor.
     assert not any("required" in line or "hardware.bluetooth" in line for line in active)
     # The same file is what `streamstack seat-policy script` prints, under the same name.
-    assert ctx["streamstack_seat_guest_dropin"] == "90-streamstack-seat-guest.conf"
+    assert ctx["workstation_streamstack_seat_guest_dropin"] == "90-streamstack-seat-guest.conf"
 
 
 def test_seat_policy_marker_names_the_user_and_the_drop_in_checksum() -> None:
     task = _task("Record the seat policy for StreamStack's doctor")["ansible.builtin.copy"]
-    ctx = {k: v for k, v in DEFAULTS.items() if k.startswith("streamstack_")}
+    ctx = {k: v for k, v in DEFAULTS.items() if k.startswith("workstation_streamstack_")}
     env = _environment()
     assert env.from_string(task["dest"]).render(item="seantech", **ctx) == "/etc/streamstack/seat-guarded.d/seantech"
     body = env.from_string(task["content"]).render(item="seantech", **ctx)
     fields = dict(line.split("=", 1) for line in _active(body))
     assert fields["user"] == "seantech" and fields["dropin"] == "90-streamstack-seat-guest.conf"
-    assert fields["sha256"] == hashlib.sha256(ctx["streamstack_seat_guest_dropin_content"].encode()).hexdigest()
+    assert fields["sha256"] == hashlib.sha256(ctx["workstation_streamstack_seat_guest_dropin_content"].encode()).hexdigest()
     assert (task["owner"], task["mode"]) == ("root", "0644")
     assert _task("Record the seat policy for StreamStack's doctor")["loop"] == "{{ _streamstack_audio_excluded }}"
 
@@ -223,7 +223,7 @@ def test_seat_policy_is_removed_for_owners_and_when_switched_off_and_the_old_car
     assert retired["state"] == "absent" and retired["path"].endswith("/50-curiosity-streamstack-exclusive-audio.conf")
     gone = _task("Remove the seat policy from owners and when it is switched off")
     assert gone["ansible.builtin.file"]["state"] == "absent"
-    assert gone["ansible.builtin.file"]["path"].endswith("/{{ streamstack_seat_guest_dropin }}")
+    assert gone["ansible.builtin.file"]["path"].endswith("/{{ workstation_streamstack_seat_guest_dropin }}")
     assert "item.item.name not in _streamstack_audio_excluded" in gone["when"]
     marker = _task("Remove the seat policy marker of users that no longer have it")
     assert marker["ansible.builtin.file"]["state"] == "absent"
@@ -235,21 +235,21 @@ def test_seat_policy_settings_are_validated() -> None:
     env = _environment()
 
     def passes(**extra) -> bool:
-        context = {k: v for k, v in DEFAULTS.items() if k.startswith("streamstack_")}
+        context = {k: v for k, v in DEFAULTS.items() if k.startswith("workstation_streamstack_")}
         context.update(extra)
         return all(env.compile_expression(c)(**context) for c in checks)
 
     assert passes()
-    assert not passes(streamstack_seat_guest_dropin="../x.conf")
-    assert not passes(streamstack_seat_guest_dropin="90-guest")
-    assert not passes(streamstack_seat_marker_dir="/tmp/../root")
-    assert not passes(streamstack_seat_marker_dir="relative/dir")
+    assert not passes(workstation_streamstack_seat_guest_dropin="../x.conf")
+    assert not passes(workstation_streamstack_seat_guest_dropin="90-guest")
+    assert not passes(workstation_streamstack_seat_marker_dir="/tmp/../root")
+    assert not passes(workstation_streamstack_seat_marker_dir="relative/dir")
 
 
 def test_overrides_flow_into_the_rendered_files() -> None:
     conf = _render(
         _task("Set the PipeWire graph clock for low latency")["ansible.builtin.copy"]["content"],
-        streamstack_audio_quantum=128, streamstack_audio_min_quantum=64,
+        workstation_streamstack_audio_quantum=128, workstation_streamstack_audio_min_quantum=64,
     )
     assert "default.clock.quantum       = 128" in conf
     assert "default.clock.min-quantum   = 64" in conf
@@ -260,19 +260,19 @@ def test_settings_validation_rejects_bad_quantum_order_and_usb_ids() -> None:
     env = _environment()
 
     def passes(**extra) -> bool:
-        context = {k: v for k, v in DEFAULTS.items() if k.startswith("streamstack_")}
+        context = {k: v for k, v in DEFAULTS.items() if k.startswith("workstation_streamstack_")}
         context.update(extra)
         return all(env.compile_expression(c)(**context) for c in checks)
 
     assert passes()
-    assert not passes(streamstack_audio_min_quantum=512)
-    assert not passes(streamstack_audio_quantum=2048)
-    assert not passes(streamstack_usb_no_autosuspend_ids=["1235"])
-    assert not passes(streamstack_usb_no_autosuspend_ids=["1235:*; rm"])
-    assert not passes(streamstack_media_package_state="absent")
-    assert not passes(streamstack_kernel_args=["quiet splash"])
-    assert not passes(streamstack_realtime_rtprio=0)
-    assert passes(streamstack_kernel_args=["threadirqs", "preempt=full"])
+    assert not passes(workstation_streamstack_audio_min_quantum=512)
+    assert not passes(workstation_streamstack_audio_quantum=2048)
+    assert not passes(workstation_streamstack_usb_no_autosuspend_ids=["1235"])
+    assert not passes(workstation_streamstack_usb_no_autosuspend_ids=["1235:*; rm"])
+    assert not passes(workstation_streamstack_media_package_state="absent")
+    assert not passes(workstation_streamstack_kernel_args=["quiet splash"])
+    assert not passes(workstation_streamstack_realtime_rtprio=0)
+    assert passes(workstation_streamstack_kernel_args=["threadirqs", "preempt=full"])
 
 
 def test_realtime_limits_cover_the_audio_group_and_users_are_never_created() -> None:
@@ -346,9 +346,9 @@ def test_media_stack_is_gated_on_an_intel_gpu_and_keeps_one_va_driver() -> None:
     assert "intel-media-va-driver" in names and "intel-media-va-driver-non-free" not in names
     for needed in ("linux-firmware", "libvpl2", "libmfx-gen1.2", "vainfo", "intel-gpu-tools"):
         assert needed in names
-    nonfree = re.findall(r"[\w.+-]+", _render(install["ansible.builtin.apt"]["name"], streamstack_intel_media_non_free=True))
+    nonfree = re.findall(r"[\w.+-]+", _render(install["ansible.builtin.apt"]["name"], workstation_streamstack_intel_media_non_free=True))
     assert "intel-media-va-driver-non-free" in nonfree and "intel-media-va-driver" not in nonfree
-    assert install["ansible.builtin.apt"]["state"] == "{{ streamstack_media_package_state }}"
+    assert install["ansible.builtin.apt"]["state"] == "{{ workstation_streamstack_media_package_state }}"
 
 
 def test_media_stack_never_switches_i915_or_xe() -> None:
@@ -357,18 +357,18 @@ def test_media_stack_never_switches_i915_or_xe() -> None:
 
 
 def test_kernel_arguments_are_opt_in_append_only_and_reversible() -> None:
-    assert DEFAULTS["streamstack_kernel_args"] == []
+    assert DEFAULTS["workstation_streamstack_kernel_args"] == []
     install = _task("Install the StreamStack kernel-argument drop-in")
-    assert "streamstack_kernel_args | length > 0" in install["when"]
+    assert "workstation_streamstack_kernel_args | length > 0" in install["when"]
     content = _render(
         _task("Write the StreamStack kernel-argument drop-in")["ansible.builtin.copy"]["content"],
-        streamstack_kernel_args=["threadirqs", "preempt=full"],
+        workstation_streamstack_kernel_args=["threadirqs", "preempt=full"],
     )
     (line,) = _active(content)
     assert line == 'GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT:+$GRUB_CMDLINE_LINUX_DEFAULT }threadirqs preempt=full"'
     removal = _task("Remove the StreamStack kernel-argument drop-in when no arguments are set")
     assert removal["ansible.builtin.file"]["state"] == "absent"
-    assert removal["when"] == "streamstack_kernel_args | length == 0"
+    assert removal["when"] == "workstation_streamstack_kernel_args | length == 0"
 
 
 def test_loopback_options_are_unchanged_by_the_tuning() -> None:
@@ -380,10 +380,10 @@ def test_loopback_options_are_unchanged_by_the_tuning() -> None:
 
 
 def test_canon_bridge_unit_gets_an_unbounded_backoff_restart_policy() -> None:
-    assert DEFAULTS["streamstack_canonctl_webcam_unit"] == "canonctl-ptp-webcam.service"
+    assert DEFAULTS["workstation_streamstack_canonctl_webcam_unit"] == "canonctl-ptp-webcam.service"
     task = _task("Write the Canon bridge restart policy drop-in")["ansible.builtin.copy"]
     conf = _render(task["content"])
-    assert task["dest"].endswith("/.config/systemd/user/{{ streamstack_canonctl_webcam_unit }}.d/10-curiosity-resilience.conf")
+    assert task["dest"].endswith("/.config/systemd/user/{{ workstation_streamstack_canonctl_webcam_unit }}.d/10-curiosity-resilience.conf")
     assert "StartLimitIntervalSec=0" in conf
     # on-failure, never always: an intentional stop or unplugged camera is not forced back up.
     assert "Restart=on-failure" in conf and "Restart=always" not in conf

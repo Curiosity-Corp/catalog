@@ -11,7 +11,7 @@ have to be a maintainer, plays the reporter.
 ## Scenario (synthetic)
 
 > A reporter writes through the private advisory form. They say the
-> `custom_ca_certificates` task copies certificates with mode `0644` and has
+> `workstation_custom_ca_certificates` task copies certificates with mode `0644` and has
 > no check that the file is a certificate authority, so a controller user who
 > can edit the variable file can make every managed machine trust any
 > certificate. They have not tested it beyond reading the task. They ask when

@@ -17,7 +17,7 @@ own uid, so a collision is physically impossible:
   cache in `~/.cache/ms-playwright`;
 - `~/work` as the sync target; a nightly timer that runs as the account and
   removes files under `~/work` and `/tmp` that the account owns and that are
-  older than `hhtest_cleanup_age_days` (3). Go makes its module cache
+  older than `workstation_hhtest_cleanup_age_days` (3). Go makes its module cache
   read-only (directories `0555`), and a file cannot be unlinked from a
   read-only directory, so before deleting the helper gives the account its own
   write permission back on the directories it owns under each root
@@ -34,13 +34,13 @@ shared with any other account, linger setting, user slice or unit.
 
 | Variable | Default |
 | --- | --- |
-| `hhtest_uid` | `1500` |
-| `hhtest_memory_max` / `hhtest_memory_high` | `16G` / `14G` |
-| `hhtest_cpu_quota` | `1200%` |
-| `hhtest_cpu_weight` | `20` (`CPUWeight`; systemd's default is 100) |
-| `hhtest_tasks_max` | `4096` |
-| `hhtest_cleanup_age_days` | `3` |
-| `hhtest_tmux_release` / `hhtest_tmux_sha256` | `3.7b` / pinned |
+| `workstation_hhtest_uid` | `1500` |
+| `workstation_hhtest_memory_max` / `workstation_hhtest_memory_high` | `16G` / `14G` |
+| `workstation_hhtest_cpu_quota` | `1200%` |
+| `workstation_hhtest_cpu_weight` | `20` (`CPUWeight`; systemd's default is 100) |
+| `workstation_hhtest_tasks_max` | `4096` |
+| `workstation_hhtest_cleanup_age_days` | `3` |
+| `workstation_hhtest_tmux_release` / `workstation_hhtest_tmux_sha256` | `3.7b` / pinned |
 
 ### CPU priority
 

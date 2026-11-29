@@ -1,4 +1,4 @@
-"""Monitor sleep (monitor_off_minutes) and pointer speed for named mice (pointer_accel_products)."""
+"""Monitor sleep (monitor_off_minutes) and pointer speed for named mice (workstation_pointer_accel_products)."""
 
 import re
 from pathlib import Path
@@ -32,7 +32,7 @@ def _render(template: str, **context: object) -> str:
 
 def _derived(name: str, profile: str) -> str:
     return _render(
-        DEFAULTS[name], hardware_profiles=DEFAULTS["hardware_profiles"], hardware_profile=profile
+        DEFAULTS[name], workstation_hardware_profiles=DEFAULTS["workstation_hardware_profiles"], workstation_hardware_profile=profile
     ).strip()
 
 
@@ -59,49 +59,49 @@ def _include(name: str) -> dict:
 
 
 def test_profiles_default_off_and_deskmeet_sleeps_after_an_hour() -> None:
-    for name in DEFAULTS["hardware_profiles"]:
+    for name in DEFAULTS["workstation_hardware_profiles"]:
         expected = "60" if name == "deskmeet-b760" else "0"
-        assert _derived("monitor_sleep_minutes", name) == expected, name
-    assert _derived("monitor_sleep_minutes", "missing-profile") == "0"
+        assert _derived("workstation_monitor_sleep_minutes", name) == expected, name
+    assert _derived("workstation_monitor_sleep_minutes", "missing-profile") == "0"
     # The console blanks and the monitors sleep when the screen locks.
-    assert _derived("minimal_desktop_idle_lock_minutes", "deskmeet-b760") == "60"
+    assert _derived("workstation_minimal_desktop_idle_lock_minutes", "deskmeet-b760") == "60"
 
 
 def test_deskmeet_names_the_kensington_and_installs_openrgb() -> None:
-    profile = DEFAULTS["hardware_profiles"]["deskmeet-b760"]
+    profile = DEFAULTS["workstation_hardware_profiles"]["deskmeet-b760"]
     assert profile["pointer_accel_products"] == ["MG Pro Fit Ergo Keyboard & Mouse"]
     assert "openrgb" in profile["packages"]
-    assert _derived("pointer_accel_products", "generic") == "[]"
+    assert _derived("workstation_pointer_accel_products", "generic") == "[]"
 
 
 def test_monitor_sleep_validation() -> None:
     checks = _task(SLEEP, "Validate the monitor sleep period")["ansible.builtin.assert"]["that"]
     for value, ok in [("0", True), ("60", True), ("1440", True), ("1441", False), ("-5", False), ("abc", False), ("12345", False)]:
-        results = [_expr(check, monitor_sleep_minutes=value) == "True" for check in checks]
+        results = [_expr(check, workstation_monitor_sleep_minutes=value) == "True" for check in checks]
         assert all(results) is ok, (value, results)
 
 
 def test_console_blank_dropin_appends_seconds() -> None:
     task = _task(SLEEP, "Install the console blank GRUB drop-in")
-    content = _render(task["ansible.builtin.copy"]["content"], monitor_sleep_minutes="60")
+    content = _render(task["ansible.builtin.copy"]["content"], workstation_monitor_sleep_minutes="60")
     line = [l for l in content.splitlines() if l.startswith("GRUB_CMDLINE_LINUX_DEFAULT=")]
     assert line == ['GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT:+$GRUB_CMDLINE_LINUX_DEFAULT }consoleblank=3600"']
-    assert DEFAULTS["monitor_sleep_console_dropin_path"].startswith("/etc/default/grub.d/")
+    assert DEFAULTS["workstation_monitor_sleep_console_dropin_path"].startswith("/etc/default/grub.d/")
 
 
 def test_zero_removes_the_dropin() -> None:
     remove = _task(SLEEP, "Remove the console blank GRUB drop-in when monitor sleep is off")
     assert remove["ansible.builtin.file"]["state"] == "absent"
-    assert _expr(remove["when"], monitor_sleep_minutes="0") == "True"
-    assert _expr(remove["when"], monitor_sleep_minutes="60") == "False"
+    assert _expr(remove["when"], workstation_monitor_sleep_minutes="0") == "True"
+    assert _expr(remove["when"], workstation_monitor_sleep_minutes="60") == "False"
 
 
 def _xscreensaver(minutes: str) -> list[str]:
     block = _task(LOCK, "Configure XScreenSaver to blank and lock after the configured idle period")
     rendered = _render(
         block["ansible.builtin.blockinfile"]["block"],
-        minimal_desktop_idle_lock_minutes="60",
-        monitor_sleep_minutes=minutes,
+        workstation_minimal_desktop_idle_lock_minutes="60",
+        workstation_monitor_sleep_minutes=minutes,
         _minimal_desktop_screen_lock=True,
     )
     return [line for line in rendered.splitlines() if line.strip()]
@@ -131,8 +131,8 @@ def test_pointer_inputclass_per_product() -> None:
     task = _task(POINTER, "Install the pointer speed InputClass")
     content = _render(
         task["ansible.builtin.copy"]["content"],
-        pointer_accel_products=["MG Pro Fit Ergo Keyboard & Mouse"],
-        logitech_g604_accel_speed="0.6",
+        workstation_pointer_accel_products=["MG Pro Fit Ergo Keyboard & Mouse"],
+        workstation_logitech_g604_accel_speed="0.6",
     )
     assert content.count('Section "InputClass"') == 1
     assert 'MatchProduct "MG Pro Fit Ergo Keyboard & Mouse"' in content
@@ -144,7 +144,7 @@ def test_pointer_validation() -> None:
     checks = _task(POINTER, "Validate the pointer speed and the product names")["ansible.builtin.assert"]["that"]
 
     def ok(products: object, speed: str) -> bool:
-        return all(_expr(c, pointer_accel_products=products, logitech_g604_accel_speed=speed) == "True" for c in checks)
+        return all(_expr(c, workstation_pointer_accel_products=products, workstation_logitech_g604_accel_speed=speed) == "True" for c in checks)
 
     assert ok(["MG Pro Fit Ergo Keyboard & Mouse"], "0.6")
     assert ok([], "")
@@ -156,9 +156,9 @@ def test_pointer_validation() -> None:
 
 def test_pointer_file_removed_without_products_or_speed() -> None:
     remove = _task(POINTER, "Remove the pointer speed InputClass when no product or speed is set")
-    assert _expr(remove["when"], pointer_accel_products=[], logitech_g604_accel_speed="0.6") == "True"
-    assert _expr(remove["when"], pointer_accel_products=["M"], logitech_g604_accel_speed="") == "True"
-    assert _expr(remove["when"], pointer_accel_products=["M"], logitech_g604_accel_speed="0.6") == "False"
+    assert _expr(remove["when"], workstation_pointer_accel_products=[], workstation_logitech_g604_accel_speed="0.6") == "True"
+    assert _expr(remove["when"], workstation_pointer_accel_products=["M"], workstation_logitech_g604_accel_speed="") == "True"
+    assert _expr(remove["when"], workstation_pointer_accel_products=["M"], workstation_logitech_g604_accel_speed="0.6") == "False"
 
 
 def test_main_includes_both_on_desktop_profiles() -> None:

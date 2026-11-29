@@ -6,41 +6,41 @@
 - name: Validate LightDM settings
   ansible.builtin.assert:
     that:
-      - minimal_desktop_greeter_effective in ['gtk', 'slick']
-      - minimal_desktop_lightdm_minimum_vt | string is match('^[0-9]+$')
-      - minimal_desktop_lightdm_minimum_vt | int >= 1
-      - minimal_desktop_lightdm_minimum_vt | int <= 63
-      - minimal_desktop_lightdm_restart_sec | string is match('^[0-9]+$')
-      - minimal_desktop_lightdm_restart_sec | int >= 1
-      - minimal_desktop_lightdm_start_limit_interval_sec | string is match('^[0-9]+$')
-      - minimal_desktop_lightdm_start_limit_interval_sec | int >= 1
-      - minimal_desktop_lightdm_start_limit_burst | string is match('^[0-9]+$')
-      - minimal_desktop_lightdm_start_limit_burst | int >= 1
-      - minimal_desktop_xorg_accel_method in ['', 'none', 'glamor']
-      - minimal_desktop_xorg_auto_add_gpu in ['', true, false]
-      - minimal_desktop_xorg_preferred_modes is mapping
+      - workstation_minimal_desktop_greeter_effective in ['gtk', 'slick']
+      - workstation_minimal_desktop_lightdm_minimum_vt | string is match('^[0-9]+$')
+      - workstation_minimal_desktop_lightdm_minimum_vt | int >= 1
+      - workstation_minimal_desktop_lightdm_minimum_vt | int <= 63
+      - workstation_minimal_desktop_lightdm_restart_sec | string is match('^[0-9]+$')
+      - workstation_minimal_desktop_lightdm_restart_sec | int >= 1
+      - workstation_minimal_desktop_lightdm_start_limit_interval_sec | string is match('^[0-9]+$')
+      - workstation_minimal_desktop_lightdm_start_limit_interval_sec | int >= 1
+      - workstation_minimal_desktop_lightdm_start_limit_burst | string is match('^[0-9]+$')
+      - workstation_minimal_desktop_lightdm_start_limit_burst | int >= 1
+      - workstation_minimal_desktop_xorg_accel_method in ['', 'none', 'glamor']
+      - workstation_minimal_desktop_xorg_auto_add_gpu in ['', true, false]
+      - workstation_minimal_desktop_xorg_preferred_modes is mapping
       - >-
-        minimal_desktop_xorg_preferred_modes | dict2items
+        workstation_minimal_desktop_xorg_preferred_modes | dict2items
         | selectattr('key', 'match', '^[A-Za-z]+-[0-9]+$') | list | length
-        == minimal_desktop_xorg_preferred_modes | length
+        == workstation_minimal_desktop_xorg_preferred_modes | length
       - >-
-        minimal_desktop_xorg_preferred_modes.values() | map('string')
+        workstation_minimal_desktop_xorg_preferred_modes.values() | map('string')
         | select('match', '^[0-9]+x[0-9]+$') | list | length
-        == minimal_desktop_xorg_preferred_modes | length
-      - minimal_desktop_lightdm_remove_dropins is sequence
-      - minimal_desktop_lightdm_remove_dropins is not string
-      - minimal_desktop_lightdm_remove_dropins | map('string') | select('match', '^[A-Za-z0-9_.-]+[.]conf$') | list | length == minimal_desktop_lightdm_remove_dropins | length
+        == workstation_minimal_desktop_xorg_preferred_modes | length
+      - workstation_minimal_desktop_lightdm_remove_dropins is sequence
+      - workstation_minimal_desktop_lightdm_remove_dropins is not string
+      - workstation_minimal_desktop_lightdm_remove_dropins | map('string') | select('match', '^[A-Za-z0-9_.-]+[.]conf$') | list | length == workstation_minimal_desktop_lightdm_remove_dropins | length
       - >-
-        minimal_desktop_lightdm_remove_dropins
+        workstation_minimal_desktop_lightdm_remove_dropins
         | intersect(['10-virtual-terminal.conf', '20-openbox-session.conf', '30-greeter.conf', '40-xserver-wrapper.conf', '50-autologin.conf', '60-display-setup.conf'])
         | length == 0
     fail_msg: >-
-      minimal_desktop_greeter (or the hardware profile's greeter) must be gtk or slick,
+      workstation_minimal_desktop_greeter (or the hardware profile's greeter) must be gtk or slick,
       the hardware profile's xorg_accel_method must be empty, none or glamor, its xorg_auto_add_gpu empty, true or false,
-      minimal_desktop_lightdm_minimum_vt must be a VT number from 1 to 63,
+      workstation_minimal_desktop_lightdm_minimum_vt must be a VT number from 1 to 63,
       the minimal_desktop_lightdm restart_sec, start_limit_interval_sec and
       start_limit_burst settings must be whole numbers of at least 1, and
-      minimal_desktop_lightdm_remove_dropins must list plain *.conf file names
+      workstation_minimal_desktop_lightdm_remove_dropins must list plain *.conf file names
       that this role does not manage itself.
 
 - name: Install the slick greeter
@@ -48,7 +48,7 @@
     name: slick-greeter
     state: present
     update_cache: false
-  when: minimal_desktop_greeter_effective == 'slick'
+  when: workstation_minimal_desktop_greeter_effective == 'slick'
 
 - name: Configure LightDM GTK greeter (dark, minimal, no animations)
   ansible.builtin.copy:
@@ -74,7 +74,7 @@
       clock-format = %H:%M
       panel-position = top
       position = 50% 50%
-  when: minimal_desktop_greeter_effective == 'gtk'
+  when: workstation_minimal_desktop_greeter_effective == 'gtk'
 
 - name: Configure LightDM slick greeter (dark, minimal)
   ansible.builtin.copy:
@@ -93,7 +93,7 @@
       show-hostname=true
       show-clock=true
       clock-format=%H:%M
-  when: minimal_desktop_greeter_effective == 'slick'
+  when: workstation_minimal_desktop_greeter_effective == 'slick'
 
 - name: Ensure /etc/lightdm/lightdm.conf.d exists
   ansible.builtin.file:
@@ -111,7 +111,7 @@
     mode: "0644"
     content: |
       [Seat:*]
-      greeter-session={{ 'slick-greeter' if minimal_desktop_greeter_effective == 'slick' else 'lightdm-gtk-greeter' }}
+      greeter-session={{ 'slick-greeter' if workstation_minimal_desktop_greeter_effective == 'slick' else 'lightdm-gtk-greeter' }}
 
 - name: Start the Openbox session for users who log in through LightDM
   ansible.builtin.copy:
@@ -131,7 +131,7 @@
     mode: "0644"
     content: |
       [LightDM]
-      minimum-vt={{ minimal_desktop_lightdm_minimum_vt | int }}
+      minimum-vt={{ workstation_minimal_desktop_lightdm_minimum_vt | int }}
 
 - name: Install the LightDM X server wrapper that keeps VT switching enabled
   ansible.builtin.copy:
@@ -140,7 +140,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: minimal_desktop_lightdm_vtswitch_wrapper | bool
+  when: workstation_minimal_desktop_lightdm_vtswitch_wrapper | bool
 
 - name: Point LightDM at the X server wrapper
   ansible.builtin.copy:
@@ -151,13 +151,13 @@
     content: |
       [Seat:*]
       xserver-command=/usr/local/bin/lightdm-xserver-wrapper -core
-  when: minimal_desktop_lightdm_vtswitch_wrapper | bool
+  when: workstation_minimal_desktop_lightdm_vtswitch_wrapper | bool
 
 - name: Remove the LightDM X server wrapper drop-in when the wrapper is disabled
   ansible.builtin.file:
     path: /etc/lightdm/lightdm.conf.d/40-xserver-wrapper.conf
     state: absent
-  when: not (minimal_desktop_lightdm_vtswitch_wrapper | bool)
+  when: not (workstation_minimal_desktop_lightdm_vtswitch_wrapper | bool)
 
 # A wrapper installed by hand at the same path is left alone: only a file
 # carrying this role's marker is removed.
@@ -167,7 +167,7 @@
     patterns: lightdm-xserver-wrapper
     contains: 'Managed by Ansible'
   register: _lightdm_managed_wrapper
-  when: not (minimal_desktop_lightdm_vtswitch_wrapper | bool)
+  when: not (workstation_minimal_desktop_lightdm_vtswitch_wrapper | bool)
 
 - name: Remove the role-managed LightDM X server wrapper when it is disabled
   ansible.builtin.file:
@@ -176,13 +176,13 @@
   loop: "{{ _lightdm_managed_wrapper.files | default([]) }}"
   loop_control:
     label: "{{ item.path }}"
-  when: not (minimal_desktop_lightdm_vtswitch_wrapper | bool)
+  when: not (workstation_minimal_desktop_lightdm_vtswitch_wrapper | bool)
 
 - name: Remove LightDM drop-ins that conflict with this configuration
   ansible.builtin.file:
     path: "/etc/lightdm/lightdm.conf.d/{{ item }}"
     state: absent
-  loop: "{{ minimal_desktop_lightdm_remove_dropins }}"
+  loop: "{{ workstation_minimal_desktop_lightdm_remove_dropins }}"
 
 - name: Configure LightDM auto-login
   ansible.builtin.copy:
@@ -192,9 +192,9 @@
     mode: "0644"
     content: |
       [Seat:*]
-      autologin-user={{ dev_user }}
+      autologin-user={{ workstation_dev_user }}
       autologin-session=openbox
-  when: minimal_desktop_autologin | default(true)
+  when: workstation_minimal_desktop_autologin | default(true)
 
 # On a server install the desktop package set pulls gdm3 in as a recommend
 # (gnome-shell, gnome-session-bin), and gdm3's postinst claims the shared
@@ -253,11 +253,11 @@
     content: |
       # Managed by Ansible.
       [Unit]
-      StartLimitIntervalSec={{ minimal_desktop_lightdm_start_limit_interval_sec | int }}
-      StartLimitBurst={{ minimal_desktop_lightdm_start_limit_burst | int }}
+      StartLimitIntervalSec={{ workstation_minimal_desktop_lightdm_start_limit_interval_sec | int }}
+      StartLimitBurst={{ workstation_minimal_desktop_lightdm_start_limit_burst | int }}
 
       [Service]
-      RestartSec={{ minimal_desktop_lightdm_restart_sec | int }}
+      RestartSec={{ workstation_minimal_desktop_lightdm_restart_sec | int }}
 
 - name: Ensure the Xorg conf.d directory exists
   ansible.builtin.file:
@@ -280,15 +280,15 @@
           Identifier "curiosity-modesetting-accel"
           MatchDriver "i915"
           Driver "modesetting"
-          Option "AccelMethod" "{{ minimal_desktop_xorg_accel_method }}"
+          Option "AccelMethod" "{{ workstation_minimal_desktop_xorg_accel_method }}"
       EndSection
-  when: minimal_desktop_xorg_accel_method | length > 0
+  when: workstation_minimal_desktop_xorg_accel_method | length > 0
 
 - name: Remove the modesetting acceleration override when none is set
   ansible.builtin.file:
     path: /etc/X11/xorg.conf.d/20-curiosity-modesetting-accel.conf
     state: absent
-  when: minimal_desktop_xorg_accel_method | length == 0
+  when: workstation_minimal_desktop_xorg_accel_method | length == 0
 
 # Read at the next X server start; a running X server is left alone.
 - name: Set the X server AutoAddGPU flag
@@ -300,15 +300,15 @@
     content: |
       # Managed by Ansible.
       Section "ServerFlags"
-          Option "AutoAddGPU" "{{ 'true' if minimal_desktop_xorg_auto_add_gpu | bool else 'false' }}"
+          Option "AutoAddGPU" "{{ 'true' if workstation_minimal_desktop_xorg_auto_add_gpu | bool else 'false' }}"
       EndSection
-  when: minimal_desktop_xorg_auto_add_gpu | string | length > 0
+  when: workstation_minimal_desktop_xorg_auto_add_gpu | string | length > 0
 
 - name: Remove the AutoAddGPU override when none is set
   ansible.builtin.file:
     path: /etc/X11/xorg.conf.d/20-curiosity-server-flags.conf
     state: absent
-  when: minimal_desktop_xorg_auto_add_gpu | string | length == 0
+  when: workstation_minimal_desktop_xorg_auto_add_gpu | string | length == 0
 
 # Read at the next X server start; a running X server is left alone.
 - name: Set the connectors' preferred X modes
@@ -319,19 +319,19 @@
     mode: "0644"
     content: |
       # Managed by Ansible.
-      {% for output, mode in minimal_desktop_xorg_preferred_modes.items() %}
+      {% for output, mode in workstation_minimal_desktop_xorg_preferred_modes.items() %}
       Section "Monitor"
           Identifier "{{ output }}"
           Option "PreferredMode" "{{ mode }}"
       EndSection
       {% endfor %}
-  when: minimal_desktop_xorg_preferred_modes | length > 0
+  when: workstation_minimal_desktop_xorg_preferred_modes | length > 0
 
 - name: Remove the preferred-mode override when none is set
   ansible.builtin.file:
     path: /etc/X11/xorg.conf.d/20-curiosity-preferred-modes.conf
     state: absent
-  when: minimal_desktop_xorg_preferred_modes | length == 0
+  when: workstation_minimal_desktop_xorg_preferred_modes | length == 0
 
 - name: Install the diagnostic X server command that runs X under gdb
   ansible.builtin.copy:
@@ -340,7 +340,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: minimal_desktop_xorg_gdb_trace | bool
+  when: workstation_minimal_desktop_xorg_gdb_trace | bool
 
 - name: Point LightDM at the diagnostic X server command
   ansible.builtin.copy:
@@ -351,13 +351,13 @@
     content: |
       [Seat:*]
       xserver-command=/usr/local/bin/curiosity-xserver-gdb -core
-  when: minimal_desktop_xorg_gdb_trace | bool
+  when: workstation_minimal_desktop_xorg_gdb_trace | bool
 
 - name: Remove the diagnostic X server command drop-in
   ansible.builtin.file:
     path: /etc/lightdm/lightdm.conf.d/45-xserver-gdb.conf
     state: absent
-  when: not (minimal_desktop_xorg_gdb_trace | bool)
+  when: not (workstation_minimal_desktop_xorg_gdb_trace | bool)
 
 # Reload first: systemd still holds the display-manager.service alias it
 # loaded for gdm3, and refuses to load lightdm.service ("File exists") until

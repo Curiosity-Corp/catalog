@@ -1,6 +1,6 @@
 """Slack desktop snap: gating, store identity check, and healthcheck contract.
 
-The role installs the official `slack` snap only when slack_desktop_enabled is
+The role installs the official `slack` snap only when workstation_slack_desktop_enabled is
 true, refuses a snap whose snap-id is not Slack's, and installs a healthcheck
 helper that exists only where Slack was installed. The identity assert and the
 helper are exercised against realistic `snap info` output.
@@ -22,7 +22,7 @@ INSTALL = yaml.safe_load((ROLE / "tasks/slack-desktop.yml").read_text())
 MANAGED = yaml.safe_load((ROLE / "tasks/managed-updates.yml").read_text())
 UPDATES = (ROLE / "tasks/system-updates.yml").read_text()
 
-SNAP_ID = DEFAULTS["slack_desktop_snap_id"]
+SNAP_ID = DEFAULTS["workstation_slack_desktop_snap_id"]
 
 INSTALLED_INFO = f"""name:      slack
 summary:   Team communication for the 21st century.
@@ -62,7 +62,7 @@ def _assert_passes(stdout: str, rc: int = 0) -> bool:
     env = _environment()
     variables = {
         "_slack_desktop_info": {"rc": rc, "stdout": stdout},
-        "slack_desktop_snap_id": SNAP_ID,
+        "workstation_slack_desktop_snap_id": SNAP_ID,
     }
     return all(
         env.from_string("{{ " + cond + " }}").render(**variables) == "True"
@@ -71,8 +71,8 @@ def _assert_passes(stdout: str, rc: int = 0) -> bool:
 
 
 def test_defaults_are_off_and_pin_the_official_snap() -> None:
-    assert DEFAULTS["slack_desktop_enabled"] is False
-    assert DEFAULTS["slack_desktop_snap_channel"] == "latest/stable"
+    assert DEFAULTS["workstation_slack_desktop_enabled"] is False
+    assert DEFAULTS["workstation_slack_desktop_snap_channel"] == "latest/stable"
     assert re.fullmatch(r"[A-Za-z0-9]{32}", SNAP_ID)
 
 
@@ -81,7 +81,7 @@ def test_application_contract_names_its_flag_and_helper() -> None:
     assert contract == {
         "installer": "snap-store",
         "verification": "snap-assertions",
-        "enabled_when": "slack_desktop_enabled",
+        "enabled_when": "workstation_slack_desktop_enabled",
         "healthcheck": ["/usr/local/sbin/curiosity-slack-desktop-check"],
     }
 
@@ -92,7 +92,7 @@ def test_include_is_gated_like_the_other_desktop_apps() -> None:
     assert include["when"] == [
         "'desktop' in _workstation_capabilities_active",
         "workstation_profile == 'desktop'",
-        "slack_desktop_enabled | default(false) | bool",
+        "workstation_slack_desktop_enabled | default(false) | bool",
         "ansible_architecture == 'x86_64'",
         "workstation_update_install_allowed | default(true)",
     ]
@@ -100,7 +100,7 @@ def test_include_is_gated_like_the_other_desktop_apps() -> None:
 
 def test_snap_is_installed_from_the_configured_channel() -> None:
     install = _task(INSTALL, "Install the Slack desktop snap")["community.general.snap"]
-    assert install == {"name": "slack", "channel": "{{ slack_desktop_snap_channel }}", "state": "present"}
+    assert install == {"name": "slack", "channel": "{{ workstation_slack_desktop_snap_channel }}", "state": "present"}
 
 
 def test_installed_snaps_are_refreshed_by_system_updates() -> None:
@@ -127,7 +127,7 @@ def test_identity_assert_refuses_anything_else(stdout: str, rc: int) -> None:
 
 def _helper_script() -> str:
     content = _task(INSTALL, "Install the Slack desktop healthcheck helper")["ansible.builtin.copy"]["content"]
-    return _environment().from_string(content).render(slack_desktop_snap_id=SNAP_ID)
+    return _environment().from_string(content).render(workstation_slack_desktop_snap_id=SNAP_ID)
 
 
 def _run_helper(tmp_path: Path, *, listed: bool, info: str, files: bool) -> subprocess.CompletedProcess:

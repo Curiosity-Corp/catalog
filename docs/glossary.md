@@ -13,9 +13,9 @@ it to the machine it runs on, with no central server pushing changes.
 
 ## Hardware profile
 
-A named entry in `hardware_profiles` that describes one kind of machine (for
+A named entry in `workstation_hardware_profiles` that describes one kind of machine (for
 example `generic`, `t460` or `deskmeet-b760`) and turns on the drivers and
-device features it needs. You pick one with `hardware_profile`; it is
+device features it needs. You pick one with `workstation_hardware_profile`; it is
 `generic` unless you set it. [Hardware profile opt-ins](configuration.md#hardware-profile-opt-ins)
 
 ## Health check

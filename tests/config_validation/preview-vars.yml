@@ -4,10 +4,10 @@
 # secrets. Every `# expect:` line must appear in the output, and no value
 # containing SENTIN (the marker of every secret here) may appear, even at -vvv.
 # expect: "workstation_profile": "workspace"
-# expect: "github_api_token": "$REDACTED$"
-# expect: "wifi_psk": "$REDACTED$"
-# expect: "ubuntu_pro_token": ""
+# expect: "workstation_github_api_token": "$REDACTED$"
+# expect: "workstation_wifi_psk": "$REDACTED$"
+# expect: "workstation_ubuntu_pro_token": ""
 workstation_profile: workspace
-github_api_token: SENTINEL-github-token
-wifi_ssid: lab-example
-wifi_psk: SENTINEL-wifi-passphrase
+workstation_github_api_token: SENTINEL-github-token
+workstation_wifi_ssid: lab-example
+workstation_wifi_psk: SENTINEL-wifi-passphrase

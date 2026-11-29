@@ -1,4 +1,4 @@
-# Managed by curiosity.workstation (tmp_hygiene_short_age_paths). Do not edit.
+# Managed by curiosity.workstation (workstation_tmp_hygiene_short_age_paths). Do not edit.
 #
 # Short-age pass for known leaky application temp folders under /tmp, run by
 # curiosity-tmp-short-age.service. It is deliberately NOT in /etc/tmpfiles.d:
@@ -8,6 +8,6 @@
 # no BSD lock is held on them); the empty folder then ages out with /tmp.
 #
 # Type Path Mode User Group Age
-{% for path in tmp_hygiene_short_age_paths %}
-e {{ path }} - - - {{ tmp_hygiene_short_age }}
+{% for path in workstation_tmp_hygiene_short_age_paths %}
+e {{ path }} - - - {{ workstation_tmp_hygiene_short_age }}
 {% endfor %}

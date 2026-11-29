@@ -60,16 +60,16 @@ ansible-playbook -i localhost, -c local examples/restricted-network-site.yml \
   -e @$HOME/laptop-vars.yml --tags python --become
 ```
 
-For the nightly timer, set `ansible_pull_playbook: examples/restricted-network-site.yml`
-and put the three `lab_*` variables in `ansible_pull_extra_vars`, which is a
+For the nightly timer, set `workstation_ansible_pull_playbook: examples/restricted-network-site.yml`
+and put the three `lab_*` variables in `workstation_ansible_pull_extra_vars`, which is a
 string of `ansible-pull` arguments:
 
 ```yaml
-ansible_pull_extra_vars: "-e lab_http_proxy=http://proxy.example.edu:3128 -e lab_https_proxy=http://proxy.example.edu:3128 -e lab_no_proxy=localhost,127.0.0.1"
+workstation_ansible_pull_extra_vars: "-e lab_http_proxy=http://proxy.example.edu:3128 -e lab_https_proxy=http://proxy.example.edu:3128 -e lab_no_proxy=localhost,127.0.0.1"
 ```
 
 A proxy that inspects TLS needs its CA certificate in the system trust store.
-The role installs `custom_ca_certificates` only for the `thin-client` and
+The role installs `workstation_custom_ca_certificates` only for the `thin-client` and
 `byod-kiosk` profiles. On `desktop` and `workspace` machines, install the CA
 with your lab's usual process (`update-ca-certificates`).
 
@@ -91,9 +91,9 @@ and stored under a name that contains that SHA-256.
 | Cache | Location | What is in it |
 | --- | --- | --- |
 | Verified-download cache (system) | `/var/cache/curiosity/artifacts` (`workstation_update_artifact_cache_dir`) | Release binaries, named `<tool>-<sha256>` with a suffix such as `.archive`, `.binary` or `.deb`. Files from `verified-download.yml` are named exactly `<name>-<sha256>` |
-| Claude Code release manifests | `/var/cache/curiosity/artifacts/claude-code` (`claude_native_release_cache_dir`) | The signed manifest that names the binary's SHA-256 |
+| Claude Code release manifests | `/var/cache/curiosity/artifacts/claude-code` (`workstation_claude_native_release_cache_dir`) | The signed manifest that names the binary's SHA-256 |
 | Verified-download cache (per user) | `~/.claude/downloads` (Claude Code binary), `~/.cache/curiosity-corp/downloads` (Codex installer) | Same `<name>-<sha256>` naming, owned by the user |
-| APT | `/var/cache/apt` | Standard APT behavior; `apt_upgrade_enabled` controls whether the role upgrades packages at all |
+| APT | `/var/cache/apt` | Standard APT behavior; `workstation_apt_upgrade_enabled` controls whether the role upgrades packages at all |
 | Release metadata | `/var/lib/curiosity/workstation-updates/observations/<run>-upstream.json` | A **record** of what the lookup resolved, kept for audit. The role never installs from it |
 | Update snapshots | `/var/lib/curiosity/workstation-updates/snapshots/` | For rollback only |
 

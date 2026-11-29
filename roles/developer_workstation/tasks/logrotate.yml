@@ -168,7 +168,7 @@
 #   ExecStart=... --verbose=${ZITI_VERBOSE} ...
 - name: Ensure ziti-edge-tunnel service drop-in directory exists
   ansible.builtin.file:
-    path: "/etc/systemd/system/{{ ziti_service_name }}.d"
+    path: "/etc/systemd/system/{{ workstation_ziti_service_name }}.d"
     state: directory
     owner: root
     group: root
@@ -177,7 +177,7 @@
 
 - name: Deploy ziti-edge-tunnel log-verbosity drop-in
   ansible.builtin.copy:
-    dest: "/etc/systemd/system/{{ ziti_service_name }}.d/log-verbosity.conf"
+    dest: "/etc/systemd/system/{{ workstation_ziti_service_name }}.d/log-verbosity.conf"
     owner: root
     group: root
     mode: "0644"

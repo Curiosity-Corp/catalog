@@ -152,12 +152,12 @@ def _install(tmp_path: Path, **overrides: Any) -> Path:
     helper = tmp_path / "helper" / "git-credential-workspace"
     helper.parent.mkdir(exist_ok=True)
     play_vars = {
-        "workspace_git_auth_helper_enabled": True,
-        "workspace_external_auth_binary": DEFAULTS["workspace_external_auth_binary"],
-        "workspace_git_auth_username": DEFAULTS["workspace_git_auth_username"],
-        "workspace_external_auth_provider": PROVIDER,
-        "workspace_git_host": "git.example.org",
-        "workspace_git_auth_helper_script_path": str(helper),
+        "workstation_workspace_git_auth_helper_enabled": True,
+        "workstation_workspace_external_auth_binary": DEFAULTS["workstation_workspace_external_auth_binary"],
+        "workstation_workspace_git_auth_username": DEFAULTS["workstation_workspace_git_auth_username"],
+        "workstation_workspace_external_auth_provider": PROVIDER,
+        "workstation_workspace_git_host": "git.example.org",
+        "workstation_workspace_git_auth_helper_script_path": str(helper),
         **overrides,
     }
     result = run_playbook(tmp_path, _install_task(), play_vars)
@@ -215,7 +215,7 @@ def _assert_no_token(result: subprocess.CompletedProcess[str], state: dict[str, 
 
 def test_token_from_the_workspace_service_authenticates_git(tmp_path: Path, service) -> None:
     host, state = service
-    helper = _install(tmp_path, workspace_git_host=host)
+    helper = _install(tmp_path, workstation_workspace_git_host=host)
     result = _clone(tmp_path, host, helper, _stub_bin(tmp_path, "coder", _SERVICE_CLIENT))
     assert result.returncode == 0, output(result)
     assert (tmp_path / "clone-0" / "README").read_text() == "workspace helper fixture\n"
@@ -228,7 +228,7 @@ def test_token_from_the_workspace_service_authenticates_git(tmp_path: Path, serv
 def test_service_refusing_the_token_fails_clearly_without_printing_it(tmp_path: Path, service, status: int) -> None:
     host, state = service
     state["token_reply"] = (status, f"error: {TOKEN}\n".encode())
-    helper = _install(tmp_path, workspace_git_host=host)
+    helper = _install(tmp_path, workstation_workspace_git_host=host)
     result = _clone(tmp_path, host, helper, _stub_bin(tmp_path, "coder", _SERVICE_CLIENT))
     assert result.returncode != 0
     assert (
@@ -242,7 +242,7 @@ def test_service_refusing_the_token_fails_clearly_without_printing_it(tmp_path: 
 
 def test_unreachable_service_fails_clearly(tmp_path: Path, service) -> None:
     host, state = service
-    helper = _install(tmp_path, workspace_git_host=host)
+    helper = _install(tmp_path, workstation_workspace_git_host=host)
     bindir = _stub_bin(tmp_path, "coder", _SERVICE_CLIENT.replace("$WORKSPACE_SERVICE", "127.0.0.1:9"))
     result = _clone(tmp_path, host, helper, bindir)
     assert result.returncode != 0
@@ -252,7 +252,7 @@ def test_unreachable_service_fails_clearly(tmp_path: Path, service) -> None:
 
 def test_missing_client_fails_clearly(tmp_path: Path, service) -> None:
     host, state = service
-    helper = _install(tmp_path, workspace_git_host=host)
+    helper = _install(tmp_path, workstation_workspace_git_host=host)
     result = _clone(tmp_path, host, helper, None)
     assert result.returncode != 0
     assert f"cannot get a token for {host}: coder is not installed or not on PATH" in result.stderr
@@ -263,7 +263,7 @@ def test_missing_client_fails_clearly(tmp_path: Path, service) -> None:
 def test_empty_token_fails_clearly(tmp_path: Path, service) -> None:
     host, state = service
     state["token_reply"] = (200, b"")
-    helper = _install(tmp_path, workspace_git_host=host)
+    helper = _install(tmp_path, workstation_workspace_git_host=host)
     result = _clone(tmp_path, host, helper, _stub_bin(tmp_path, "coder", _SERVICE_CLIENT))
     assert result.returncode != 0
     assert f"'coder external-auth access-token {PROVIDER}' printed no token" in result.stderr
@@ -274,7 +274,7 @@ def test_output_that_is_not_one_token_is_refused_unseen(tmp_path: Path, service)
     # A second line could smuggle extra fields into git's credential protocol.
     host, state = service
     state["token_reply"] = (200, f"{TOKEN}\nusername=someone-else\n".encode())
-    helper = _install(tmp_path, workspace_git_host=host)
+    helper = _install(tmp_path, workstation_workspace_git_host=host)
     result = _clone(tmp_path, host, helper, _stub_bin(tmp_path, "coder", _SERVICE_CLIENT))
     assert result.returncode != 0
     assert "printed something other than a single token" in result.stderr
@@ -299,9 +299,9 @@ def test_store_and_erase_keep_nothing(tmp_path: Path) -> None:
 def test_client_provider_and_username_are_settings(tmp_path: Path) -> None:
     helper = _install(
         tmp_path,
-        workspace_external_auth_binary="lab-auth",
-        workspace_external_auth_provider="forge.internal-2",
-        workspace_git_auth_username="token-user",
+        workstation_workspace_external_auth_binary="lab-auth",
+        workstation_workspace_external_auth_provider="forge.internal-2",
+        workstation_workspace_git_auth_username="token-user",
     )
     args = tmp_path / "args"
     bindir = _stub_bin(tmp_path, "lab-auth", f'echo "$@" > "{args}"; echo {TOKEN}')
@@ -327,17 +327,17 @@ def _wire(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **overrides: Any) -> 
         "Remove the workspace login-shell environment when none is set",
     )
     play_vars = {
-        "workspace_git_auth_helper_enabled": False,
-        "workspace_git_host": "",
-        "workspace_external_auth_provider": "",
-        "workspace_external_auth_binary": "coder",
-        "workspace_git_auth_username": "oauth2",
-        "workspace_login_env": {},
-        "workspace_login_env_unset": [],
-        "workspace_git_auth_helper_script_path": str(files / "git-credential-workspace"),
-        "workspace_login_env_config_path": str(files / "workspace-env.sh"),
-        "workspace_legacy_git_auth_helper_script_path": str(files / "git-credential-coder-gitlab"),
-        "workspace_legacy_login_env_config_path": str(files / "coder-gitlab.sh"),
+        "workstation_workspace_git_auth_helper_enabled": False,
+        "workstation_workspace_git_host": "",
+        "workstation_workspace_external_auth_provider": "",
+        "workstation_workspace_external_auth_binary": "coder",
+        "workstation_workspace_git_auth_username": "oauth2",
+        "workstation_workspace_login_env": {},
+        "workstation_workspace_login_env_unset": [],
+        "workstation_workspace_git_auth_helper_script_path": str(files / "git-credential-workspace"),
+        "workstation_workspace_login_env_config_path": str(files / "workspace-env.sh"),
+        "workstation_workspace_legacy_git_auth_helper_script_path": str(files / "git-credential-coder-gitlab"),
+        "workstation_workspace_legacy_login_env_config_path": str(files / "coder-gitlab.sh"),
         **overrides,
     }
     result = run_playbook(tmp_path, tasks, play_vars)
@@ -366,11 +366,11 @@ def test_enabling_wires_one_host_and_removes_the_earlier_helper(tmp_path: Path, 
 
     _wire(
         tmp_path, monkeypatch,
-        workspace_git_auth_helper_enabled=True,
-        workspace_git_host="git.example.org",
-        workspace_external_auth_provider=PROVIDER,
-        workspace_login_env={"GITLAB_HOST": "git.example.org"},
-        workspace_login_env_unset=["GITLAB_TOKEN"],
+        workstation_workspace_git_auth_helper_enabled=True,
+        workstation_workspace_git_host="git.example.org",
+        workstation_workspace_external_auth_provider=PROVIDER,
+        workstation_workspace_login_env={"GITLAB_HOST": "git.example.org"},
+        workstation_workspace_login_env_unset=["GITLAB_TOKEN"],
     )
 
     assert sorted(_helpers(gitconfig)) == [
@@ -400,11 +400,11 @@ def test_defaults_install_nothing_that_reaches_a_service(tmp_path: Path, monkeyp
 
 
 def test_role_defaults_are_safe_and_name_no_deployment() -> None:
-    assert DEFAULTS["workspace_git_auth_helper_enabled"] is False
-    assert DEFAULTS["workspace_git_host"] == ""
-    assert DEFAULTS["workspace_external_auth_provider"] == ""
-    assert DEFAULTS["workspace_login_env"] == {} and DEFAULTS["workspace_login_env_unset"] == []
-    assert DEFAULTS["coder_cli_enabled"] is False and DEFAULTS["coder_deployment_url"] == ""
+    assert DEFAULTS["workstation_workspace_git_auth_helper_enabled"] is False
+    assert DEFAULTS["workstation_workspace_git_host"] == ""
+    assert DEFAULTS["workstation_workspace_external_auth_provider"] == ""
+    assert DEFAULTS["workstation_workspace_login_env"] == {} and DEFAULTS["workstation_workspace_login_env_unset"] == []
+    assert DEFAULTS["workstation_coder_cli_enabled"] is False and DEFAULTS["workstation_coder_deployment_url"] == ""
     for name in ("workspace_gitlab_host", "workspace_gitlab_external_auth_provider"):
         assert name not in DEFAULTS, f"{name} is retired (catalog#29)"
     texts = [HELPERS.read_text()] + [
@@ -421,9 +421,9 @@ def test_the_helper_tasks_are_gated_on_the_switch() -> None:
         "Install the workspace git credential helper",
         "Wire the credential helper for the workspace git host in /etc/gitconfig",
     ):
-        assert tasks[name]["when"] == "workspace_git_auth_helper_enabled | bool"
+        assert tasks[name]["when"] == "workstation_workspace_git_auth_helper_enabled | bool"
     for name in (
         "Ensure /etc/skel/.bash_profile sources ~/.bashrc for new users",
-        "Backfill ~/.bash_profile for the current dev_user (skel only applies to new users)",
+        "Backfill ~/.bash_profile for the current workstation_dev_user (skel only applies to new users)",
     ):
         assert "when" not in tasks[name]

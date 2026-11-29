@@ -1,7 +1,7 @@
 """catalog#151: a user's own dotfiles review gate, and no rewrites of a chezmoi home.
 
-user_dotfiles_apply: review hands $HOME to the dotfiles repo's own review gate
-(user_dotfiles_review_argv), so catalog never runs chezmoi --force over an owner's
+workstation_user_dotfiles_apply: review hands $HOME to the dotfiles repo's own review gate
+(workstation_user_dotfiles_review_argv), so catalog never runs chezmoi --force over an owner's
 edits. A user who already has a chezmoi source owns their shell and tmux files,
 so the shell fallback and the hyper-workspace tmux block leave them alone.
 """
@@ -35,8 +35,8 @@ def _argv(task: dict) -> list[str]:
 
 
 def test_defaults_keep_force_for_everyone_else() -> None:
-    assert DEFAULTS["user_dotfiles_apply"] == "force"
-    assert DEFAULTS["user_dotfiles_review_argv"] == []
+    assert DEFAULTS["workstation_user_dotfiles_apply"] == "force"
+    assert DEFAULTS["workstation_user_dotfiles_review_argv"] == []
 
 
 def test_apply_mode_is_validated_first() -> None:
@@ -44,29 +44,29 @@ def test_apply_mode_is_validated_first() -> None:
     assert first["name"] == "Validate the dotfiles apply mode"
     rules = " ".join(first["ansible.builtin.assert"]["that"])
     assert "['force', 'review']" in rules
-    assert "user_dotfiles_review_argv[0] is match('^/')" in rules
+    assert "workstation_user_dotfiles_review_argv[0] is match('^/')" in rules
 
 
 def test_every_forced_chezmoi_call_is_force_mode_only() -> None:
     forced = [t for t in DOTFILES if "ansible.builtin.command" in t and "--force" in _argv(t)]
     assert len(forced) == 3  # init --apply, update, apply
     for task in forced:
-        assert "user_dotfiles_apply == 'force'" in _when(task), task["name"]
+        assert "workstation_user_dotfiles_apply == 'force'" in _when(task), task["name"]
 
 
 def test_review_mode_clones_without_applying_then_runs_the_gate() -> None:
     clone = _task(DOTFILES, "Clone the user's dotfiles source for the review gate")
     argv = _argv(clone)
-    assert argv[-2:] == ["init", "{{ user_dotfiles_repo }}"]
+    assert argv[-2:] == ["init", "{{ workstation_user_dotfiles_repo }}"]
     assert "--apply" not in argv and "--force" not in argv
     assert "not _chezmoi_src.stat.exists" in _when(clone)
 
     gate = _task(DOTFILES, "Run the dotfiles repo's own review gate")
-    assert _argv(gate) == "{{ user_dotfiles_review_argv }}"
-    assert gate["become_user"] == "{{ dev_user }}"
-    assert gate["environment"]["HOME"] == "{{ dev_user_home }}"
+    assert _argv(gate) == "{{ workstation_user_dotfiles_review_argv }}"
+    assert gate["become_user"] == "{{ workstation_dev_user }}"
+    assert gate["environment"]["HOME"] == "{{ workstation_dev_user_home }}"
     for task in (clone, gate):
-        assert "user_dotfiles_apply == 'review'" in _when(task)
+        assert "workstation_user_dotfiles_apply == 'review'" in _when(task)
 
     names = [t["name"] for t in DOTFILES]
     assert names.index(clone["name"]) < names.index(gate["name"])
@@ -74,13 +74,13 @@ def test_review_mode_clones_without_applying_then_runs_the_gate() -> None:
 
 def test_review_mode_leaves_profile_to_the_gate() -> None:
     guard = _task(DOTFILES, "Guard the optional Rust environment after chezmoi applies workspace dotfiles")
-    assert "user_dotfiles_apply == 'force'" in _when(guard)
+    assert "workstation_user_dotfiles_apply == 'force'" in _when(guard)
 
 
 def test_chezmoi_home_skips_the_shell_fallback_and_tmux_block() -> None:
     names = [t.get("name") for t in MAIN]
-    detect = _task(MAIN, "Detect an existing chezmoi source for dev_user")
-    assert detect["ansible.builtin.stat"]["path"] == "{{ dev_user_home }}/.local/share/chezmoi/.git"
+    detect = _task(MAIN, "Detect an existing chezmoi source for workstation_dev_user")
+    assert detect["ansible.builtin.stat"]["path"] == "{{ workstation_dev_user_home }}/.local/share/chezmoi/.git"
     assert detect["register"] == "_dev_user_chezmoi_source"
 
     fallback = _task(MAIN, "Include shell RC fallback")

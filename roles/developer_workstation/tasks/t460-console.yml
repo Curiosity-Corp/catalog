@@ -17,7 +17,7 @@
 
 - name: Install T460 console status helper
   ansible.builtin.copy:
-    dest: "{{ t460_console_status_path }}"
+    dest: "{{ workstation_t460_console_status_path }}"
     owner: root
     group: root
     mode: "0755"
@@ -76,25 +76,25 @@
 - name: Validate explicit horizontal fbcon inputs
   ansible.builtin.assert:
     that:
-      - t460_fbcon_kernel_parameter | length > 0
-      - t460_fbcon_video_args | length >= 2
+      - workstation_t460_fbcon_kernel_parameter | length > 0
+      - workstation_t460_fbcon_video_args | length >= 2
     fail_msg: >-
-      t460_fbcon_horizontal_enabled requires the kernel parameter and at least
+      workstation_t460_fbcon_horizontal_enabled requires the kernel parameter and at least
       two explicit video= connector arguments; no automatic connector layout
       is safe across T460 docks/adapters.
-  when: t460_fbcon_horizontal_enabled | bool
+  when: workstation_t460_fbcon_horizontal_enabled | bool
 
 - name: Write explicit horizontal fbcon test command line
   ansible.builtin.copy:
-    dest: "{{ t460_fbcon_cmdline_path }}"
+    dest: "{{ workstation_t460_fbcon_cmdline_path }}"
     owner: root
     group: root
     mode: "0644"
-    content: "{{ ([t460_fbcon_kernel_parameter] + t460_fbcon_video_args) | join(' ') }}\n"
-  when: t460_fbcon_horizontal_enabled | bool
+    content: "{{ ([workstation_t460_fbcon_kernel_parameter] + workstation_t460_fbcon_video_args) | join(' ') }}\n"
+  when: workstation_t460_fbcon_horizontal_enabled | bool
 
 - name: Remove disabled horizontal fbcon command-line artifact
   ansible.builtin.file:
-    path: "{{ t460_fbcon_cmdline_path }}"
+    path: "{{ workstation_t460_fbcon_cmdline_path }}"
     state: absent
-  when: not (t460_fbcon_horizontal_enabled | bool)
+  when: not (workstation_t460_fbcon_horizontal_enabled | bool)

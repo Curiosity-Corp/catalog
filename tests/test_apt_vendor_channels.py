@@ -322,8 +322,8 @@ def _repository_tasks(tasks: list[dict[str, Any]], guard: str = "") -> Iterator[
             yield task, when
 
 
-UBUNTU_ONLY = re.compile(r"/ubuntu\b|\b(noble|jammy|focal|resolute|questing|plucky)\b|apt_fallback_release")
-DISTRIBUTION_GUARD = re.compile(r"ansible_distribution|apt_vendor_family")
+UBUNTU_ONLY = re.compile(r"/ubuntu\b|\b(noble|jammy|focal|resolute|questing|plucky)\b|workstation_apt_fallback_release")
+DISTRIBUTION_GUARD = re.compile(r"ansible_distribution|workstation_apt_vendor_family")
 
 
 @pytest.mark.parametrize("name", sorted(p.name for p in (ROLE / "tasks").glob("repos*.yml"))
@@ -335,12 +335,12 @@ def test_no_unguarded_ubuntu_repository_line(name: str) -> None:
         if UBUNTU_ONLY.search(repo):
             assert DISTRIBUTION_GUARD.search(when), (
                 f"{name}: '{task['name']}' hard-codes an Ubuntu path or codename without a "
-                f"distribution guard; use apt_vendor_repos and apt-vendor-repo.yml (catalog#163)")
+                f"distribution guard; use workstation_apt_vendor_repos and apt-vendor-repo.yml (catalog#163)")
 
 
 def test_vendor_debian_channels_name_no_ubuntu_path() -> None:
     defaults = yaml.safe_load((ROLE / "defaults" / "main.yml").read_text())
-    for key, channels in defaults["apt_vendor_repos"].items():
+    for key, channels in defaults["workstation_apt_vendor_repos"].items():
         assert set(channels) == {"ubuntu", "debian"}, key
         debian = " ".join(str(v) for v in channels["debian"].values())
         assert not re.search(r"/ubuntu\b|\bnoble\b", debian), key
