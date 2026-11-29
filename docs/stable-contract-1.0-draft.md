@@ -52,14 +52,19 @@ minor release.
 ### Default-safety guarantees
 
 These hold on every release after `1.0.0` and are already asserted in
-`tests/test_public_contract.py`. Changing one needs a decision record, a
+`tests/test_public_contract.py` and `tests/test_governance_docs.py`. Changing one needs a decision record, a
 second maintainer and, for weakening a guarantee, a major release.
 
 - Integrations that need private services default off or empty:
   `workstation_coder_cli_enabled`, `workstation_keycloak_sso_enabled`, `workstation_ziti_enabled`,
   `workstation_sunshine_enabled`, `workstation_profile_cleanup_enabled`, `workstation_custom_ca_certificates`,
-  `workstation_ziti_etc_hosts_pins`, `workstation_ziti_intercept_domains`.
-- No default credential: `workstation_sunshine_default_pass` is empty.
+  `workstation_ziti_etc_hosts_pins`, `workstation_ziti_intercept_domains`,
+  `workstation_fleetd_enabled`, `workstation_hypersystem_desktop_enabled`,
+  `workstation_workspace_git_auth_helper_enabled`, `workstation_agent_cpu_policy_enabled`,
+  `workstation_catalog_tools_enabled`, `workstation_claude_native_users`,
+  `workstation_accessibility_packages`.
+- No default credential: `workstation_sunshine_default_pass`, `workstation_fleetd_enroll_secret`
+  and `workstation_hypersystem_desktop_ziti_enrollment_jwt` are empty.
 - No private hostname, trust anchor, certificate or secret-store path in `roles/`,
   `playbooks/` or `renovate.json`.
 - No telemetry ([policy](telemetry-and-evidence.md)).
