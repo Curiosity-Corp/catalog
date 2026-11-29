@@ -466,7 +466,7 @@ policy:
       tests/test_agent_cpu_policy.py tests/test_hypersystem_desktop.py
       tests/test_galaxy_fetch_isolation.py tests/test_fetch_collections_retry.py
       tests/test_module_tmpdir.py tests/test_variable_names.py tests/test_capabilities.py
-      tests/test_aide_scope.py tests/test_ci_draft_lane.py
+      tests/test_aide_scope.py tests/test_ci_draft_lane.py tests/test_release_evidence.py
 
 # catalog#185: prove roles/developer_workstation/files/aide/zz_workstation_excludes
 # with the distribution's own AIDE, as security.yml requires. The script
@@ -844,6 +844,60 @@ release_assets:
       - "*.tar.gz"
       - catalog-tools
       - catalog-tools.sha256
+    expire_in: never
+
+# The release evidence of a tag (catalog#7, docs/releases/). It runs on a
+# release tag only, after every job that proves the artifact passed, and
+# writes release-evidence/release-evidence.json (artifact, SHA-256, SBOM,
+# provenance, CI pipeline and job links, documentation links at the tag,
+# platform package evidence), a readable release-evidence.md, the version's
+# release notes and SHA256SUMS over the whole set. scripts/release_evidence.py
+# fails, naming each problem, when the tag does not name the galaxy.yml
+# version, a file differs from the digest the job that checked it recorded, or
+# a document a release links is missing. It reads files only: no network, no
+# credentials.
+#
+# Nothing here publishes. No job pushes to a registry or creates a release
+# page; release-evidence.json says "publish": {"enabled": false} and is what a
+# later publish job will read once publishing is decided (catalog#7, after
+# catalog#4). tests/test_release_evidence.py holds the job and that rule.
+release_evidence:
+  stage: package
+  interruptible: false
+  rules:
+    - *t1_skip
+    - if: $CI_COMMIT_TAG
+  needs:
+    - job: release_assets
+      artifacts: true
+    - job: collection-verify
+      artifacts: true
+    - job: platform-evidence
+      artifacts: true
+    # Must have passed; their logs stay in their own jobs.
+    - job: collection-install
+      artifacts: false
+    - job: third_party
+      artifacts: false
+  script:
+    - python scripts/release_evidence.py --root . --artifacts . --out release-evidence
+    - sha256sum -c SHA256SUMS
+    - cat release-evidence/release-evidence.md
+  artifacts:
+    name: "curiosity-workstation-release-evidence-${CI_COMMIT_TAG}"
+    paths:
+      - release-evidence/
+      - SHA256SUMS
+      - collection.sha256
+      - collection-artifact.sha256
+      - ci-toolchain.txt
+      - collection.cdx.json
+      - "*.tar.gz"
+      - catalog-tools
+      - catalog-tools.sha256
+      - collection-report.md
+      - collection-contents.txt
+      - evidence/
     expire_in: never
 
 secret_hygiene:

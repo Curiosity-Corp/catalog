@@ -39,7 +39,10 @@ Ansible Vault, or a secret manager.
 This repository is in the public-hardening phase. The first collection version
 is `0.1.0`; the compatibility matrix and release checklist live in
 [`docs/compatibility.md`](docs/compatibility.md) and
-[`docs/release-checklist.md`](docs/release-checklist.md).
+[`docs/release-checklist.md`](docs/release-checklist.md). The
+[0.1.0 release notes](docs/releases/0.1.0.md) cover installing from the
+artifact, supported platforms, migration from a git checkout and rollback; the
+release is prepared but not published yet.
 
 Review the role in a disposable VM before applying it to a real workstation.
 It changes packages, services, users, firewall rules, and system files. A
@@ -89,7 +92,9 @@ ansible-galaxy collection install curiosity-workstation-0.1.0.tar.gz
 ```
 
 The build is reproducible and CI checks what is in it; see
-[docs/collection-artifact.md](docs/collection-artifact.md).
+[docs/collection-artifact.md](docs/collection-artifact.md). To install a
+release artifact instead, and to move from a git checkout, follow the
+[release notes](docs/releases/0.1.0.md).
 
 Then use the role from a playbook:
 
