@@ -201,3 +201,9 @@ def test_the_role_warns_before_validation_under_every_tag() -> None:
 def test_the_fixture_runs_in_ci() -> None:
     script = (ROOT / "scripts/config_validation_check.sh").read_text(encoding="utf-8")
     assert "tests/variable_names/play-fixture.yml" in script
+
+
+def test_the_fixture_is_valid_yaml_for_localhost_only() -> None:
+    """The policy job fails first on a fixture that cannot parse, not config-validation."""
+    plays = _yaml(ROOT / "tests/variable_names/play-fixture.yml")
+    assert plays and all(play["hosts"] == "localhost" for play in plays)

@@ -171,3 +171,10 @@ def test_the_doc_describes_every_capability() -> None:
 def test_the_fixture_runs_in_ci() -> None:
     script = (ROOT / "scripts/config_validation_check.sh").read_text(encoding="utf-8")
     assert "tests/capabilities/play-fixture.yml" in script
+
+
+def test_the_fixture_is_valid_yaml_for_localhost_only() -> None:
+    """The policy job fails first on a fixture that cannot parse, not config-validation."""
+    text = (ROOT / "tests/capabilities/play-fixture.yml").read_text(encoding="utf-8")
+    plays = yaml.safe_load(text.replace("!unsafe", ""))
+    assert plays and all(play["hosts"] == "localhost" for play in plays)

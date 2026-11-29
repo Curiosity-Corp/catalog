@@ -53,8 +53,10 @@
           - workstation_deprecated_variables_in_use | map(attribute='old') | sort == ['logrotate_maxsize', 'rsyslog_ratelimit_burst']
           - workstation_deprecated_variables_in_use | selectattr('conflict') | list == []
           - workstation_deprecated_variables_in_use | map(attribute='removed_in') | unique == ['1.0.0']
-          - "maxsize 200M" in lookup('ansible.builtin.template', playbook_dir ~ '/../../roles/developer_workstation/templates/curiosity-rsyslog-logrotate.j2')
-          - 'SysSock.RateLimit.Burst="50"' in lookup('ansible.builtin.template', playbook_dir ~ '/../../roles/developer_workstation/templates/10-curiosity-ratelimit.conf.j2')
+          - >-
+            "maxsize 200M" in lookup('ansible.builtin.template', playbook_dir ~ '/../../roles/developer_workstation/templates/curiosity-rsyslog-logrotate.j2')
+          - >-
+            'SysSock.RateLimit.Burst="50"' in lookup('ansible.builtin.template', playbook_dir ~ '/../../roles/developer_workstation/templates/10-curiosity-ratelimit.conf.j2')
         quiet: true
 
 - name: "Only the new name set: it applies and nothing is deprecated"
