@@ -675,6 +675,9 @@ collection:
 collection-verify:
   stage: package
   image: public.ecr.aws/docker/library/debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+  rules:
+    - *t1_skip
+    - when: on_success
   interruptible: false
   needs:
     - job: tools
@@ -706,6 +709,9 @@ collection-verify:
 collection-install:
   extends: .python_tools
   stage: package
+  rules:
+    - *t1_skip
+    - when: on_success
   interruptible: false
   needs:
     - job: galaxy-collections
