@@ -398,6 +398,8 @@ def _playbook(tmp_path: Path, *tags: str) -> str:
         "ziti_health_check_enabled": True,
         "ziti_service_name": "ziti-edge-tunnel.service",
         "ziti_intercept_domains": ["svc.example.test"],
+        # Resolved by capabilities.yml in the real role; the harness has only the stanza.
+        "_workstation_capabilities_active": ["security"],
     }
     env = {
         **os.environ,

@@ -46,7 +46,12 @@ def _section(header: str) -> list[dict]:
     text = MAIN.read_text()
     match = re.search(rf"^# {re.escape(header)}\n# =+\n", text, flags=re.MULTILINE)
     assert match, f"main.yml has no '{header}' section"
-    names = re.findall(r"^- name: (.+)$", text[match.end():], flags=re.MULTILINE)
+    body = text[match.end():]
+    # A section ends at the next banner, whatever the next task's tags.
+    following = re.search(r"^# =+\n# .+\n# =+\n", body, flags=re.MULTILINE)
+    if following:
+        body = body[: following.start()]
+    names = re.findall(r"^- name: (.+)$", body, flags=re.MULTILINE)
     by_name = {task["name"]: task for task in _load(MAIN)}
     section = []
     for name in names:

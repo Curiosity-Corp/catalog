@@ -348,7 +348,8 @@ def test_empty_accessibility_packages_change_nothing(tmp_path: Path, profile: st
     """The default list skips the whole file: no package list refresh, lookup or install."""
     marker = tmp_path / "after"
     result = run_playbook(tmp_path / "empty.yml",
-                          [accessibility_include({"accessibility_packages": [], "workstation_profile": profile}, marker)])
+                          [accessibility_include({"accessibility_packages": [], "workstation_profile": profile,
+                                                   "_workstation_capabilities_active": ["packages"]}, marker)])
     assert result.returncode == 0, result.stdout + result.stderr
     assert marker.exists()
     included = [t["name"] for t in load("accessibility-packages.yml")]

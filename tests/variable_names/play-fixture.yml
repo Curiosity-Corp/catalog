@@ -8,7 +8,7 @@
 # config-validation CI job. It needs no root, writes nothing and never targets
 # a real host or inventory.
 
-- name: Neither name set: the default applies and nothing is deprecated
+- name: "Neither name set: the default applies and nothing is deprecated"
   hosts: localhost
   connection: local
   gather_facts: false
@@ -30,7 +30,7 @@
           - workstation_deprecated_variables_in_use == []
         quiet: true
 
-- name: Only the old names set: they still apply, with a warning each
+- name: "Only the old names set: they still apply, with a warning each"
   hosts: localhost
   connection: local
   gather_facts: false
@@ -57,7 +57,7 @@
           - 'SysSock.RateLimit.Burst="50"' in lookup('ansible.builtin.template', playbook_dir ~ '/../../roles/developer_workstation/templates/10-curiosity-ratelimit.conf.j2')
         quiet: true
 
-- name: Only the new name set: it applies and nothing is deprecated
+- name: "Only the new name set: it applies and nothing is deprecated"
   hosts: localhost
   connection: local
   gather_facts: false
@@ -77,7 +77,7 @@
           - workstation_deprecated_variables_in_use == []
         quiet: true
 
-- name: Both names set to different values: the new name wins and the conflict is reported
+- name: "Both names set to different values: the new name wins and the conflict is reported"
   hosts: localhost
   connection: local
   gather_facts: false
@@ -99,7 +99,7 @@
           - workstation_deprecated_variables_in_use | map(attribute='conflict') | list == [true]
         quiet: true
 
-- name: Both names set to the same value: a warning, no conflict
+- name: "Both names set to the same value: a warning, no conflict"
   hosts: localhost
   connection: local
   gather_facts: false

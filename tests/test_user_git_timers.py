@@ -63,7 +63,10 @@ def test_public_default_is_empty_and_include_is_opt_in() -> None:
     assert DEFAULTS["workstation_user_timer_drift_check"].startswith("/usr/local/")
     main = (ROLE / "tasks/main.yml").read_text()
     assert "file: user-git-timers.yml" in main
-    assert "when: workstation_user_git_timers | default([]) | length > 0" in main
+    assert (
+        "  when:\n    - \"'system' in _workstation_capabilities_active\"\n"
+        "    - workstation_user_git_timers | default([]) | length > 0\n"
+    ) in main
 
 
 def test_tasks_pin_commits_keep_secrets_out_and_gate_on_drift() -> None:
