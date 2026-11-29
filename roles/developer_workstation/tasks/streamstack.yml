@@ -150,7 +150,8 @@
       # Managed by the curiosity workstation role (streamstack task group).
       # video{{ workstation_streamstack_camera_video_nr }}: camera bridge, video{{ workstation_streamstack_program_video_nr }}: program camera (the native engine).
       # Names apply when the module loads. Changing one here never reloads the module: it takes effect at the next planned reload.
-      options v4l2loopback devices=2 video_nr={{ workstation_streamstack_camera_video_nr }},{{ workstation_streamstack_program_video_nr }} card_label="{{ workstation_streamstack_camera_card_label }},{{ workstation_streamstack_program_label }}" exclusive_caps=1,1 max_buffers=2
+      options v4l2loopback devices=2 video_nr={{ workstation_streamstack_camera_video_nr }},{{ workstation_streamstack_program_video_nr
+      }} card_label="{{ workstation_streamstack_camera_card_label }},{{ workstation_streamstack_program_label }}" exclusive_caps=1,1 max_buffers=2
   when: not (workstation_streamstack_camera_external | bool)
 
 - name: Leave the loopback options to the tool that owns the camera
