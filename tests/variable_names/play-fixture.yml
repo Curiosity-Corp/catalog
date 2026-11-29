@@ -8,9 +8,32 @@
 # checks the result. scripts/config_validation_check.sh runs it in the
 # config-validation CI job. It needs no root, writes nothing and never targets
 # a real host or inventory.
+#
+# A set_fact stays on its host for the rest of the run, so a value one play
+# carries over would leak into the next. Each play therefore runs on its own
+# in-memory host, added by the first play and run locally.
+
+- name: Add one local host per case
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Add the case hosts
+      ansible.builtin.add_host:
+        name: "varnames_{{ item }}"
+        ansible_connection: local
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
+      loop:
+        - neither
+        - old_only
+        - new_only
+        - both_differ
+        - both_same
+        - old_list_profile
+        - new_at_default
 
 - name: "Neither name set: the default applies and nothing is deprecated"
-  hosts: localhost
+  hosts: varnames_neither
   connection: local
   gather_facts: false
   tasks:
@@ -32,7 +55,7 @@
         quiet: true
 
 - name: "Only the old names set: they still apply, with a warning each"
-  hosts: localhost
+  hosts: varnames_old_only
   connection: local
   gather_facts: false
   vars:
@@ -62,7 +85,7 @@
         quiet: true
 
 - name: "Only the new name set: it applies and nothing is deprecated"
-  hosts: localhost
+  hosts: varnames_new_only
   connection: local
   gather_facts: false
   vars:
@@ -82,7 +105,7 @@
         quiet: true
 
 - name: "Both names set to different values: the new name wins and the conflict is reported"
-  hosts: localhost
+  hosts: varnames_both_differ
   connection: local
   gather_facts: false
   vars:
@@ -105,7 +128,7 @@
         quiet: true
 
 - name: "Both names set to the same value: a warning, no conflict"
-  hosts: localhost
+  hosts: varnames_both_same
   connection: local
   gather_facts: false
   vars:
@@ -126,7 +149,7 @@
         quiet: true
 
 - name: "An old list and an old hardware profile: types survive and derived defaults follow"
-  hosts: localhost
+  hosts: varnames_old_list_profile
   connection: local
   gather_facts: false
   vars:
@@ -150,7 +173,7 @@
         quiet: true
 
 - name: "The new name set to exactly its default: the old name's value is carried over (the documented limit)"
-  hosts: localhost
+  hosts: varnames_new_at_default
   connection: local
   gather_facts: false
   vars:
