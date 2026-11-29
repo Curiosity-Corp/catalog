@@ -664,7 +664,7 @@ def test_docs_cover_the_required_topics() -> None:
 
 
 def test_every_documented_variable_exists_in_defaults() -> None:
-    documented = set(re.findall(r"agent_cpu_policy_[a-z_]+", DOC))
+    documented = set(re.findall(r"workstation_agent_cpu_policy_[a-z_]+", DOC))
     assert documented
     assert documented <= set(DEFAULTS), sorted(documented - set(DEFAULTS))
 

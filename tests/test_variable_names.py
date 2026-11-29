@@ -157,7 +157,9 @@ def test_renamed_defaults_are_plain_values_under_the_new_name() -> None:
         assert old not in defaults, f"{old} must lose its default, or the role cannot tell when a host sets it"
         assert new in defaults, f"defaults/main.yml must define {new}"
         value = defaults[new]
-        assert not (isinstance(value, str) and re.search(r"\b" + re.escape(old) + r"\b", value)), (
+        # A bare reference to the old name; a quoted key or an attribute of the same
+        # spelling (a hardware profile's 'hhtest_authorized_keys') is not one.
+        assert not (isinstance(value, str) and re.search(r"(?<![\w.'\"])" + re.escape(old) + r"(?![\w'\"])", value)), (
             f"{new} must hold its plain default, not read {old}: tasks/deprecated-variables.yml carries the old value over"
         )
 
@@ -192,9 +194,14 @@ def test_the_role_carries_old_values_over_only_to_new_names_at_their_default() -
 
 
 def test_renamed_variables_are_typed_under_the_new_name() -> None:
+    """The spec types the new name, never the old one.
+
+    Which variables need an entry at all (public ones, not internal ones or
+    those whose default needs host facts) is tests/test_argument_specs.py's call.
+    """
     spec = _spec("developer_workstation")
+    assert {entry["new"] for entry in RENAMES} & set(spec), "the spec types none of the renamed variables"
     for entry in RENAMES:
-        assert entry["new"] in spec, f"meta/argument_specs.yml must type {entry['new']}"
         assert entry["old"] not in spec, f"meta/argument_specs.yml must not type the old name {entry['old']}"
 
 
@@ -248,6 +255,14 @@ def test_the_fixture_runs_in_ci() -> None:
 
 
 def test_the_fixture_is_valid_yaml_for_localhost_only() -> None:
-    """The policy job fails first on a fixture that cannot parse, not config-validation."""
+    """The policy job fails first on a fixture that cannot parse, not config-validation.
+
+    The first play adds one in-memory host per case, each run locally; no play
+    targets an inventory host.
+    """
     plays = _yaml(ROOT / "tests/variable_names/play-fixture.yml")
-    assert plays and all(play["hosts"] == "localhost" for play in plays)
+    added = plays[0]["tasks"][0]
+    assert plays[0]["hosts"] == "localhost" and added["ansible.builtin.add_host"]["ansible_connection"] == "local"
+    cases = {"varnames_" + item for item in added["loop"]}
+    assert sorted(play["hosts"] for play in plays[1:]) == sorted(cases)
+    assert all(play["connection"] == "local" for play in plays)
