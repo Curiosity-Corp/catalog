@@ -1461,6 +1461,10 @@ minimal_desktop_autologin: true
 minimal_desktop_firefox_tweaks: true
 # Derived from the hardware profile's optional `idle_lock_minutes` (default 10).
 minimal_desktop_idle_lock_minutes: "{{ (hardware_profiles.get(hardware_profile, {})).get('idle_lock_minutes', 10) | int }}"
+# Whether XScreenSaver locks after the idle period (lock: True in ~/.xscreensaver).
+# false keeps blanking and DPMS but never locks, and skips the unlockable-password
+# check. A dev_users item may set `screen_lock` to override this default (catalog#186).
+minimal_desktop_screen_lock: true
 
 # LightDM. The greeter is `gtk` (lightdm-gtk-greeter) or `slick`
 # (slick-greeter). Graphical sessions start no earlier than

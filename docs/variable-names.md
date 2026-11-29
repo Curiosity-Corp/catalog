@@ -400,6 +400,7 @@ names work now, the old one is deprecated since 0.2.0 and removed in 1.0.0;
 | `minimal_desktop_autologin` | `workstation_minimal_desktop_autologin` | supported | planned |
 | `minimal_desktop_firefox_tweaks` | `workstation_minimal_desktop_firefox_tweaks` | supported | planned |
 | `minimal_desktop_idle_lock_minutes` | `workstation_minimal_desktop_idle_lock_minutes` | supported | planned |
+| `minimal_desktop_screen_lock` | `workstation_minimal_desktop_screen_lock` | supported | planned |
 | `minimal_desktop_greeter` | `workstation_minimal_desktop_greeter` | supported | planned |
 | `minimal_desktop_greeter_effective` | `workstation_minimal_desktop_greeter_effective` | internal | planned |
 | `minimal_desktop_xorg_accel_method` | `workstation_minimal_desktop_xorg_accel_method` | experimental | planned |
