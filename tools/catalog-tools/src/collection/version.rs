@@ -58,14 +58,14 @@ impl Version {
 
 impl Ord for Version {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.core.cmp(&other.core).then_with(|| {
-            match (self.pre.is_empty(), other.pre.is_empty()) {
+        self.core
+            .cmp(&other.core)
+            .then_with(|| match (self.pre.is_empty(), other.pre.is_empty()) {
                 (true, true) => Ordering::Equal,
                 (true, false) => Ordering::Greater,
                 (false, true) => Ordering::Less,
                 (false, false) => self.pre.cmp(&other.pre),
-            }
-        })
+            })
     }
 }
 
@@ -118,7 +118,9 @@ impl Constraint {
             .find_map(|(prefix, operator)| term.strip_prefix(prefix).map(|rest| (operator, rest)))
             .unwrap_or((Operator::Equal, term));
             let Some(version) = Version::parse(rest) else {
-                return Err(format!("\"{term}\" is not an operator and a semantic version"));
+                return Err(format!(
+                    "\"{term}\" is not an operator and a semantic version"
+                ));
             };
             terms.push((operator, version));
         }

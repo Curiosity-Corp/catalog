@@ -227,8 +227,8 @@ impl Artifact {
         let entry = self
             .file(path)
             .ok_or_else(|| format!("{path} is missing"))?;
-        let text = std::str::from_utf8(&entry.data)
-            .map_err(|_| format!("{path} is not UTF-8 text"))?;
+        let text =
+            std::str::from_utf8(&entry.data).map_err(|_| format!("{path} is not UTF-8 text"))?;
         crate::yaml::parse(text, path).map_err(|error| format!("{error:#}"))
     }
 }
@@ -592,7 +592,11 @@ pub fn check_role_metadata(info: &Json, artifact: &Artifact) -> Vec<String> {
         .and_then(Json::as_array)
         .map(|items| items.iter().filter_map(Json::as_str).collect())
         .unwrap_or_default();
-    let collection = format!("{}.{}", info_text(info, "namespace"), info_text(info, "name"));
+    let collection = format!(
+        "{}.{}",
+        info_text(info, "namespace"),
+        info_text(info, "name")
+    );
     let dependencies: BTreeSet<String> = info
         .get("dependencies")
         .and_then(Json::as_object)
@@ -761,7 +765,11 @@ static DEPENDENCY_NAME: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// The `dependencies` check.
-pub fn check_dependencies(info: &Json, artifact: &Artifact, ci_requirements: &Value) -> Vec<String> {
+pub fn check_dependencies(
+    info: &Json,
+    artifact: &Artifact,
+    ci_requirements: &Value,
+) -> Vec<String> {
     let declared: BTreeMap<String, String> = match info.get("dependencies") {
         None | Some(Json::Null) => BTreeMap::new(),
         Some(Json::Object(items)) => items
@@ -948,7 +956,11 @@ pub fn render(report: &Report) -> String {
         };
         let _ = writeln!(text, "| {} | {result} |", check.name);
     }
-    for check in report.checks.iter().filter(|check| !check.problems.is_empty()) {
+    for check in report
+        .checks
+        .iter()
+        .filter(|check| !check.problems.is_empty())
+    {
         let _ = writeln!(text, "\n## {}\n", check.name);
         for problem in &check.problems {
             let _ = writeln!(text, "- {problem}");

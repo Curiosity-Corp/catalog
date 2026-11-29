@@ -97,7 +97,10 @@ fn base_files() -> Vec<(String, Vec<u8>)> {
         ("CHANGELOG.md", CHANGELOG),
         ("requirements.yml", REQUIREMENTS),
         ("meta/runtime.yml", "---\nrequires_ansible: '>=2.15.0'\n"),
-        ("roles/r/tasks/main.yml", "---\n- name: Nothing\n  ansible.builtin.debug:\n    msg: ok\n"),
+        (
+            "roles/r/tasks/main.yml",
+            "---\n- name: Nothing\n  ansible.builtin.debug:\n    msg: ok\n",
+        ),
         ("roles/r/meta/main.yml", ROLE_META),
         ("roles/r/meta/argument_specs.yml", SPECS),
     ]
@@ -214,15 +217,29 @@ fn unintended_files_are_named() {
     files.push(("roles/r/files/__pycache__/x.pyc".into(), b"\0".to_vec()));
     files.push(("roles/r/vars/local-vars.yml".into(), b"x: 1\n".to_vec()));
     let mut key = String::from("-----BEGIN RSA ");
-    key.push_str("PRIVATE KEY-----\nMIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gunVTLw\n");
+    key.push_str(
+        "PRIVATE KEY-----\nMIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gunVTLw\n",
+    );
     files.push(("roles/r/files/id".into(), key.into_bytes()));
     let found = problems(&verify(&checkout, &files, None), "contents");
     let joined = found.join("\n");
-    assert!(joined.contains("ci/requirements.txt: not allowed"), "{joined}");
-    assert!(joined.contains("x.pyc: denied by \"__pycache__\""), "{joined}");
+    assert!(
+        joined.contains("ci/requirements.txt: not allowed"),
+        "{joined}"
+    );
+    assert!(
+        joined.contains("x.pyc: denied by \"__pycache__\""),
+        "{joined}"
+    );
     assert!(joined.contains("local-vars.yml: denied"), "{joined}");
-    assert!(joined.contains("roles/r/files/id: holds a private key"), "{joined}");
-    assert!(!joined.contains("MIIE"), "a problem must not print key material");
+    assert!(
+        joined.contains("roles/r/files/id: holds a private key"),
+        "{joined}"
+    );
+    assert!(
+        !joined.contains("MIIE"),
+        "a problem must not print key material"
+    );
 }
 
 #[test]
@@ -233,7 +250,11 @@ fn missing_and_tampered_files_are_found() {
         .filter(|(name, _)| name != "meta/runtime.yml")
         .collect();
     let report = verify(&checkout, &files, None);
-    assert!(problems(&report, "contents").iter().any(|p| p.contains("meta/runtime.yml: required")));
+    assert!(
+        problems(&report, "contents")
+            .iter()
+            .any(|p| p.contains("meta/runtime.yml: required"))
+    );
     assert!(
         problems(&report, "collection-metadata")
             .iter()
@@ -254,7 +275,10 @@ fn missing_and_tampered_files_are_found() {
     artifact.entries.push(extra);
     let found = collection::check_manifests(&artifact).join("\n");
     assert!(found.contains("README.md: SHA-256"), "{found}");
-    assert!(found.contains("roles/r/files/extra.txt: in the artifact but not in FILES.json"), "{found}");
+    assert!(
+        found.contains("roles/r/files/extra.txt: in the artifact but not in FILES.json"),
+        "{found}"
+    );
 }
 
 #[test]
@@ -281,14 +305,29 @@ fn metadata_dependencies_and_changelog_are_held_to_the_checkout() {
     }
     let report = verify(&checkout, &files, Some("v0.1.0"));
     let dependencies = problems(&report, "dependencies").join("\n");
-    assert!(dependencies.contains("tests community.general 11.0.0, outside"), "{dependencies}");
-    assert!(dependencies.contains("requirements.yml asks for community.general *"), "{dependencies}");
+    assert!(
+        dependencies.contains("tests community.general 11.0.0, outside"),
+        "{dependencies}"
+    );
+    assert!(
+        dependencies.contains("requirements.yml asks for community.general *"),
+        "{dependencies}"
+    );
     let roles = problems(&report, "role-metadata").join("\n");
-    assert!(roles.contains("license MIT is not one of the collection's licenses"), "{roles}");
+    assert!(
+        roles.contains("license MIT is not one of the collection's licenses"),
+        "{roles}"
+    );
     let metadata = problems(&report, "collection-metadata").join("\n");
-    assert!(metadata.contains("min_ansible_version is 2.14"), "{metadata}");
+    assert!(
+        metadata.contains("min_ansible_version is 2.14"),
+        "{metadata}"
+    );
     let changelog = problems(&report, "changelog").join("\n");
-    assert!(changelog.contains("section for 0.2.0, later than"), "{changelog}");
+    assert!(
+        changelog.contains("section for 0.2.0, later than"),
+        "{changelog}"
+    );
     assert!(changelog.contains("not dated"), "{changelog}");
 }
 
@@ -303,7 +342,11 @@ fn a_release_tag_must_name_the_version() {
     }
     assert!(verify(&checkout, &files, Some("v0.1.0")).passed());
     let wrong = problems(&verify(&checkout, &files, Some("v0.2.0")), "changelog");
-    assert!(wrong.iter().any(|p| p.contains("does not name the collection version")));
+    assert!(
+        wrong
+            .iter()
+            .any(|p| p.contains("does not name the collection version"))
+    );
 }
 
 #[test]
@@ -313,6 +356,12 @@ fn the_manifest_must_match_galaxy_yml() {
     build(&archive, &base_files(), "0.1.1");
     let report = collection::verify(&checkout.root, &archive, None).expect("readable");
     let metadata = problems(&report, "collection-metadata").join("\n");
-    assert!(metadata.contains("MANIFEST.json version is \"0.1.1\""), "{metadata}");
-    assert!(metadata.contains("the build names it curiosity-workstation-0.1.1.tar.gz"), "{metadata}");
+    assert!(
+        metadata.contains("MANIFEST.json version is \"0.1.1\""),
+        "{metadata}"
+    );
+    assert!(
+        metadata.contains("the build names it curiosity-workstation-0.1.1.tar.gz"),
+        "{metadata}"
+    );
 }
