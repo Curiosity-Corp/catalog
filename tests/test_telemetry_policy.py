@@ -18,7 +18,7 @@ def test_no_telemetry_or_analytics_variable_in_role_defaults() -> None:
         name
         for name in defaults
         if re.search(r"telemetry|analytics|usage_report|phone_home|crash_report", name)
-        and not name.startswith("streamstack_openvino_telemetry_")
+        and not name.startswith("workstation_streamstack_openvino_telemetry_")
     ]
     assert flagged == []
 

@@ -78,7 +78,7 @@ def test_the_default_is_the_vendored_release() -> None:
     assert DEFAULTS["workstation_streamstack_source"] == "vendored"
     assert SPECS["workstation_streamstack_source"]["choices"] == ["vendored", "apt"]
     for key in DEFAULTS:
-        if key.startswith("streamstack_apt_") or key == "workstation_streamstack_source":
+        if key.startswith("workstation_streamstack_apt_") or key == "workstation_streamstack_source":
             assert key in SPECS, key
 
 

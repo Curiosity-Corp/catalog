@@ -186,7 +186,7 @@ def _slug(heading: str) -> str:
 def test_guide_names_only_real_role_variables_and_every_profile_variable() -> None:
     named = set(re.findall(r"`(science_python_[a-z_]+)`", GUIDE))
     assert not sorted(named - set(DEFAULTS)), "the guide names variables the role does not define"
-    assert {k for k in DEFAULTS if k.startswith("science_python_")} <= named
+    assert {k for k in DEFAULTS if k.startswith("workstation_science_python_")} <= named
 
 
 def test_guide_links_resolve() -> None:

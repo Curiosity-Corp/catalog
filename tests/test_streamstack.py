@@ -49,7 +49,7 @@ def _task(name: str) -> dict:
 
 
 def _render(text: str, **extra) -> str:
-    context = {k: v for k, v in DEFAULTS.items() if k.startswith("streamstack_")}
+    context = {k: v for k, v in DEFAULTS.items() if k.startswith("workstation_streamstack_")}
     context.update(_locations(context.get("workstation_streamstack_source", "vendored")))
     context.update(extra)
     return _environment().from_string(text).render(**context)

@@ -70,7 +70,7 @@ def test_default_buttons() -> None:
 def test_xbindkeys_template_maps_wheel_tilt_to_copy_and_paste() -> None:
     template = (ROLE / "templates/curiosity-g604-xbindkeys.rc.j2").read_text()
     rendered = jinja2.Template(template).render(
-        **{key: value for key, value in DEFAULTS.items() if key.startswith("logitech_g604_")}
+        **{key: value for key, value in DEFAULTS.items() if key.startswith("workstation_logitech_g604_")}
     )
     bindings = [line.strip() for line in rendered.splitlines() if line.strip() and not line.startswith("#")]
     assert bindings == [

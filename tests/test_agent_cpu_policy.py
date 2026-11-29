@@ -174,7 +174,7 @@ def _quota(vcpus: int, users: int = 1, **overrides: object) -> str:
         "_agent_cpu_policy_quota"
     ]
     variables = {
-        **{k: v for k, v in DEFAULTS.items() if k.startswith("agent_cpu_policy_")},
+        **{k: v for k, v in DEFAULTS.items() if k.startswith("workstation_agent_cpu_policy_")},
         "ansible_facts": {"processor_vcpus": vcpus},
         "workstation_dev_users": [{"name": f"u{i}"} for i in range(users)],
         **overrides,

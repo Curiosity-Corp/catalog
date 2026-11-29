@@ -49,7 +49,7 @@ def _flatten(tasks: list[dict]) -> list[dict]:
 
 
 def _render(text: str, **extra) -> str:
-    context = {k: v for k, v in DEFAULTS.items() if k.startswith("streamstack_")}
+    context = {k: v for k, v in DEFAULTS.items() if k.startswith("workstation_streamstack_")}
     context.update(extra)
     return _environment().from_string(text).render(**context)
 
@@ -168,7 +168,7 @@ def _users(*present: str, absent: tuple[str, ...] = ()) -> list[dict]:
 
 def _excluded(users: list[dict], **extra) -> list[str]:
     ctx = {"_streamstack_rt_users": {"results": users}}
-    ctx.update({k: v for k, v in DEFAULTS.items() if k.startswith("streamstack_")})
+    ctx.update({k: v for k, v in DEFAULTS.items() if k.startswith("workstation_streamstack_")})
     ctx.update(extra)
     env = _environment()
     for name in ("Decide which users must not manage the studio audio cards", "Choose the accounts that get the studio audio exclusion"):
@@ -190,7 +190,7 @@ def test_only_the_streamstack_owner_keeps_the_studio_audio_cards() -> None:
 
 def test_seat_guest_drop_in_disables_the_alsa_and_v4l2_monitors_and_parses() -> None:
     task = _task("Keep the studio hardware out of the other users' WirePlumber")["ansible.builtin.copy"]
-    ctx = {k: v for k, v in DEFAULTS.items() if k.startswith("streamstack_")}
+    ctx = {k: v for k, v in DEFAULTS.items() if k.startswith("workstation_streamstack_")}
     conf = _environment().from_string(task["content"]).render(**ctx)
     _assert_valid_spa_json(conf)
     dest = _environment().from_string(task["dest"]).render(item={"ansible_facts": {"getent_passwd": {"seantech": ["x", "1001", "1001", "", "/home/seantech", "/bin/bash"]}}, "item": {"name": "seantech"}}, **ctx)
@@ -207,7 +207,7 @@ def test_seat_guest_drop_in_disables_the_alsa_and_v4l2_monitors_and_parses() -> 
 
 def test_seat_policy_marker_names_the_user_and_the_drop_in_checksum() -> None:
     task = _task("Record the seat policy for StreamStack's doctor")["ansible.builtin.copy"]
-    ctx = {k: v for k, v in DEFAULTS.items() if k.startswith("streamstack_")}
+    ctx = {k: v for k, v in DEFAULTS.items() if k.startswith("workstation_streamstack_")}
     env = _environment()
     assert env.from_string(task["dest"]).render(item="seantech", **ctx) == "/etc/streamstack/seat-guarded.d/seantech"
     body = env.from_string(task["content"]).render(item="seantech", **ctx)
@@ -235,7 +235,7 @@ def test_seat_policy_settings_are_validated() -> None:
     env = _environment()
 
     def passes(**extra) -> bool:
-        context = {k: v for k, v in DEFAULTS.items() if k.startswith("streamstack_")}
+        context = {k: v for k, v in DEFAULTS.items() if k.startswith("workstation_streamstack_")}
         context.update(extra)
         return all(env.compile_expression(c)(**context) for c in checks)
 
@@ -260,7 +260,7 @@ def test_settings_validation_rejects_bad_quantum_order_and_usb_ids() -> None:
     env = _environment()
 
     def passes(**extra) -> bool:
-        context = {k: v for k, v in DEFAULTS.items() if k.startswith("streamstack_")}
+        context = {k: v for k, v in DEFAULTS.items() if k.startswith("workstation_streamstack_")}
         context.update(extra)
         return all(env.compile_expression(c)(**context) for c in checks)
 

@@ -261,7 +261,7 @@ def test_lightdm_restart_backoff_drop_in() -> None:
     dropin = _named(tasks, "Back off LightDM restarts")["ansible.builtin.copy"]
     assert dropin["dest"] == "/etc/systemd/system/lightdm.service.d/10-curiosity-restart-backoff.conf"
     unit = jinja2.Environment(undefined=jinja2.StrictUndefined).from_string(dropin["content"]).render(
-        **{key: value for key, value in defaults.items() if key.startswith("minimal_desktop_lightdm_")}
+        **{key: value for key, value in defaults.items() if key.startswith("workstation_minimal_desktop_lightdm_")}
     )
     assert "RestartSec=10" in unit
     assert "StartLimitBurst=10" in unit
