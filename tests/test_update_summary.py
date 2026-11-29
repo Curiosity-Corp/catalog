@@ -46,7 +46,7 @@ def manifest(**overrides) -> dict:
         "catalog_commit": "0123456789abcdef0123456789abcdef01234567",
         "catalog_commit_verified": True,
         "catalog_signer_fingerprint": "AAAABBBBCCCCDDDDEEEEFFFF0000111122223333",
-        "workstation_catalog_integrity_mode": "enforce",
+        "catalog_integrity_mode": "enforce",
         "catalog_trusted_fingerprint": "AAAABBBBCCCCDDDDEEEEFFFF0000111122223333",
         "application_contracts": {"sunshine": {"installer": "github-deb", "enabled_when": "workstation_sunshine_enabled"}},
         "upstream_releases": {
@@ -121,9 +121,9 @@ def test_held_run_lists_what_it_is_waiting_for() -> None:
 
 
 def test_unsigned_catalog_commit_is_flagged_by_mode() -> None:
-    warn = MOD.summarize(manifest(catalog_commit_verified=False, workstation_catalog_integrity_mode="warn"))
-    enforce = MOD.summarize(manifest(catalog_commit_verified=False, workstation_catalog_integrity_mode="enforce"))
-    off = MOD.summarize(manifest(catalog_commit_verified=False, workstation_catalog_integrity_mode="off"))
+    warn = MOD.summarize(manifest(catalog_commit_verified=False, catalog_integrity_mode="warn"))
+    enforce = MOD.summarize(manifest(catalog_commit_verified=False, catalog_integrity_mode="enforce"))
+    off = MOD.summarize(manifest(catalog_commit_verified=False, catalog_integrity_mode="off"))
     assert any("not verified" in item for item in warn["needs_attention"])
     assert any("not signed by the trusted key" in item for item in enforce["needs_attention"])
     assert off["needs_attention"] == []
