@@ -18,7 +18,7 @@
 # support.status: maintained | archived | moved | unmaintained | end-of-life
 # Dates are YYYY-MM-DD, or YYYY-MM for "the end of that month" when the vendor
 # publishes only a month.
-reviewed: '2026-11-28'
+reviewed: '2026-11-29'
 review_interval_days: 31
 warn_days: 180
 owner_roles:
