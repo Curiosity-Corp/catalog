@@ -25,6 +25,11 @@ CI = yaml.safe_load((ROOT / ".gitlab-ci.yml").read_text())
 CHECK_SCRIPT = ROOT / "scripts/aide_config_check.sh"
 
 VOLATILE_TREES = ("/tmp", "/var/tmp", "/dev/shm", "/run/user")
+# Second views of user data: the workstation_storage top-level btrfs mount,
+# its snapshots and the incident rescue copy of /home.
+DATA_VIEWS = ("/mnt/hh-data", "/.snapshots", "/var/rescue")
+STORAGE_DEFAULTS = yaml.safe_load((ROOT / "roles/workstation_storage/defaults/main.yml").read_text())
+STORAGE_FSTAB = (ROOT / "roles/workstation_storage/templates/fstab-entries.j2").read_text()
 DROP_IN = "/etc/systemd/system/dailyaidecheck.service.d/20-curiosity-resources.conf"
 
 
@@ -61,6 +66,21 @@ def test_excludes_prune_every_volatile_tree_non_recursively() -> None:
     for tree in VOLATILE_TREES:
         rule = f"-{tree}$ d"
         assert rule in rules, f"zz_workstation_excludes must prune {tree} with {rule!r}"
+
+
+def test_excludes_prune_every_second_view_of_user_data() -> None:
+    rules = _rules(_rendered_excludes())
+    for tree in DATA_VIEWS:
+        rule = f"-{re.escape(tree)}$ d"
+        assert rule in rules, f"zz_workstation_excludes must prune {tree} with {rule!r}"
+
+
+def test_excludes_track_the_storage_role_mounts() -> None:
+    """The prunes name the mounts workstation_storage actually creates."""
+    data_mount = STORAGE_DEFAULTS["workstation_storage_data_mount"]
+    assert data_mount in DATA_VIEWS, f"prune the storage role's top-level mount {data_mount}"
+    assert "{{ workstation_storage_data_mount }} btrfs" in STORAGE_FSTAB and "subvolid=5" in STORAGE_FSTAB
+    assert " /.snapshots btrfs" in STORAGE_FSTAB
 
 
 def test_excludes_keep_the_earlier_prunes_and_re_includes() -> None:
@@ -109,6 +129,7 @@ def test_daily_check_drop_in_is_rendered_with_its_bounds() -> None:
         "IOSchedulingClass=idle",
         f"MemoryHigh={DEFAULTS['workstation_aide_check_memory_high']}",
         f"MemorySwapMax={DEFAULTS['workstation_aide_check_memory_swap_max']}",
+        "TimeoutStartSec=4h",
     ):
         assert setting in lines, f"{DROP_IN} is missing {setting}"
     assert not any(line.startswith("CPUSchedulingPolicy=") for line in lines), (
@@ -136,7 +157,7 @@ def test_ci_proves_the_rules_with_aide() -> None:
     script = CHECK_SCRIPT.read_text()
     assert "--config-check" in script and "--path-check" in script
     assert "files/aide/zz_workstation_excludes" in script
-    for tree in VOLATILE_TREES:
+    for tree in VOLATILE_TREES + DATA_VIEWS:
         assert tree in script, f"scripts/aide_config_check.sh does not path-check {tree}"
     changes = {
         path for rule in job.get("rules", []) for path in rule.get("changes", [])

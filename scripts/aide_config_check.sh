@@ -150,6 +150,13 @@ for tree in /tmp /var/tmp /dev/shm /run/user; do
   expect skipped "f:$tree/agent-scratch/repo/.git/objects/pack/big.pack"
 done
 expect skipped "f:/run/user/1000/bus.log"
+# Second views of user data (catalog#185): the btrfs top-level mount, its
+# snapshots and the incident rescue copy of /home.
+for tree in /mnt/hh-data /.snapshots /var/rescue; do
+  expect skipped "d:$tree"
+  expect skipped "f:$tree/@home/someone/repo/node_modules/x/index.js"
+done
+expect skipped "f:/var/rescue/dm313red-home-20261118/someone/notes.txt"
 # The earlier prunes.
 expect skipped "f:/home/someone/projects/node_modules/x/index.js"
 expect skipped "d:/home/someone/.cache"
@@ -168,6 +175,8 @@ expect added "f:/home/someone/.profile"
 # Only the exact volatile directories are pruned, not look-alikes.
 expect added "f:/var/tmpfiles-not-volatile/config"
 expect added "f:/usr/lib/tmpfiles.d/tmp.conf"
+expect added "f:/mnt/other-disk/etc/config"
+expect added "f:/var/rescue-tools/check.sh"
 
 if [ "$failures" -ne 0 ]; then
   echo "--- aide --path-check output ---" >&2
