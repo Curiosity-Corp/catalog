@@ -167,7 +167,7 @@ yaml:
   extends: .python_setup
   stage: validate
   script:
-    - yamllint -f parsable .github .gitlab ci docs examples playbooks roles tests/config_validation .gitlab-ci.yml galaxy.yml requirements.yml renovate.json
+    - yamllint -f parsable .github .gitlab ci docs examples meta playbooks roles tests/config_validation .gitlab-ci.yml galaxy.yml requirements.yml renovate.json
 
 syntax:
   extends: .python_setup
@@ -640,22 +640,86 @@ platform-evidence:
       - evidence/
     expire_in: 30 days
 
+# The collection artifact (catalog#6, docs/collection-artifact.md), on every
+# merge request and tag pipeline. scripts/build-collection.sh builds it twice
+# from `git archive HEAD`, so nothing but committed files can get in (no job
+# artifacts: needs is empty), under another umask and time zone the second
+# time, and fails unless both normalised builds are byte for byte the same. The
+# full python image has git; building needs no collections.
 collection:
-  extends: .python_setup
+  extends: .python_tools
+  image: public.ecr.aws/docker/library/python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
   stage: package
   rules:
     - *t1_skip
     - when: on_success
   interruptible: false
+  needs: []
   script:
-    - ansible-galaxy collection build --force
-    - python scripts/normalize_collection_artifact.py "$(find . -maxdepth 1 -name '*.tar.gz' -print -quit)"
-    - test -n "$(find . -maxdepth 1 -name '*.tar.gz' -print -quit)"
+    - scripts/build-collection.sh .
+    - cat collection-artifact.sha256
   artifacts:
     name: "curiosity-workstation-${CI_COMMIT_SHORT_SHA}"
     paths:
       - "*.tar.gz"
+      - collection-artifact.sha256
     expire_in: 30 days
+
+# What is inside the artifact, held to the checkout (catalog#6,
+# docs/collection-artifact.md): only the files ci/collection-contents.yml
+# allows, MANIFEST.json and FILES.json true to every file, galaxy.yml, role
+# metadata, dependency constraints and the changelog consistent, and on a tag
+# the changelog section dated and named by the tag. collection-report.md holds
+# every check and the SHA-256; collection-contents.txt lists every file with
+# its SHA-256, size and mode.
+collection-verify:
+  stage: package
+  image: public.ecr.aws/docker/library/debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+  interruptible: false
+  needs:
+    - job: tools
+      artifacts: true
+    - job: collection
+      artifacts: true
+  script:
+    - sha256sum -c collection-artifact.sha256
+    - archive="$(cut -d' ' -f3 collection-artifact.sha256)"
+    - |
+      tag=""
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then tag="--release-tag=${CI_COMMIT_TAG}"; fi
+      ./catalog-tools collection verify --root . --archive "$archive" $tag --report collection-report.md --listing collection-contents.txt
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - collection-report.md
+      - collection-contents.txt
+      - collection-artifact.sha256
+
+# A clean controller installs the artifact and runs the role from it (catalog#6,
+# scripts/collection_clean_install.sh): an empty collection path outside the
+# checkout, no ansible.cfg, the dependencies as a user resolves
+# requirements.yml (.ci-collections-user), every install --offline. Then
+# collection verify, ansible-doc, playbook syntax and task lists by fully
+# qualified role names, and the role's read-only validate-config entry point
+# with every example variables file the collection ships.
+collection-install:
+  extends: .python_tools
+  stage: package
+  interruptible: false
+  needs:
+    - job: galaxy-collections
+      artifacts: true
+    - job: collection
+      artifacts: true
+  script:
+    - sha256sum -c collection-artifact.sha256
+    - scripts/collection_clean_install.sh "$(cut -d' ' -f3 collection-artifact.sha256)" .ci-collections-user
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - collection-install/
 
 third_party:
   extends: .python_setup

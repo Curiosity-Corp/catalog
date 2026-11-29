@@ -73,3 +73,17 @@ build_ignore:
   # third_party scan found their logs inside the built tarball (catalog#48).
   - quickstart-check-preview
   - debian-quickstart
+  # Repository tooling, not collection content (catalog#6): ci/ holds the CI
+  # locks, the dependency register and the contents policy; the rest configure
+  # linters, Renovate and checkout runs. ci/collection-contents.yml lists what
+  # may ship, and collection-verify fails on anything else.
+  - .yamllint
+  - ansible.cfg
+  - ci
+  - okto-allowlist.yaml
+  - renovate.json
+  # Outputs of the collection, collection-verify and collection-install jobs.
+  - collection-report.md
+  - collection-contents.txt
+  - collection-artifact.sha256
+  - collection-install

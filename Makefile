@@ -1,4 +1,4 @@
-.PHONY: validate syntax lint yaml test research-profile accessibility-summary collection sbom third-party tools reference reference-check packages-check register-check register-alerts
+.PHONY: validate syntax lint yaml test research-profile accessibility-summary collection verify-collection sbom third-party tools reference reference-check packages-check register-check register-alerts
 
 PYTHON ?= python3
 ANSIBLE_ROLES_PATH ?= roles
@@ -58,9 +58,16 @@ packages-check:
 research-profile:
 	$(PYTHON) scripts/validate_python_research.py
 
+# Reproducible build from the committed tree (docs/collection-artifact.md);
+# CI runs the same in the `collection` job.
 collection:
-	ansible-galaxy collection build --force
-	$(PYTHON) scripts/normalize_collection_artifact.py "$$(find . -maxdepth 1 -name '*.tar.gz' -print -quit)"
+	PYTHON=$(PYTHON) scripts/build-collection.sh .
+
+# Contents, metadata, dependency and changelog checks of the built artifact;
+# CI runs the same in the `collection-verify` job.
+verify-collection: collection
+	sha256sum -c collection-artifact.sha256
+	cd tools && cargo run --locked --quiet -- collection verify --root .. --archive "../$$(cut -d' ' -f3 ../collection-artifact.sha256)" --report ../collection-report.md --listing ../collection-contents.txt
 
 # Licence scan of the built collection (THIRD_PARTY.md); CI runs the same in
 # the `third_party` job.
