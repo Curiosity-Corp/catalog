@@ -155,7 +155,7 @@ check the file, then store it under the name the role expects
 (`<name>-<sha256>`, see the cache table):
 
 ```bash
-expected=<the SHA-256 the vendor publishes>
+expected='<the SHA-256 the vendor publishes>'
 echo "$expected  kubectl" | sha256sum --check -
 sudo install -D -o root -g root -m 0644 kubectl \
   "/var/cache/curiosity/artifacts/kubectl-v1.31.0-$expected"
