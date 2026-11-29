@@ -16,14 +16,14 @@
 - name: Require a Coder deployment URL when the Coder CLI is enabled
   ansible.builtin.assert:
     that:
-      - coder_deployment_url | default('') | length > 0
+      - workstation_coder_deployment_url | default('') | length > 0
     fail_msg: >-
-      Set coder_deployment_url to the lab's Coder deployment before enabling
-      coder_cli_enabled.
+      Set workstation_coder_deployment_url to the lab's Coder deployment before enabling
+      workstation_coder_cli_enabled.
 
 - name: Query Coder deployment build info
   ansible.builtin.uri:
-    url: "{{ coder_cli_buildinfo_url }}"
+    url: "{{ workstation_coder_cli_buildinfo_url }}"
     return_content: true
   register: coder_cli_buildinfo
   failed_when: false
@@ -80,7 +80,7 @@
 
 - name: Download Coder CLI installer
   ansible.builtin.get_url:
-    url: "{{ coder_cli_install_script_url }}"
+    url: "{{ workstation_coder_cli_install_script_url }}"
     dest: /tmp/install-coder.sh
     mode: "0755"
     force: true

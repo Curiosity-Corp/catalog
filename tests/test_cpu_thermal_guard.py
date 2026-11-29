@@ -22,8 +22,8 @@ TASKS = ROLE / "tasks"
 HELPER = ROLE / "files/curiosity-cpu-max-perf"
 UNIT_TEMPLATE = ROLE / "templates/curiosity-cpu-max-perf.service.j2"
 DEFAULTS = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-PROFILES = DEFAULTS["hardware_profiles"]
-VARIABLE = "developer_workstation_cpu_max_perf_pct"
+PROFILES = DEFAULTS["workstation_hardware_profiles"]
+VARIABLE = "workstation_cpu_max_perf_pct"
 
 
 def _tasks(name: str) -> list[dict]:
@@ -42,7 +42,7 @@ def _flatten(tasks: list[dict]) -> list[dict]:
 def _derived(profile: str) -> str:
     env = jinja2.Environment()
     return env.from_string(DEFAULTS[VARIABLE]).render(
-        hardware_profiles=PROFILES, hardware_profile=profile
+        workstation_hardware_profiles=PROFILES, workstation_hardware_profile=profile
     ).strip()
 
 
@@ -132,7 +132,7 @@ def test_helper_reports_a_failed_write_as_an_error(tmp_path: Path) -> None:
 
 def _unit(pct: str = "70") -> str:
     return jinja2.Environment().from_string(UNIT_TEMPLATE.read_text()).render(
-        developer_workstation_cpu_max_perf_pct=pct
+        workstation_cpu_max_perf_pct=pct
     )
 
 
@@ -151,7 +151,7 @@ def test_unit_is_a_boot_oneshot_that_skips_without_intel_pstate() -> None:
 def test_install_tasks_only_run_when_the_cap_is_set() -> None:
     tasks = _tasks("cpu-thermal-guard.yml")
     install = next(t for t in tasks if t.get("name") == "Install the CPU max performance cap")
-    assert install["when"] == "(developer_workstation_cpu_max_perf_pct | string | trim) | length > 0"
+    assert install["when"] == "(workstation_cpu_max_perf_pct | string | trim) | length > 0"
     destinations = {
         t["ansible.builtin.copy"]["dest"] for t in install["block"] if "ansible.builtin.copy" in t
     } | {
@@ -168,7 +168,7 @@ def test_install_tasks_only_run_when_the_cap_is_set() -> None:
 def test_emptying_the_setting_stops_and_removes_the_unit() -> None:
     tasks = _tasks("cpu-thermal-guard.yml")
     removal = next(t for t in tasks if str(t.get("name", "")).startswith("Remove the CPU max performance cap"))
-    assert removal["when"] == "(developer_workstation_cpu_max_perf_pct | string | trim) | length == 0"
+    assert removal["when"] == "(workstation_cpu_max_perf_pct | string | trim) | length == 0"
     flat = _flatten(removal["block"])
     stop = next(t for t in flat if "ansible.builtin.systemd" in t)["ansible.builtin.systemd"]
     assert stop["state"] == "stopped" and stop["enabled"] is False
@@ -247,8 +247,8 @@ def test_modules_load_file_has_one_module_per_line(tmp_path: Path) -> None:
                     "connection": "local",
                     "gather_facts": False,
                     "vars": {
-                        "hardware_profile": "deskmeet-b760",
-                        "hardware_profiles": {
+                        "workstation_hardware_profile": "deskmeet-b760",
+                        "workstation_hardware_profiles": {
                             "deskmeet-b760": {
                                 "kernel_modules": PROFILES["deskmeet-b760"]["kernel_modules"]
                             }

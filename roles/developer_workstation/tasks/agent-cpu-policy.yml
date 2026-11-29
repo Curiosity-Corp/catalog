@@ -5,7 +5,7 @@
 # Concurrent coding agents (Claude Code, Codex), the test runs and language
 # servers they start, and IDE servers can take every CPU of a research
 # workstation and starve latency-sensitive work (networking, DNS, the desktop).
-# This group is opt-in (agent_cpu_policy_enabled, default false) and uses only
+# This group is opt-in (workstation_agent_cpu_policy_enabled, default false) and uses only
 # native systemd/cgroup v2 features:
 #
 #   * /etc/systemd/user/curiosity-agents.slice: a user-manager slice with a hard
@@ -36,50 +36,50 @@
     src: /sys/fs/cgroup/cgroup.controllers
   register: _agent_cpu_policy_controllers
   failed_when: false
-  when: agent_cpu_policy_enabled | bool
+  when: workstation_agent_cpu_policy_enabled | bool
 
 - name: Record whether the cpu controller is available
   ansible.builtin.set_fact:
     _agent_cpu_policy_supported: >-
       {{ _agent_cpu_policy_controllers.content is defined
          and 'cpu' in (_agent_cpu_policy_controllers.content | b64decode).split() }}
-  when: agent_cpu_policy_enabled | bool
+  when: workstation_agent_cpu_policy_enabled | bool
 
 - name: Report a host that cannot enforce the agent CPU policy
   ansible.builtin.debug:
     msg: >-
-      agent_cpu_policy_enabled is true but /sys/fs/cgroup/cgroup.controllers
+      workstation_agent_cpu_policy_enabled is true but /sys/fs/cgroup/cgroup.controllers
       does not list the cpu controller (cgroup v1 or no cpu controller); not
       installing a quota that would not be enforced.
   when:
-    - agent_cpu_policy_enabled | bool
+    - workstation_agent_cpu_policy_enabled | bool
     - not (_agent_cpu_policy_supported | bool)
 
 - name: Resolve the per-user agent CPU quota
   ansible.builtin.set_fact:
     _agent_cpu_policy_quota: >-
-      {%- set requested = agent_cpu_policy_quota | string | trim -%}
+      {%- set requested = workstation_agent_cpu_policy_quota | string | trim -%}
       {%- if requested == 'auto' -%}
       {%- set cpus = ansible_facts['processor_vcpus'] | default(1) | int -%}
-      {%- set budget = [cpus * (agent_cpu_policy_share_percent | int), (cpus - (agent_cpu_policy_reserve_cpus | int)) * 100] | min -%}
-      {%- set users = ([dev_users | length, 1] | max) if (agent_cpu_policy_split_across_users | bool) else 1 -%}
-      {{- ([budget // users, agent_cpu_policy_min_quota_percent | int] | max) ~ '%' -}}
+      {%- set budget = [cpus * (workstation_agent_cpu_policy_share_percent | int), (cpus - (workstation_agent_cpu_policy_reserve_cpus | int)) * 100] | min -%}
+      {%- set users = ([workstation_dev_users | length, 1] | max) if (workstation_agent_cpu_policy_split_across_users | bool) else 1 -%}
+      {{- ([budget // users, workstation_agent_cpu_policy_min_quota_percent | int] | max) ~ '%' -}}
       {%- else -%}
       {{- requested -}}
       {%- endif -%}
   when:
-    - agent_cpu_policy_enabled | bool
+    - workstation_agent_cpu_policy_enabled | bool
     - _agent_cpu_policy_supported | bool
 
 - name: Install the agent CPU policy
   when:
-    - agent_cpu_policy_enabled | bool
+    - workstation_agent_cpu_policy_enabled | bool
     - _agent_cpu_policy_supported | bool
   block:
     - name: Install the agent slice for every user manager
       ansible.builtin.template:
         src: curiosity-agents.slice.j2
-        dest: "{{ agent_cpu_policy_slice_path }}"
+        dest: "{{ workstation_agent_cpu_policy_slice_path }}"
         owner: root
         group: root
         mode: "0644"
@@ -88,7 +88,7 @@
     - name: Install the agent launcher
       ansible.builtin.template:
         src: curiosity-agent-run.j2
-        dest: "{{ agent_cpu_policy_runner_path }}"
+        dest: "{{ workstation_agent_cpu_policy_runner_path }}"
         owner: root
         group: root
         mode: "0755"
@@ -96,7 +96,7 @@
     - name: Install the agent CPU measurement tool
       ansible.builtin.copy:
         src: curiosity-agent-cpu-bench
-        dest: "{{ agent_cpu_policy_bench_path }}"
+        dest: "{{ workstation_agent_cpu_policy_bench_path }}"
         owner: root
         group: root
         mode: "0755"
@@ -104,17 +104,17 @@
     - name: Install the shell functions for the wrapped commands
       ansible.builtin.template:
         src: curiosity-agent-cpu-shell.sh.j2
-        dest: "{{ agent_cpu_policy_shell_path }}"
+        dest: "{{ workstation_agent_cpu_policy_shell_path }}"
         owner: root
         group: root
         mode: "0644"
-      when: agent_cpu_policy_wrapped_commands | length > 0
+      when: workstation_agent_cpu_policy_wrapped_commands | length > 0
 
     - name: Remove the shell functions when no command is wrapped
       ansible.builtin.file:
-        path: "{{ agent_cpu_policy_shell_path }}"
+        path: "{{ workstation_agent_cpu_policy_shell_path }}"
         state: absent
-      when: agent_cpu_policy_wrapped_commands | length == 0
+      when: workstation_agent_cpu_policy_wrapped_commands | length == 0
 
 # Safe disable: the launcher and the shell functions go away together with the
 # slice, and a shell that still has the functions falls back to a plain run
@@ -124,11 +124,11 @@
     path: "{{ item }}"
     state: absent
   loop:
-    - "{{ agent_cpu_policy_shell_path }}"
-    - "{{ agent_cpu_policy_runner_path }}"
-    - "{{ agent_cpu_policy_bench_path }}"
-    - "{{ agent_cpu_policy_slice_path }}"
+    - "{{ workstation_agent_cpu_policy_shell_path }}"
+    - "{{ workstation_agent_cpu_policy_runner_path }}"
+    - "{{ workstation_agent_cpu_policy_bench_path }}"
+    - "{{ workstation_agent_cpu_policy_slice_path }}"
   notify: Reload agent CPU policy in user managers
   when: >-
-    not ((agent_cpu_policy_enabled | bool)
+    not ((workstation_agent_cpu_policy_enabled | bool)
          and (_agent_cpu_policy_supported | default(false) | bool))

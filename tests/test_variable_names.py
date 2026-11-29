@@ -1,12 +1,15 @@
-"""Collection-scoped variable names and their deprecation (catalog#32, decision 0008).
+"""Collection-scoped variable names and their deprecation (catalog#32, catalog#188, decisions 0008 and 0010).
 
 docs/variable-names.md maps every variable of both roles to its collection-scoped
-name, and roles/developer_workstation/meta/variable_renames.yml lists the
-families that have moved. These checks keep the mapping, the renames file, the
+name, and roles/developer_workstation/meta/variable_renames.yml lists every
+variable that moved. These checks keep the mapping, the renames file, the
 defaults, the argument spec and the tasks and templates in agreement, so a moved
-variable cannot lose its old name early or keep being read under it.
+variable cannot lose its old name early or keep being read under it, and no
+public variable goes without the workstation_ prefix (ansible-lint's
+var-naming[no-role-prefix] wants the role directory name instead, so it stays
+skipped and this file enforces the prefix).
 tests/variable_names/play-fixture.yml (config-validation job) runs the
-precedence and the warnings in Ansible.
+precedence, the carried-over value and the warnings in Ansible.
 """
 
 import re
@@ -120,6 +123,7 @@ def test_mapping_rows_follow_the_rule(role: str) -> None:
         else:
             want = "planned"
         assert state == want, f"{current} is {want}, the mapping says {state}"
+        assert state != "planned", f"{current} still has no collection-scoped name (catalog#188)"
         held = new if state == "renamed" else current
         assert stability == REFERENCE_STATUS.get(held, "supported"), (
             f"{current}: stability {stability} differs from docs/reference.md"
@@ -145,16 +149,46 @@ def test_renames_are_well_formed() -> None:
         assert int(until.group(1)) > int(since.group(1)), f"removal must be a later major release: {entry}"
 
 
-def test_renamed_defaults_fall_back_to_the_old_name() -> None:
-    """New name wins, then the old one, then the default (decision 0008)."""
+def test_renamed_defaults_are_plain_values_under_the_new_name() -> None:
+    """The new name holds the real default; the old name has none (decision 0010)."""
     defaults = _defaults("developer_workstation")
     for entry in RENAMES:
         old, new = entry["old"], entry["new"]
         assert old not in defaults, f"{old} must lose its default, or the role cannot tell when a host sets it"
-        value = defaults.get(new)
-        assert isinstance(value, str) and re.fullmatch(
-            r"\{\{ " + re.escape(old) + r" \| default\(.+\) \}\}", value
-        ), f"defaults/main.yml must define {new}: \"{{{{ {old} | default(<value>) }}}}\", not {value!r}"
+        assert new in defaults, f"defaults/main.yml must define {new}"
+        value = defaults[new]
+        assert not (isinstance(value, str) and re.search(r"\b" + re.escape(old) + r"\b", value)), (
+            f"{new} must hold its plain default, not read {old}: tasks/deprecated-variables.yml carries the old value over"
+        )
+
+
+@pytest.mark.parametrize("role", ROLES)
+def test_every_public_variable_has_the_collection_prefix(role: str) -> None:
+    """What ansible-lint's var-naming[no-role-prefix] cannot check for a shared prefix."""
+    unprefixed = sorted(name for name in [*_defaults(role), *_spec(role)] if not name.startswith("workstation_"))
+    assert not unprefixed, f"{role}: public variables without the workstation_ prefix: {unprefixed}"
+
+
+def test_the_lint_skip_is_explained() -> None:
+    lint = (ROOT / ".ansible-lint").read_text(encoding="utf-8")
+    assert "var-naming[no-role-prefix]" in lint and "tests/test_variable_names.py" in lint
+
+
+def test_the_role_carries_old_values_over_only_to_new_names_at_their_default() -> None:
+    check = (DW / "tasks/deprecated-variables.yml").read_text(encoding="utf-8")
+    tasks = _yaml(DW / "tasks/deprecated-variables.yml")
+    names = [task["name"] for task in tasks]
+    load = tasks[names.index("Load the role defaults to tell a set new name from its default")]
+    assert load["ansible.builtin.include_vars"] == {
+        "file": "{{ role_path }}/defaults/main.yml", "name": "_workstation_role_defaults",
+    }
+    carry = tasks[names.index("Carry a deprecated name's value over to its new name")]
+    assert carry["ansible.builtin.set_fact"] == {"{{ item.new }}": "{{ lookup('ansible.builtin.vars', item.old) }}"}
+    assert carry["loop"] == "{{ workstation_deprecated_variables_in_use | selectattr('carried') | list }}"
+    assert names.index("Find deprecated variable names that are still set") < names.index(
+        "Carry a deprecated name's value over to its new name"
+    )
+    assert "_workstation_role_defaults[rename.new]" in check
 
 
 def test_renamed_variables_are_typed_under_the_new_name() -> None:
@@ -165,19 +199,29 @@ def test_renamed_variables_are_typed_under_the_new_name() -> None:
 
 
 def test_tasks_and_templates_read_only_the_new_names() -> None:
+    # Ansible reads variables in tasks, handlers, templates, vars and meta;
+    # files/ is copied as it is (files/curiosity-update-summary reads its own
+    # manifest key catalog_integrity_mode, not the variable).
     files = [
         path for path in sorted(DW.rglob("*"))
         if path.is_file()
-        and "files/streamstack" not in path.as_posix()
-        and path not in (RENAMES_FILE, DW / "defaults/main.yml")
+        and path.relative_to(DW).parts[0] in {"tasks", "handlers", "templates", "vars", "meta"}
+        and path not in (RENAMES_FILE,)
         and path.suffix in {".yml", ".yaml", ".j2", ""}
     ]
+    # A comment line, a quoted mapping key (a manifest's own field name) and an
+    # attribute (a hardware profile's own key, profile.firewall_mosh) are not
+    # reads of the variable.
+    code = {
+        path: re.sub(
+            r"""^\s*#.*$|['"]\w+['"]\s*:""", "",
+            path.read_text(encoding="utf-8", errors="replace"), flags=re.MULTILINE,
+        )
+        for path in files
+    }
     for entry in RENAMES:
-        pattern = re.compile(r"(?<![A-Za-z0-9_])" + re.escape(entry["old"]) + r"(?![A-Za-z0-9_])")
-        readers = [
-            str(path.relative_to(ROOT)) for path in files
-            if pattern.search(path.read_text(encoding="utf-8", errors="replace"))
-        ]
+        pattern = re.compile(r"(?<![A-Za-z0-9_.])" + re.escape(entry["old"]) + r"(?![A-Za-z0-9_])")
+        readers = [str(path.relative_to(ROOT)) for path, text in code.items() if pattern.search(text)]
         assert not readers, f"{entry['old']} was renamed to {entry['new']}; still read in {readers}"
 
 

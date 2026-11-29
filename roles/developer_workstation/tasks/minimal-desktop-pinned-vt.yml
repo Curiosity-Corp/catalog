@@ -6,27 +6,27 @@
 # password is still required) and a login-shell hook that starts Openbox under
 # startx on that VT only. LightDM keeps the VTs from minimal_desktop_lightdm_
 # minimum_vt upward, so pinned VTs must sit below it. The per-user Openbox
-# autostart deployed for every dev_users entry starts the PAM screen locker in
+# autostart deployed for every workstation_dev_users entry starts the PAM screen locker in
 # these sessions too.
 
 - name: Validate pinned VT sessions
   ansible.builtin.assert:
     that:
-      - minimal_desktop_pinned_vt_sessions is sequence
-      - minimal_desktop_pinned_vt_sessions is not string
-      - minimal_desktop_pinned_vt_sessions | selectattr('user', 'defined') | selectattr('vt', 'defined') | list | length == minimal_desktop_pinned_vt_sessions | length
-      - minimal_desktop_pinned_vt_sessions | map(attribute='user') | select('match', '^[A-Za-z0-9_][A-Za-z0-9_.@-]*$') | list | length == minimal_desktop_pinned_vt_sessions | length
-      - minimal_desktop_pinned_vt_sessions | map(attribute='vt') | map('string') | select('match', '^[1-9][0-9]?$') | list | length == minimal_desktop_pinned_vt_sessions | length
-      - minimal_desktop_pinned_vt_sessions | map(attribute='vt') | map('int') | select('lt', minimal_desktop_lightdm_minimum_vt | int) | list | length == minimal_desktop_pinned_vt_sessions | length
-      - minimal_desktop_pinned_vt_sessions | map(attribute='vt') | map('int') | unique | list | length == minimal_desktop_pinned_vt_sessions | length
-      - minimal_desktop_pinned_vt_sessions | map(attribute='user') | unique | list | length == minimal_desktop_pinned_vt_sessions | length
-      - minimal_desktop_pinned_vt_sessions | map(attribute='user') | difference(dev_users | map(attribute='name') | list) | length == 0
-      - workstation_profile != 'byod-kiosk' or minimal_desktop_pinned_vt_sessions | length == 0
+      - workstation_minimal_desktop_pinned_vt_sessions is sequence
+      - workstation_minimal_desktop_pinned_vt_sessions is not string
+      - workstation_minimal_desktop_pinned_vt_sessions | selectattr('user', 'defined') | selectattr('vt', 'defined') | list | length == workstation_minimal_desktop_pinned_vt_sessions | length
+      - workstation_minimal_desktop_pinned_vt_sessions | map(attribute='user') | select('match', '^[A-Za-z0-9_][A-Za-z0-9_.@-]*$') | list | length == workstation_minimal_desktop_pinned_vt_sessions | length
+      - workstation_minimal_desktop_pinned_vt_sessions | map(attribute='vt') | map('string') | select('match', '^[1-9][0-9]?$') | list | length == workstation_minimal_desktop_pinned_vt_sessions | length
+      - workstation_minimal_desktop_pinned_vt_sessions | map(attribute='vt') | map('int') | select('lt', workstation_minimal_desktop_lightdm_minimum_vt | int) | list | length == workstation_minimal_desktop_pinned_vt_sessions | length
+      - workstation_minimal_desktop_pinned_vt_sessions | map(attribute='vt') | map('int') | unique | list | length == workstation_minimal_desktop_pinned_vt_sessions | length
+      - workstation_minimal_desktop_pinned_vt_sessions | map(attribute='user') | unique | list | length == workstation_minimal_desktop_pinned_vt_sessions | length
+      - workstation_minimal_desktop_pinned_vt_sessions | map(attribute='user') | difference(workstation_dev_users | map(attribute='name') | list) | length == 0
+      - workstation_profile != 'byod-kiosk' or workstation_minimal_desktop_pinned_vt_sessions | length == 0
     fail_msg: >-
-      minimal_desktop_pinned_vt_sessions must be a list of {user, vt} items with
+      workstation_minimal_desktop_pinned_vt_sessions must be a list of {user, vt} items with
       unique users and unique VTs, every VT between 1 and 63 and below
-      minimal_desktop_lightdm_minimum_vt ({{ minimal_desktop_lightdm_minimum_vt }}),
-      and every user listed in dev_users so the per-user Openbox and screen-lock
+      workstation_minimal_desktop_lightdm_minimum_vt ({{ workstation_minimal_desktop_lightdm_minimum_vt }}),
+      and every user listed in workstation_dev_users so the per-user Openbox and screen-lock
       configuration exists. The byod-kiosk profile does not support pinned sessions.
 
 - name: Install xinit for pinned graphical sessions
@@ -34,7 +34,7 @@
     name: xinit
     state: present
     update_cache: false
-  when: minimal_desktop_pinned_vt_sessions | length > 0
+  when: workstation_minimal_desktop_pinned_vt_sessions | length > 0
 
 - name: Ensure getty drop-in directories exist for pinned VTs
   ansible.builtin.file:
@@ -43,7 +43,7 @@
     owner: root
     group: root
     mode: "0755"
-  loop: "{{ minimal_desktop_pinned_vt_sessions }}"
+  loop: "{{ workstation_minimal_desktop_pinned_vt_sessions }}"
   loop_control:
     label: "tty{{ item.vt | int }}"
 
@@ -59,7 +59,7 @@
       [Service]
       ExecStart=
       ExecStart=-/usr/sbin/agetty --noreset --noclear --skip-login --login-options '-p -- {{ item.user }}' --issue-file=/etc/issue:/etc/issue.d:/run/issue.d:/usr/lib/issue.d - ${TERM}
-  loop: "{{ minimal_desktop_pinned_vt_sessions }}"
+  loop: "{{ workstation_minimal_desktop_pinned_vt_sessions }}"
   loop_control:
     label: "tty{{ item.vt | int }} -> {{ item.user }}"
   notify: Reload systemd
@@ -83,14 +83,14 @@
   # Jinja string literal is the control character U+0001, not group 1.
   when: >-
     (item.path | dirname | basename)
-    not in (minimal_desktop_pinned_vt_sessions | map(attribute='vt') | map('int') | map('string')
+    not in (workstation_minimal_desktop_pinned_vt_sessions | map(attribute='vt') | map('int') | map('string')
             | map('regex_replace', '^', 'getty@tty') | map('regex_replace', '$', '.service.d') | list)
 
 - name: Enable getty on the pinned VTs
   ansible.builtin.systemd_service:
     name: "getty@tty{{ item.vt | int }}.service"
     enabled: true
-  loop: "{{ minimal_desktop_pinned_vt_sessions }}"
+  loop: "{{ workstation_minimal_desktop_pinned_vt_sessions }}"
   loop_control:
     label: "tty{{ item.vt | int }}"
 
@@ -101,13 +101,13 @@
     owner: root
     group: root
     mode: "0644"
-  when: minimal_desktop_pinned_vt_sessions | length > 0
+  when: workstation_minimal_desktop_pinned_vt_sessions | length > 0
 
 - name: Remove the pinned session login hook when no VT is pinned
   ansible.builtin.file:
     path: /etc/profile.d/curiosity-pinned-x.sh
     state: absent
-  when: minimal_desktop_pinned_vt_sessions | length == 0
+  when: workstation_minimal_desktop_pinned_vt_sessions | length == 0
 
 # =============================================================================
 # gnome-keyring unlock at console login
@@ -126,13 +126,13 @@
     name: libpam-gnome-keyring
     state: present
     update_cache: false
-  when: minimal_desktop_pinned_vt_sessions | length > 0
+  when: workstation_minimal_desktop_pinned_vt_sessions | length > 0
 
 - name: Read the console login PAM stack
   ansible.builtin.slurp:
     src: /etc/pam.d/login
   register: _pinned_vt_login_pam
-  when: minimal_desktop_pinned_vt_sessions | length > 0
+  when: workstation_minimal_desktop_pinned_vt_sessions | length > 0
 
 # Without the anchors blockinfile would append at end of file, which is the
 # wrong place in a PAM stack. Fail instead of guessing.
@@ -145,7 +145,7 @@
       /etc/pam.d/login must contain exactly one '@include common-auth' and one
       '@include common-session' line so pam_gnome_keyring can be placed as in
       /etc/pam.d/lightdm. Refusing to edit an unrecognised login PAM stack.
-  when: minimal_desktop_pinned_vt_sessions | length > 0
+  when: workstation_minimal_desktop_pinned_vt_sessions | length > 0
 
 - name: Unlock gnome-keyring from the console login password (auth)
   ansible.builtin.blockinfile:
@@ -154,7 +154,7 @@
     insertafter: '^@include +common-auth *$'
     block: |
       auth optional pam_gnome_keyring.so
-  when: minimal_desktop_pinned_vt_sessions | length > 0
+  when: workstation_minimal_desktop_pinned_vt_sessions | length > 0
 
 - name: Start and unlock gnome-keyring for the console login session
   ansible.builtin.blockinfile:
@@ -163,7 +163,7 @@
     insertafter: '^@include +common-session *$'
     block: |
       session optional pam_gnome_keyring.so auto_start
-  when: minimal_desktop_pinned_vt_sessions | length > 0
+  when: workstation_minimal_desktop_pinned_vt_sessions | length > 0
 
 - name: Remove the gnome-keyring console login PAM lines when no VT is pinned
   ansible.builtin.blockinfile:
@@ -174,4 +174,4 @@
   loop:
     - auth
     - session
-  when: minimal_desktop_pinned_vt_sessions | length == 0
+  when: workstation_minimal_desktop_pinned_vt_sessions | length == 0

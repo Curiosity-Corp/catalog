@@ -17,7 +17,7 @@
 #   5. Install with dpkg when the package is missing or the recipe changed,
 #      record the recipe, and keep orbit enabled and running.
 #
-# Setting fleetd_enabled back to false stops converging the agent; it does not
+# Setting workstation_fleetd_enabled back to false stops converging the agent; it does not
 # uninstall it (removing an agent from a host is an operator decision).
 # Variables: defaults/main.yml, "Fleet agent" section.
 # =============================================================================
@@ -26,41 +26,41 @@
   ansible.builtin.assert:
     that:
       - ansible_facts['os_family'] == 'Debian'
-      - ansible_facts['architecture'] in fleetd_architecture_map
-      - fleetd_registry_id is match('^[a-z0-9][a-z0-9._-]{0,62}$')
-      - fleetd_device_class is match('^[a-z][a-z0-9-]{0,31}$')
-      - fleetd_package_class is match('^[a-z][a-z0-9-]{0,31}$')
-      - fleetd_package_base_url is match('^https://[^ ]+[^/ ]$')
-      - fleetd_package_release is match('^[0-9]+[.][0-9]+[.][0-9]+([-+.][A-Za-z0-9.+-]+)?$')
-      - fleetd_package_file is match('^[A-Za-z0-9._+-]+[.]deb$')
-      - fleetd_package_netrc_file | length == 0 or fleetd_package_netrc_file is match('^/')
-      - fleetd_enroll_secret_env_file is match('^/')
-      - fleetd_orbit_dropin_path is match('^/etc/systemd/system/orbit[.]service[.]d/[^/]+[.]conf$')
-      - not (fleetd_signature_verify | bool) or (fleetd_signing_certificate | regex_findall('-----BEGIN CERTIFICATE-----') | length == 1)
-      - not (fleetd_signature_verify | bool) or ('PRIVATE KEY' not in fleetd_signing_certificate)
-      - fleetd_sha256sums_sha256 | length == 0 or fleetd_sha256sums_sha256 is match('^[0-9a-f]{64}$')
+      - ansible_facts['architecture'] in workstation_fleetd_architecture_map
+      - workstation_fleetd_registry_id is match('^[a-z0-9][a-z0-9._-]{0,62}$')
+      - workstation_fleetd_device_class is match('^[a-z][a-z0-9-]{0,31}$')
+      - workstation_fleetd_package_class is match('^[a-z][a-z0-9-]{0,31}$')
+      - workstation_fleetd_package_base_url is match('^https://[^ ]+[^/ ]$')
+      - workstation_fleetd_package_release is match('^[0-9]+[.][0-9]+[.][0-9]+([-+.][A-Za-z0-9.+-]+)?$')
+      - workstation_fleetd_package_file is match('^[A-Za-z0-9._+-]+[.]deb$')
+      - workstation_fleetd_package_netrc_file | length == 0 or workstation_fleetd_package_netrc_file is match('^/')
+      - workstation_fleetd_enroll_secret_env_file is match('^/')
+      - workstation_fleetd_orbit_dropin_path is match('^/etc/systemd/system/orbit[.]service[.]d/[^/]+[.]conf$')
+      - not (workstation_fleetd_signature_verify | bool) or (workstation_fleetd_signing_certificate | regex_findall('-----BEGIN CERTIFICATE-----') | length == 1)
+      - not (workstation_fleetd_signature_verify | bool) or ('PRIVATE KEY' not in workstation_fleetd_signing_certificate)
+      - workstation_fleetd_sha256sums_sha256 | length == 0 or workstation_fleetd_sha256sums_sha256 is match('^[0-9a-f]{64}$')
     fail_msg: >-
-      fleetd_enabled needs, per host: fleetd_registry_id (the device registry id),
-      fleetd_package_base_url (https, no trailing slash), fleetd_package_release,
-      and with fleetd_signature_verify a single public PEM certificate in
-      fleetd_signing_certificate. Only Debian-family amd64 and arm64 hosts are
+      workstation_fleetd_enabled needs, per host: workstation_fleetd_registry_id (the device registry id),
+      workstation_fleetd_package_base_url (https, no trailing slash), workstation_fleetd_package_release,
+      and with workstation_fleetd_signature_verify a single public PEM certificate in
+      workstation_fleetd_signing_certificate. Only Debian-family amd64 and arm64 hosts are
       supported.
     quiet: true
 
 - name: Resolve the fleetd download locations
   ansible.builtin.set_fact:
-    _fleetd_arch: "{{ fleetd_architecture_map[ansible_facts['architecture']] }}"
-    _fleetd_cache: "{{ fleetd_cache_dir }}/{{ fleetd_package_release }}"
-    _fleetd_url: "{{ fleetd_package_base_url }}/{{ fleetd_package_release }}"
+    _fleetd_arch: "{{ workstation_fleetd_architecture_map[ansible_facts['architecture']] }}"
+    _fleetd_cache: "{{ workstation_fleetd_cache_dir }}/{{ workstation_fleetd_package_release }}"
+    _fleetd_url: "{{ workstation_fleetd_package_base_url }}/{{ workstation_fleetd_package_release }}"
     # get_url reads credentials from the netrc file named by NETRC and sends them
     # as Basic auth. An unset path falls back to no credentials at all.
-    _fleetd_download_env: "{{ {'NETRC': fleetd_package_netrc_file} if fleetd_package_netrc_file | length > 0 else {} }}"
+    _fleetd_download_env: "{{ {'NETRC': workstation_fleetd_package_netrc_file} if workstation_fleetd_package_netrc_file | length > 0 else {} }}"
 
 - name: Check the fleetd download credentials file
   ansible.builtin.stat:
-    path: "{{ fleetd_package_netrc_file }}"
+    path: "{{ workstation_fleetd_package_netrc_file }}"
   register: _fleetd_netrc
-  when: fleetd_package_netrc_file | length > 0
+  when: workstation_fleetd_package_netrc_file | length > 0
 
 - name: Require a root-only fleetd download credentials file
   ansible.builtin.assert:
@@ -69,11 +69,11 @@
       - _fleetd_netrc.stat.pw_name == 'root'
       - _fleetd_netrc.stat.mode in ['0400', '0600']
     fail_msg: >-
-      {{ fleetd_package_netrc_file }} must exist, be owned by root and have mode
+      {{ workstation_fleetd_package_netrc_file }} must exist, be owned by root and have mode
       0600 or 0400. Provision it with the site's secret delivery before enabling
       fleetd.
     quiet: true
-  when: fleetd_package_netrc_file | length > 0
+  when: workstation_fleetd_package_netrc_file | length > 0
 
 - name: Create the fleetd state and cache directories
   ansible.builtin.file:
@@ -83,11 +83,11 @@
     group: root
     mode: "{{ item.mode }}"
   loop:
-    - { path: "{{ fleetd_cache_dir }}", mode: "0700" }
+    - { path: "{{ workstation_fleetd_cache_dir }}", mode: "0700" }
     - { path: "{{ _fleetd_cache }}", mode: "0700" }
-    - { path: "{{ fleetd_state_dir }}", mode: "0755" }
-    - { path: "{{ fleetd_enroll_secret_env_file | dirname }}", mode: "0700" }
-    - { path: "{{ fleetd_orbit_dropin_path | dirname }}", mode: "0755" }
+    - { path: "{{ workstation_fleetd_state_dir }}", mode: "0755" }
+    - { path: "{{ workstation_fleetd_enroll_secret_env_file | dirname }}", mode: "0700" }
+    - { path: "{{ workstation_fleetd_orbit_dropin_path | dirname }}", mode: "0755" }
   loop_control:
     label: "{{ item.path }}"
 
@@ -101,7 +101,7 @@
     # Fetched every run (get_url reports a change only when it differs),
     # so a damaged or replaced cached copy never wedges the host.
     force: true
-    checksum: "{{ ('sha256:' ~ fleetd_sha256sums_sha256) if fleetd_sha256sums_sha256 | length > 0 else omit }}"
+    checksum: "{{ ('sha256:' ~ workstation_fleetd_sha256sums_sha256) if workstation_fleetd_sha256sums_sha256 | length > 0 else omit }}"
     owner: root
     group: root
     mode: "0600"
@@ -120,30 +120,30 @@
     mode: "0600"
     timeout: 60
   environment: "{{ _fleetd_download_env }}"
-  when: fleetd_signature_verify | bool
+  when: workstation_fleetd_signature_verify | bool
 
 - name: Install the Notation verifier
   ansible.builtin.include_tasks:
     file: fleetd-notation.yml
-  when: fleetd_signature_verify | bool
+  when: workstation_fleetd_signature_verify | bool
 
 - name: Verify the fleetd checksum list signature
   ansible.builtin.command:
     argv:
-      - "{{ fleetd_notation_dir }}/{{ fleetd_notation_release }}/notation"
+      - "{{ workstation_fleetd_notation_dir }}/{{ workstation_fleetd_notation_release }}/notation"
       - blob
       - verify
       - --policy-name
-      - "{{ fleetd_notation_policy_name }}"
+      - "{{ workstation_fleetd_notation_policy_name }}"
       - --signature
       - "{{ _fleetd_cache }}/SHA256SUMS.cose.sig"
       - "{{ _fleetd_cache }}/SHA256SUMS"
   environment:
-    XDG_CONFIG_HOME: "{{ fleetd_notation_config_dir }}"
+    XDG_CONFIG_HOME: "{{ workstation_fleetd_notation_config_dir }}"
     XDG_CACHE_HOME: "{{ _fleetd_cache }}"
   register: _fleetd_signature
   changed_when: false
-  when: fleetd_signature_verify | bool
+  when: workstation_fleetd_signature_verify | bool
 
 - name: Read the verified fleetd checksum list
   ansible.builtin.slurp:
@@ -155,20 +155,20 @@
     _fleetd_package_sha256: >-
       {{ (_fleetd_sums.content | b64decode).splitlines()
          | map('trim')
-         | select('match', '^[0-9a-f]{64} [ *]' ~ (fleetd_package_file | regex_escape) ~ '$')
+         | select('match', '^[0-9a-f]{64} [ *]' ~ (workstation_fleetd_package_file | regex_escape) ~ '$')
          | map('split') | map('first') | list | first | default('') }}
 
 - name: Require a package entry in the verified checksum list
   ansible.builtin.assert:
     that:
       - _fleetd_package_sha256 is match('^[0-9a-f]{64}$')
-    fail_msg: "SHA256SUMS for fleetd {{ fleetd_package_release }} has no entry for {{ fleetd_package_file }}."
+    fail_msg: "SHA256SUMS for fleetd {{ workstation_fleetd_package_release }} has no entry for {{ workstation_fleetd_package_file }}."
     quiet: true
 
 - name: Download the fleetd package
   ansible.builtin.get_url:
-    url: "{{ _fleetd_url }}/{{ fleetd_package_file }}"
-    dest: "{{ _fleetd_cache }}/{{ fleetd_package_file }}"
+    url: "{{ _fleetd_url }}/{{ workstation_fleetd_package_file }}"
+    dest: "{{ _fleetd_cache }}/{{ workstation_fleetd_package_file }}"
     checksum: "sha256:{{ _fleetd_package_sha256 }}"
     owner: root
     group: root
@@ -187,25 +187,25 @@
     group: root
     mode: "0644"
   loop:
-    - { dest: "{{ fleetd_device_class_file }}", value: "{{ fleetd_device_class }}" }
-    - { dest: "{{ fleetd_registry_id_file }}", value: "{{ fleetd_registry_id }}" }
+    - { dest: "{{ workstation_fleetd_device_class_file }}", value: "{{ workstation_fleetd_device_class }}" }
+    - { dest: "{{ workstation_fleetd_registry_id_file }}", value: "{{ workstation_fleetd_registry_id }}" }
   loop_control:
     label: "{{ item.dest }}"
 
 - name: Write the fleetd enroll secret file
   ansible.builtin.copy:
-    dest: "{{ fleetd_enroll_secret_env_file }}"
-    content: "ORBIT_ENROLL_SECRET={{ fleetd_enroll_secret }}\n"
+    dest: "{{ workstation_fleetd_enroll_secret_env_file }}"
+    content: "ORBIT_ENROLL_SECRET={{ workstation_fleetd_enroll_secret }}\n"
     owner: root
     group: root
     mode: "0600"
   no_log: true
   notify: Restart orbit
-  when: fleetd_enroll_secret | length > 0
+  when: workstation_fleetd_enroll_secret | length > 0
 
 - name: Check the fleetd enroll secret file
   ansible.builtin.stat:
-    path: "{{ fleetd_enroll_secret_env_file }}"
+    path: "{{ workstation_fleetd_enroll_secret_env_file }}"
   register: _fleetd_secret_file
 
 # The value is checked with grep inside the file, so it is never read into the
@@ -221,7 +221,7 @@
         grep -Eq '^ORBIT_ENROLL_SECRET=[^[:space:]]+$' "$1" &&
         ! grep -Eqx 'ORBIT_ENROLL_SECRET=dummy' "$1"
       - fleetd-secret-check
-      - "{{ fleetd_enroll_secret_env_file }}"
+      - "{{ workstation_fleetd_enroll_secret_env_file }}"
   register: _fleetd_secret_check
   changed_when: false
   failed_when: false
@@ -235,21 +235,21 @@
       - _fleetd_secret_file.stat.mode == '0600'
       - _fleetd_secret_check.rc | default(1) == 0
     fail_msg: >-
-      {{ fleetd_enroll_secret_env_file }} must be owned by root, mode 0600, and
+      {{ workstation_fleetd_enroll_secret_env_file }} must be owned by root, mode 0600, and
       hold exactly one ORBIT_ENROLL_SECRET=<secret> line that is not Fleet's
       placeholder. Provision it with the site's secret delivery, or set
-      fleetd_enroll_secret from a vault.
+      workstation_fleetd_enroll_secret from a vault.
     quiet: true
 
 - name: Load the enroll secret file into orbit
   ansible.builtin.copy:
-    dest: "{{ fleetd_orbit_dropin_path }}"
+    dest: "{{ workstation_fleetd_orbit_dropin_path }}"
     content: |
       # Managed by the Curiosity catalog (fleetd). The package's
       # /etc/default/orbit carries Fleet's placeholder secret; this later
       # EnvironmentFile overrides it with the root-only site secret.
       [Service]
-      EnvironmentFile={{ fleetd_enroll_secret_env_file }}
+      EnvironmentFile={{ workstation_fleetd_enroll_secret_env_file }}
     owner: root
     group: root
     mode: "0644"
@@ -266,14 +266,14 @@
       - dpkg-query
       - --show
       - --showformat=${db:Status-Status}
-      - "{{ fleetd_package_name }}"
+      - "{{ workstation_fleetd_package_name }}"
   register: _fleetd_dpkg
   changed_when: false
   failed_when: false
 
 - name: Read the installed fleetd recipe stamp
   ansible.builtin.slurp:
-    src: "{{ fleetd_state_dir }}/installed"
+    src: "{{ workstation_fleetd_state_dir }}/installed"
   register: _fleetd_stamp
   failed_when: false
 
@@ -282,18 +282,18 @@
 # stamp records the recipe and the exact package checksum.
 - name: Decide whether fleetd needs installing
   ansible.builtin.set_fact:
-    _fleetd_recipe: "{{ fleetd_package_release }} {{ fleetd_package_file }} sha256:{{ _fleetd_package_sha256 }}"
+    _fleetd_recipe: "{{ workstation_fleetd_package_release }} {{ workstation_fleetd_package_file }} sha256:{{ _fleetd_package_sha256 }}"
     _fleetd_needs_install: >-
       {{ (_fleetd_dpkg.stdout | default('') | trim) != 'installed'
          or ((_fleetd_stamp.content | default('') | b64decode | trim)
-             != (fleetd_package_release ~ ' ' ~ fleetd_package_file ~ ' sha256:' ~ _fleetd_package_sha256)) }}
+             != (workstation_fleetd_package_release ~ ' ' ~ workstation_fleetd_package_file ~ ' sha256:' ~ _fleetd_package_sha256)) }}
 
 - name: Install the fleetd package
   ansible.builtin.command:
     argv:
       - dpkg
       - --install
-      - "{{ _fleetd_cache }}/{{ fleetd_package_file }}"
+      - "{{ _fleetd_cache }}/{{ workstation_fleetd_package_file }}"
   environment:
     DEBIAN_FRONTEND: noninteractive
   register: _fleetd_installed
@@ -302,7 +302,7 @@
 
 - name: Record the installed fleetd recipe
   ansible.builtin.copy:
-    dest: "{{ fleetd_state_dir }}/installed"
+    dest: "{{ workstation_fleetd_state_dir }}/installed"
     content: "{{ _fleetd_recipe }}\n"
     owner: root
     group: root
@@ -316,9 +316,9 @@
 
 - name: Remove fleetd download caches of other versions
   ansible.builtin.find:
-    paths: "{{ fleetd_cache_dir }}"
+    paths: "{{ workstation_fleetd_cache_dir }}"
     file_type: directory
-    excludes: ["{{ fleetd_package_release }}"]
+    excludes: ["{{ workstation_fleetd_package_release }}"]
   register: _fleetd_old_caches
 
 - name: Remove stale fleetd download caches

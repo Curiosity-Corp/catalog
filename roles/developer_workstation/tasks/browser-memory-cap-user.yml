@@ -2,7 +2,7 @@
 # =============================================================================
 # Memory-capped browser launcher — one user (loop_var dw_user)
 # =============================================================================
-# Included by browser-memory-cap.yml once per item of dev_users, with
+# Included by browser-memory-cap.yml once per item of workstation_dev_users, with
 # _bmc_browsers (installed browsers to cap) and _bmc_desktop_entries (browser
 # name -> system desktop entry text) already set. Removes this role's
 # launchers and overrides that are no longer wanted, so turning the feature

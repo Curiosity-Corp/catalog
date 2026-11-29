@@ -28,21 +28,21 @@ def _named(tasks: list, prefix: str) -> dict:
 
 
 def test_gate_is_hardware_profile_key_plus_live_hostname() -> None:
-    assert "hhtest_host" not in DEFAULTS["hardware_profiles"]["generic"]
+    assert "hhtest_host" not in DEFAULTS["workstation_hardware_profiles"]["generic"]
     gated = [
         name
-        for name, profile in DEFAULTS["hardware_profiles"].items()
+        for name, profile in DEFAULTS["workstation_hardware_profiles"].items()
         if "hhtest_host" in profile
     ]
     assert gated == ["deskmeet-b760"]
-    assert DEFAULTS["hardware_profiles"]["deskmeet-b760"]["hhtest_host"] == "dm45s2"
+    assert DEFAULTS["workstation_hardware_profiles"]["deskmeet-b760"]["hhtest_host"] == "dm45s2"
     include = _named(MAIN, "Include the hhtest")
-    assert "hhtest_enabled | bool" in include["when"]
-    assert "ansible_facts['hostname'] == hhtest_required_hostname" in include["when"]
+    assert "workstation_hhtest_enabled | bool" in include["when"]
+    assert "ansible_facts['hostname'] == workstation_hhtest_required_hostname" in include["when"]
 
 
 def test_authorized_keys_are_public_keys_only() -> None:
-    keys = DEFAULTS["hardware_profiles"]["deskmeet-b760"]["hhtest_authorized_keys"]
+    keys = DEFAULTS["workstation_hardware_profiles"]["deskmeet-b760"]["hhtest_authorized_keys"]
     assert keys
     for key in keys:
         assert re.fullmatch(r"ssh-ed25519 [A-Za-z0-9+/=]+( .*)?", key)
@@ -57,41 +57,41 @@ def test_account_has_no_privileges() -> None:
     assert user["password"] == "*"
     assert "sudo" not in TASKS_TEXT.replace("no sudo", "")
     proof = _named(TASKS, "Prove the account has no supplementary groups")
-    assert "hhtest_user" in proof["failed_when"]
+    assert "workstation_hhtest_user" in proof["failed_when"]
 
 
 def test_only_own_objects_are_written() -> None:
-    assert "dev_user" in TASKS_TEXT  # only to refuse a collision
-    assert "hhtest_user != dev_user" in TASKS_TEXT
+    assert "workstation_dev_user" in TASKS_TEXT  # only to refuse a collision
+    assert "workstation_hhtest_user != workstation_dev_user" in TASKS_TEXT
     dests = re.findall(r"^\s+(?:dest|path): (.+)$", TASKS_TEXT, re.M)
     for dest in dests:
         if dest == '"{{ item }}"':  # loop over the hhtest directories below
             continue
         assert any(
             marker in dest
-            for marker in ("hhtest", "/etc/systemd/system/user-{{ hhtest_uid }}")
-        ) or dest.endswith('"/var/lib/systemd/linger/{{ hhtest_user }}"'), dest
+            for marker in ("hhtest", "/etc/systemd/system/user-{{ workstation_hhtest_uid }}")
+        ) or dest.endswith('"/var/lib/systemd/linger/{{ workstation_hhtest_user }}"'), dest
     assert "loginctl" in TASKS_TEXT
-    assert 'enable-linger, "{{ hhtest_user }}"' in TASKS_TEXT
+    assert 'enable-linger, "{{ workstation_hhtest_user }}"' in TASKS_TEXT
 
 
 def test_slice_caps_match_the_issue() -> None:
-    assert DEFAULTS["hhtest_memory_max"] == "16G"
-    assert DEFAULTS["hhtest_memory_high"] == "14G"
-    assert DEFAULTS["hhtest_cpu_quota"] == "1200%"
-    assert DEFAULTS["hhtest_cpu_weight"] == 20
-    assert DEFAULTS["hhtest_tasks_max"] == 4096
+    assert DEFAULTS["workstation_hhtest_memory_max"] == "16G"
+    assert DEFAULTS["workstation_hhtest_memory_high"] == "14G"
+    assert DEFAULTS["workstation_hhtest_cpu_quota"] == "1200%"
+    assert DEFAULTS["workstation_hhtest_cpu_weight"] == 20
+    assert DEFAULTS["workstation_hhtest_tasks_max"] == 4096
     template = (ROLE / "templates/hhtest-slice.conf.j2").read_text()
     for line in ("MemoryMax=", "MemoryHigh=", "CPUQuota=", "CPUWeight=", "TasksMax="):
         assert line in template
     service = (ROLE / "templates/hhtest-cleanup.service.j2").read_text()
-    assert "User={{ hhtest_user }}" in service
+    assert "User={{ workstation_hhtest_user }}" in service
     assert "work /tmp" in service
 
 
 def test_tmux_is_pinned_by_checksum() -> None:
-    assert DEFAULTS["hhtest_tmux_release"] == "3.7b"
-    assert re.fullmatch(r"[0-9a-f]{64}", DEFAULTS["hhtest_tmux_sha256"])
+    assert DEFAULTS["workstation_hhtest_tmux_release"] == "3.7b"
+    assert re.fullmatch(r"[0-9a-f]{64}", DEFAULTS["workstation_hhtest_tmux_sha256"])
 
 
 def test_cleanup_only_removes_old_files_and_keeps_new_ones(tmp_path: Path) -> None:
@@ -247,7 +247,7 @@ def test_every_find_pass_prunes_foreign_directories() -> None:
 
 
 def test_cpu_weight_is_low_and_validated() -> None:
-    assert DEFAULTS["hhtest_cpu_weight"] == 20
+    assert DEFAULTS["workstation_hhtest_cpu_weight"] == 20
     assert "AllowedCPUs" not in (ROLE / "templates/hhtest-slice.conf.j2").read_text()
     validate = _named(TASKS, "Validate hhtest inputs")["ansible.builtin.assert"]
-    assert "hhtest_cpu_weight" in "\n".join(str(c) for c in validate["that"])
+    assert "workstation_hhtest_cpu_weight" in "\n".join(str(c) for c in validate["that"])

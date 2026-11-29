@@ -173,7 +173,7 @@ def test_go_resolves_and_verifies(tmp_path: Path) -> None:
 
 
 def test_codex_installer_resolves_and_verifies(tmp_path: Path) -> None:
-    release = _github_latest_release(DEFAULTS["latest_github_repositories"]["codex"])
+    release = _github_latest_release(DEFAULTS["workstation_latest_github_repositories"]["codex"])
     user = current_user(tmp_path)
     tasks = role_tasks(
         TASKS / "codex-standalone-install.yml",
@@ -181,10 +181,10 @@ def test_codex_installer_resolves_and_verifies(tmp_path: Path) -> None:
         "Download and verify the Codex standalone installer",
     )
     result = run_playbook(tmp_path, tasks, {
-        "dev_user": user["name"],
-        "dev_user_home": user["home"],
-        "codex_standalone_enabled": True,
-        "codex_standalone_release": "latest",
+        "workstation_dev_user": user["name"],
+        "workstation_dev_user_home": user["home"],
+        "workstation_codex_standalone_enabled": True,
+        "workstation_codex_standalone_release": "latest",
         "_codex_standalone_check": {"rc": 1},
         "latest_github_releases": {"codex": {"tag_name": release["tag_name"], "assets": release["assets"]}},
     }, timeout=PLAY_BUDGET, stall=STALL, endpoint="github.com (openai/codex release assets)")
@@ -206,12 +206,12 @@ def test_claude_code_release_signature_and_binary_verify(tmp_path: Path) -> None
         tmp_path,
         tasks,
         {
-            "claude_native_channel": "stable",
-            "claude_native_release_base_url": DEFAULTS["claude_native_release_base_url"],
-            "claude_native_release_key_file": str(ROLE / "files" / DEFAULTS["claude_native_release_key_file"]),
-            "claude_native_release_key_fingerprint": DEFAULTS["claude_native_release_key_fingerprint"],
-            "claude_native_release_cache_dir": str(tmp_path / "cache/claude-code"),
-            "claude_native_platform_map": DEFAULTS["claude_native_platform_map"],
+            "workstation_claude_native_channel": "stable",
+            "workstation_claude_native_release_base_url": DEFAULTS["workstation_claude_native_release_base_url"],
+            "workstation_claude_native_release_key_file": str(ROLE / "files" / DEFAULTS["workstation_claude_native_release_key_file"]),
+            "workstation_claude_native_release_key_fingerprint": DEFAULTS["workstation_claude_native_release_key_fingerprint"],
+            "workstation_claude_native_release_cache_dir": str(tmp_path / "cache/claude-code"),
+            "workstation_claude_native_platform_map": DEFAULTS["workstation_claude_native_platform_map"],
             "dw_user": user,
         },
         gather_facts=True,
@@ -224,7 +224,7 @@ def test_claude_code_release_signature_and_binary_verify(tmp_path: Path) -> None
 
 def test_claude_code_release_check_rejects_an_altered_real_manifest(tmp_path: Path) -> None:
     """The real signature does not cover a manifest with a changed checksum."""
-    base = DEFAULTS["claude_native_release_base_url"]
+    base = DEFAULTS["workstation_claude_native_release_base_url"]
     version = _fetch(f"{base}/stable").body.decode().strip()
     site = tmp_path / "site" / version
     site.mkdir(parents=True)
@@ -241,12 +241,12 @@ def test_claude_code_release_check_rejects_an_altered_real_manifest(tmp_path: Pa
             tmp_path,
             [include(CLAUDE_RELEASE)],
             {
-                "claude_native_channel": "stable",
-                "claude_native_release_base_url": url,
-                "claude_native_release_key_file": str(ROLE / "files" / DEFAULTS["claude_native_release_key_file"]),
-                "claude_native_release_key_fingerprint": DEFAULTS["claude_native_release_key_fingerprint"],
-                "claude_native_release_cache_dir": str(tmp_path / "cache/claude-code"),
-                "claude_native_platform_map": DEFAULTS["claude_native_platform_map"],
+                "workstation_claude_native_channel": "stable",
+                "workstation_claude_native_release_base_url": url,
+                "workstation_claude_native_release_key_file": str(ROLE / "files" / DEFAULTS["workstation_claude_native_release_key_file"]),
+                "workstation_claude_native_release_key_fingerprint": DEFAULTS["workstation_claude_native_release_key_fingerprint"],
+                "workstation_claude_native_release_cache_dir": str(tmp_path / "cache/claude-code"),
+                "workstation_claude_native_platform_map": DEFAULTS["workstation_claude_native_platform_map"],
             },
             gather_facts=True,
             timeout=PLAY_BUDGET, stall=STALL,
@@ -265,8 +265,8 @@ def test_sdkman_release_commit_resolves_and_checks_out(tmp_path: Path) -> None:
     )
     # The API tasks keep their no_log: the optional token rides in the headers.
     play_vars = {
-        "dev_user": user["name"],
-        "dev_user_home": user["home"],
+        "workstation_dev_user": user["name"],
+        "workstation_dev_user_home": user["home"],
         "_sdkman_allow_source_update": True,
         **_github_token_vars(),
     }

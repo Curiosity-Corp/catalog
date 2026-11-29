@@ -39,32 +39,32 @@ def _derived(name: str, profile: str) -> str:
     return (
         _environment()
         .from_string(DEFAULTS[name])
-        .render(hardware_profiles=DEFAULTS["hardware_profiles"], hardware_profile=profile)
+        .render(workstation_hardware_profiles=DEFAULTS["workstation_hardware_profiles"], workstation_hardware_profile=profile)
         .strip()
     )
 
 
 def test_only_deskmeet_opts_in_to_the_g604_profile() -> None:
-    for name in DEFAULTS["hardware_profiles"]:
+    for name in DEFAULTS["workstation_hardware_profiles"]:
         expected = "True" if name == "deskmeet-b760" else "False"
-        assert _derived("logitech_g604_enabled", name) == expected, name
-    assert _derived("logitech_g604_enabled", "missing-profile") == "False"
+        assert _derived("workstation_logitech_g604_enabled", name) == expected, name
+    assert _derived("workstation_logitech_g604_enabled", "missing-profile") == "False"
 
 
 def test_double_click_defaults_and_deskmeet_override() -> None:
-    assert _derived("minimal_desktop_double_click_ms", "generic") == "500"
-    assert _derived("minimal_desktop_double_click_ms", "deskmeet-b760") == "200"
-    assert _derived("minimal_desktop_idle_lock_minutes", "generic") == "10"
-    assert _derived("minimal_desktop_idle_lock_minutes", "deskmeet-b760") == "60"
+    assert _derived("workstation_minimal_desktop_double_click_ms", "generic") == "500"
+    assert _derived("workstation_minimal_desktop_double_click_ms", "deskmeet-b760") == "200"
+    assert _derived("workstation_minimal_desktop_idle_lock_minutes", "generic") == "10"
+    assert _derived("workstation_minimal_desktop_idle_lock_minutes", "deskmeet-b760") == "60"
 
 
 def test_default_buttons() -> None:
     # 6/7 are the wheel tilt; the lightbar is thumb button 3, keycode 12
     # (thumb buttons 1-3 are keycodes 10-12 from the G604's keyboard device).
-    assert DEFAULTS["logitech_g604_copy_button"] == 6
-    assert DEFAULTS["logitech_g604_paste_button"] == 7
-    assert DEFAULTS["logitech_g604_lightbar_keycode"] == 12
-    assert DEFAULTS["logitech_g604_lightbar_command"] == "litra toggle"
+    assert DEFAULTS["workstation_logitech_g604_copy_button"] == 6
+    assert DEFAULTS["workstation_logitech_g604_paste_button"] == 7
+    assert DEFAULTS["workstation_logitech_g604_lightbar_keycode"] == 12
+    assert DEFAULTS["workstation_logitech_g604_lightbar_command"] == "litra toggle"
 
 
 def test_xbindkeys_template_maps_wheel_tilt_to_copy_and_paste() -> None:
@@ -90,16 +90,16 @@ def test_tasks_and_autostart_wire_the_launcher() -> None:
     assert {"ansible.builtin.assert", "ansible.builtin.apt", "ansible.builtin.template", "ansible.builtin.copy"} <= modules
     main = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
     include = next(t for t in main if _include_file(t) == "logitech-g604.yml")
-    assert "logitech_g604_enabled | bool" in include["when"]
+    assert "workstation_logitech_g604_enabled | bool" in include["when"]
     autostart = (ROLE / "files/minimal-desktop/autostart").read_text()
     assert "curiosity-g604 &" in autostart
 
 
 def test_openbox_and_gtk_use_the_double_click_variable() -> None:
     openbox = (ROLE / "tasks/minimal-desktop-openbox.yml").read_text()
-    assert "{{ minimal_desktop_double_click_ms }}" in openbox
+    assert "{{ workstation_minimal_desktop_double_click_ms }}" in openbox
     gtk = (ROLE / "tasks/minimal-desktop-gtk-theme.yml").read_text()
-    assert gtk.count("gtk-double-click-time={{ minimal_desktop_double_click_ms }}") == 2
+    assert gtk.count("gtk-double-click-time={{ workstation_minimal_desktop_double_click_ms }}") == 2
     assert "<doubleClickTime>500</doubleClickTime>" in (ROLE / "files/minimal-desktop/rc.xml").read_text()
 
 
@@ -413,20 +413,20 @@ def test_desktop_switcher_rejects_bad_usage() -> None:
 
 
 def test_top_buttons_rotate_the_openbox_desktops() -> None:
-    assert DEFAULTS["logitech_g604_desktop_prev_keycode"] == 191  # F13
-    assert DEFAULTS["logitech_g604_desktop_next_keycode"] == 192  # F14
+    assert DEFAULTS["workstation_logitech_g604_desktop_prev_keycode"] == 191  # F13
+    assert DEFAULTS["workstation_logitech_g604_desktop_next_keycode"] == 192  # F14
     tasks = yaml.safe_load((ROLE / "tasks/logitech-g604.yml").read_text())
     names = [task["name"] for task in tasks]
     assert "Install the previous/next desktop switcher" in names
     assert "Reassign the G604 top and back buttons to F13/F14/KEY_4/KEY_5/KEY_6 in the onboard profile" in names
-    assert DEFAULTS["logitech_g604_back_keycode"] == 15  # KEY_6
-    assert DEFAULTS["logitech_g604_forward_keycode"] == 10  # KEY_1, thumb button 1
-    assert DEFAULTS["logitech_g604_mic_keycode"] == 13  # KEY_4
-    assert DEFAULTS["logitech_g604_zone_keycode"] == 14  # KEY_5
+    assert DEFAULTS["workstation_logitech_g604_back_keycode"] == 15  # KEY_6
+    assert DEFAULTS["workstation_logitech_g604_forward_keycode"] == 10  # KEY_1, thumb button 1
+    assert DEFAULTS["workstation_logitech_g604_mic_keycode"] == 13  # KEY_4
+    assert DEFAULTS["workstation_logitech_g604_zone_keycode"] == 14  # KEY_5
     assert "Install the microphone mute toggle" in names
-    assert DEFAULTS["logitech_g604_dpi"] == 3200
-    assert DEFAULTS["logitech_g604_screenshot_keycode"] == 11
-    assert DEFAULTS["logitech_g604_screenshot_command"] == "flameshot gui"
+    assert DEFAULTS["workstation_logitech_g604_dpi"] == 3200
+    assert DEFAULTS["workstation_logitech_g604_screenshot_keycode"] == 11
+    assert DEFAULTS["workstation_logitech_g604_screenshot_command"] == "flameshot gui"
     script = SCRIPT.read_text()
     assert "curiosity-mic-mute" in script and "openbox-zone toggle browser" in script
     assert "alt+Left" in script and "alt+Right" in script
@@ -458,9 +458,9 @@ def test_launcher_leaves_quietly_without_an_x11_session(tmp_path: Path, env: dic
 
 
 def test_onboard_button_macros_can_be_switched_off() -> None:
-    assert DEFAULTS["logitech_g604_onboard_buttons"] is True
+    assert DEFAULTS["workstation_logitech_g604_onboard_buttons"] is True
     task = (ROLE / "tasks/logitech-g604.yml").read_text()
-    assert "logitech_g604_onboard_buttons | bool | lower" in task
+    assert "workstation_logitech_g604_onboard_buttons | bool | lower" in task
 
 
 SOLAAR_GUARD = ROLE / "files/curiosity-solaar-g604-dpi"
@@ -535,10 +535,10 @@ def test_solaar_autostart_runs_the_guard_before_solaar() -> None:
     copy = autostart["ansible.builtin.copy"]
     # Same file name as the packaged entry, so XDG autostart uses this one instead.
     assert copy["dest"] == "{{ dw_user.home }}/.config/autostart/solaar.desktop"
-    assert autostart["loop"] == "{{ dev_users }}"
+    assert autostart["loop"] == "{{ workstation_dev_users }}"
     exec_line = next(line for line in copy["content"].splitlines() if line.startswith("Exec="))
     # No quotes, `;` or `$`: the Desktop Entry spec reserves them in Exec.
-    assert exec_line == "Exec=curiosity-solaar-g604-dpi --launch {{ logitech_g604_dpi | int }}"
+    assert exec_line == "Exec=curiosity-solaar-g604-dpi --launch {{ workstation_logitech_g604_dpi | int }}"
 
 
 @pytest.mark.skipif(shutil.which("desktop-file-validate") is None, reason="desktop-file-utils not installed")
@@ -546,7 +546,7 @@ def test_solaar_autostart_is_a_valid_desktop_entry(tmp_path: Path) -> None:
     tasks = yaml.safe_load((ROLE / "tasks/logitech-g604.yml").read_text())
     task = next(t for t in tasks if t["name"] == "Start Solaar through the G604 DPI guard at login")
     entry = tmp_path / "solaar.desktop"
-    entry.write_text(jinja2.Template(task["ansible.builtin.copy"]["content"]).render(logitech_g604_dpi=3200))
+    entry.write_text(jinja2.Template(task["ansible.builtin.copy"]["content"]).render(workstation_logitech_g604_dpi=3200))
     result = subprocess.run(["desktop-file-validate", str(entry)], capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -587,12 +587,12 @@ def test_solaar_launch_still_starts_solaar_on_a_broken_config(tmp_path: Path) ->
 
 
 def test_pointer_accel_speed_is_deskmeet_only_and_empty_elsewhere() -> None:
-    assert _derived("logitech_g604_accel_speed", "deskmeet-b760") == "0.6"
-    for name in set(DEFAULTS["hardware_profiles"]) - {"deskmeet-b760"} | {"no-such-profile"}:
-        assert _derived("logitech_g604_accel_speed", name) == "", name
+    assert _derived("workstation_logitech_g604_accel_speed", "deskmeet-b760") == "0.6"
+    for name in set(DEFAULTS["workstation_hardware_profiles"]) - {"deskmeet-b760"} | {"no-such-profile"}:
+        assert _derived("workstation_logitech_g604_accel_speed", name) == "", name
     tasks = (ROLE / "tasks/logitech-g604.yml").read_text()
-    assert "CURIOSITY_G604_ACCEL_SPEED='{{ logitech_g604_accel_speed }}'" in tasks
-    assert "logitech_g604_accel_speed | float >= -1" in tasks
+    assert "CURIOSITY_G604_ACCEL_SPEED='{{ workstation_logitech_g604_accel_speed }}'" in tasks
+    assert "workstation_logitech_g604_accel_speed | float >= -1" in tasks
 
 
 @pytest.mark.skipif(shutil.which("flock") is None, reason="flock is required")

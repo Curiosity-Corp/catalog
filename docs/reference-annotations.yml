@@ -52,68 +52,68 @@ patterns:
 
 variables:
   # Documented in docs/*.md, so they stay part of the supported surface.
-  tmp_hygiene_tmpfiles_path: {stability: supported}
-  tmp_hygiene_pressure_script_path: {stability: supported}
-  tmp_hygiene_pressure_config_path: {stability: supported}
-  tmp_hygiene_nr_inodes_dropin_path: {stability: supported}
-  streamstack_seat_marker_dir: {stability: supported}
-  streamstack_retired_packages: {stability: supported}
+  workstation_tmp_hygiene_tmpfiles_path: {stability: supported}
+  workstation_tmp_hygiene_pressure_script_path: {stability: supported}
+  workstation_tmp_hygiene_pressure_config_path: {stability: supported}
+  workstation_tmp_hygiene_nr_inodes_dropin_path: {stability: supported}
+  workstation_streamstack_seat_marker_dir: {stability: supported}
+  workstation_streamstack_retired_packages: {stability: supported}
   workstation_update_managed_paths: {stability: supported}
   # Release-signature pins (catalog#171): changing one changes what the role trusts.
-  claude_native_release_base_url: {stability: internal, safety: supply-chain}
-  claude_native_release_key_file: {stability: internal, safety: supply-chain}
-  claude_native_release_key_fingerprint: {stability: internal, safety: supply-chain}
-  claude_native_release_cache_dir: {stability: internal}
-  claude_native_platform_map: {stability: internal}
+  workstation_claude_native_release_base_url: {stability: internal, safety: supply-chain}
+  workstation_claude_native_release_key_file: {stability: internal, safety: supply-chain}
+  workstation_claude_native_release_key_fingerprint: {stability: internal, safety: supply-chain}
+  workstation_claude_native_release_cache_dir: {stability: internal}
+  workstation_claude_native_platform_map: {stability: internal}
   # Table of files to delete, not a configuration input.
-  retired_modprobe_options: {stability: internal}
+  workstation_retired_modprobe_options: {stability: internal}
 
   # Private integration hooks: shipped empty, set from protected host variables.
-  failed_sweep_webhook_url: {stability: private-hook}
-  coder_deployment_url: {stability: private-hook}
-  custom_ca_certificates: {stability: private-hook, safety: security}
-  workspace_git_host: {stability: private-hook}
-  workspace_external_auth_provider: {stability: private-hook}
-  workspace_git_auth_helper_enabled: {safety: network}
-  ziti_etc_hosts_pins: {stability: private-hook}
-  ziti_intercept_domains: {stability: private-hook}
-  ziti_pin_env_path: {stability: internal}
-  ziti_pin_resolver: {safety: network}
-  ziti_health_check_identities: {stability: private-hook}
-  ziti_health_check_probe_hosts: {stability: private-hook}
-  ziti_oidc_provider: {stability: private-hook}
+  workstation_failed_sweep_webhook_url: {stability: private-hook}
+  workstation_coder_deployment_url: {stability: private-hook}
+  workstation_custom_ca_certificates: {stability: private-hook, safety: security}
+  workstation_workspace_git_host: {stability: private-hook}
+  workstation_workspace_external_auth_provider: {stability: private-hook}
+  workstation_workspace_git_auth_helper_enabled: {safety: network}
+  workstation_ziti_etc_hosts_pins: {stability: private-hook}
+  workstation_ziti_intercept_domains: {stability: private-hook}
+  workstation_ziti_pin_env_path: {stability: internal}
+  workstation_ziti_pin_resolver: {safety: network}
+  workstation_ziti_health_check_identities: {stability: private-hook}
+  workstation_ziti_health_check_probe_hosts: {stability: private-hook}
+  workstation_ziti_oidc_provider: {stability: private-hook}
   # hypersystem-desktop (catalog#142): the site's catalog, the person's roles and
   # the Ziti names are per laptop, from protected host variables.
-  hypersystem_desktop_catalog_src: {stability: private-hook, safety: supply-chain}
-  hypersystem_desktop_catalog_headers: {stability: private-hook, safety: security}
-  hypersystem_desktop_roles: {stability: private-hook}
-  hypersystem_desktop_ziti_identity_name: {stability: private-hook, safety: network}
-  hypersystem_desktop_ziti_enrollment_jwt: {stability: private-hook, safety: secret}
-  hypersystem_desktop_ziti_services: {stability: private-hook, safety: network}
-  hypersystem_desktop_ssh_config_path: {stability: supported}
-  hypersystem_desktop_hyperharness_install_argv: {stability: private-hook, safety: supply-chain}
-  samsung_tv_key_vault: {stability: private-hook}
-  samsung_tv_key_vault_secret: {stability: private-hook, safety: secret}
-  pia_login_file: {stability: private-hook, safety: secret}
-  pia_installer_build: {stability: supported, safety: supply-chain}
-  pia_installer_x86_64_sha256: {stability: supported, safety: supply-chain}
-  pia_installer_aarch64_sha256: {stability: supported, safety: supply-chain}
-  pia_installer_state_file: {stability: internal}
-  hhtest_authorized_keys: {stability: private-hook, safety: account}
-  missionctl_install_url: {stability: private-hook, safety: supply-chain}
-  catalog_tools_install_url: {stability: private-hook, safety: supply-chain}
-  focuspass_screenlock_install_url: {stability: private-hook, safety: supply-chain}
-  weechat_teams_client_id: {stability: private-hook}
-  user_dotfiles_repo: {stability: private-hook}
-  user_dotfiles_review_argv: {stability: private-hook}
-  kiosk_target_url: {stability: private-hook}
+  workstation_hypersystem_desktop_catalog_src: {stability: private-hook, safety: supply-chain}
+  workstation_hypersystem_desktop_catalog_headers: {stability: private-hook, safety: security}
+  workstation_hypersystem_desktop_roles: {stability: private-hook}
+  workstation_hypersystem_desktop_ziti_identity_name: {stability: private-hook, safety: network}
+  workstation_hypersystem_desktop_ziti_enrollment_jwt: {stability: private-hook, safety: secret}
+  workstation_hypersystem_desktop_ziti_services: {stability: private-hook, safety: network}
+  workstation_hypersystem_desktop_ssh_config_path: {stability: supported}
+  workstation_hypersystem_desktop_hyperharness_install_argv: {stability: private-hook, safety: supply-chain}
+  workstation_samsung_tv_key_vault: {stability: private-hook}
+  workstation_samsung_tv_key_vault_secret: {stability: private-hook, safety: secret}
+  workstation_pia_login_file: {stability: private-hook, safety: secret}
+  workstation_pia_installer_build: {stability: supported, safety: supply-chain}
+  workstation_pia_installer_x86_64_sha256: {stability: supported, safety: supply-chain}
+  workstation_pia_installer_aarch64_sha256: {stability: supported, safety: supply-chain}
+  workstation_pia_installer_state_file: {stability: internal}
+  workstation_hhtest_authorized_keys: {stability: private-hook, safety: account}
+  workstation_missionctl_install_url: {stability: private-hook, safety: supply-chain}
+  workstation_catalog_tools_install_url: {stability: private-hook, safety: supply-chain}
+  workstation_focuspass_screenlock_install_url: {stability: private-hook, safety: supply-chain}
+  workstation_weechat_teams_client_id: {stability: private-hook}
+  workstation_user_dotfiles_repo: {stability: private-hook}
+  workstation_user_dotfiles_review_argv: {stability: private-hook}
+  workstation_kiosk_target_url: {stability: private-hook}
 
   # Experimental.
-  console_video: {stability: experimental, safety: boot}
-  minimal_desktop_display_guard: {stability: experimental, safety: boot}
-  minimal_desktop_display_guard_enabled: {stability: experimental, safety: boot}
-  streamstack_kernel_args: {stability: experimental, safety: boot}
-  pro_mimic_cis_remediate: {stability: experimental, safety: security}
+  workstation_console_video: {stability: experimental, safety: boot}
+  workstation_minimal_desktop_display_guard: {stability: experimental, safety: boot}
+  workstation_minimal_desktop_display_guard_enabled: {stability: experimental, safety: boot}
+  workstation_streamstack_kernel_args: {stability: experimental, safety: boot}
+  workstation_pro_mimic_cis_remediate: {stability: experimental, safety: security}
 
   # Safety impact.
   workstation_storage_provision: {safety: destructive}
@@ -123,55 +123,55 @@ variables:
   workstation_storage_users: {safety: [boot, account]}
   workstation_storage_luks_uuid: {safety: boot}
   workstation_storage_fs_uuid: {safety: boot}
-  profile_cleanup_enabled: {safety: destructive}
-  fwupd_auto_apply: {safety: boot, note: "Unattended firmware updates can brick hardware."}
-  pro_mimic_ssh_password_auth: {safety: security}
-  pro_mimic_needrestart_auto: {safety: security}
-  catalog_integrity_mode: {safety: security}
-  catalog_signing_key_fingerprint: {safety: security}
-  keycloak_sso_enabled: {safety: [security, account]}
-  sunshine_enabled: {safety: [security, network]}
-  sunshine_default_user: {safety: account}
-  minimal_desktop_autologin: {safety: [security, account]}
-  minimal_desktop_screen_lock: {safety: security}
-  minimal_desktop_enabled: {safety: boot}
-  display_manager_mode: {safety: boot}
-  display_config_enabled: {safety: [boot, network]}
-  grub_autoboot_enabled: {safety: boot}
-  console_tuning_enabled: {safety: boot}
-  i915_pcon_frl_444_enabled: {safety: boot}
-  hhtest_enabled: {safety: account}
-  dev_user: {safety: account}
-  dev_users: {safety: account}
-  claude_native_users: {safety: account}
-  ansible_pull_repo: {safety: supply-chain, note: "The host runs whatever this repository's playbook says, as root."}
-  ansible_pull_branch: {safety: supply-chain}
-  ansible_pull_playbook: {safety: supply-chain}
-  ansible_pull_verify_commit: {safety: supply-chain}
-  ansible_pull_force_on_update_failure: {safety: supply-chain}
-  ansible_pull_credentials_file: {safety: security, note: "A root-only credential-store file the site bootstrap writes; the role checks its mode and never reads or writes it."}
-  apt_upgrade_enabled: {safety: boot}
-  swap_size_gb: {safety: boot}
-  hardware_profile: {note: "Selects an entry of hardware_profiles."}
-  wifi_psk: {note: "The pre-shared key of wifi_ssid."}
-  earlyoom_mem_percent: {values: "percent 1 to 100, or a SIGTERM,SIGKILL pair such as 8,4 (KILL not above TERM), written as a string"}
-  earlyoom_swap_percent: {values: "percent 1 to 100, or a SIGTERM,SIGKILL pair such as 15,8 (KILL not above TERM), written as a string"}
-  earlyoom_report_interval: {values: "whole number of seconds; 0 turns the journal reports off"}
-  earlyoom_prefer_regex: {values: "POSIX extended regex over process names, without quotes, backslashes or line breaks; empty adds no --prefer"}
-  earlyoom_avoid_regex: {values: "POSIX extended regex over process names, without quotes, backslashes or line breaks; empty adds no --avoid"}
-  browser_memory_cap_slice: {values: "a systemd slice name ending in .slice"}
-  browser_memory_cap_browsers: {values: "list of {name, command, desktop_id, memory_high, memory_max}; sizes such as 16G, 25% or infinity, memory_high not above memory_max"}
-  minimal_desktop_display_scale: {values: "number from 1 to 4 in steps of 0.25"}
-  accessibility_packages: {values: "list of orca, espeak-ng, brltty, onboard, xkbset (decision record 0003)"}
+  workstation_profile_cleanup_enabled: {safety: destructive}
+  workstation_fwupd_auto_apply: {safety: boot, note: "Unattended firmware updates can brick hardware."}
+  workstation_pro_mimic_ssh_password_auth: {safety: security}
+  workstation_pro_mimic_needrestart_auto: {safety: security}
+  workstation_catalog_integrity_mode: {safety: security}
+  workstation_catalog_signing_key_fingerprint: {safety: security}
+  workstation_keycloak_sso_enabled: {safety: [security, account]}
+  workstation_sunshine_enabled: {safety: [security, network]}
+  workstation_sunshine_default_user: {safety: account}
+  workstation_minimal_desktop_autologin: {safety: [security, account]}
+  workstation_minimal_desktop_screen_lock: {safety: security}
+  workstation_minimal_desktop_enabled: {safety: boot}
+  workstation_display_manager_mode: {safety: boot}
+  workstation_display_config_enabled: {safety: [boot, network]}
+  workstation_grub_autoboot_enabled: {safety: boot}
+  workstation_console_tuning_enabled: {safety: boot}
+  workstation_i915_pcon_frl_444_enabled: {safety: boot}
+  workstation_hhtest_enabled: {safety: account}
+  workstation_dev_user: {safety: account}
+  workstation_dev_users: {safety: account}
+  workstation_claude_native_users: {safety: account}
+  workstation_ansible_pull_repo: {safety: supply-chain, note: "The host runs whatever this repository's playbook says, as root."}
+  workstation_ansible_pull_branch: {safety: supply-chain}
+  workstation_ansible_pull_playbook: {safety: supply-chain}
+  workstation_ansible_pull_verify_commit: {safety: supply-chain}
+  workstation_ansible_pull_force_on_update_failure: {safety: supply-chain}
+  workstation_ansible_pull_credentials_file: {safety: security, note: "A root-only credential-store file the site bootstrap writes; the role checks its mode and never reads or writes it."}
+  workstation_apt_upgrade_enabled: {safety: boot}
+  workstation_swap_size_gb: {safety: boot}
+  workstation_hardware_profile: {note: "Selects an entry of workstation_hardware_profiles."}
+  workstation_wifi_psk: {note: "The pre-shared key of workstation_wifi_ssid."}
+  workstation_earlyoom_mem_percent: {values: "percent 1 to 100, or a SIGTERM,SIGKILL pair such as 8,4 (KILL not above TERM), written as a string"}
+  workstation_earlyoom_swap_percent: {values: "percent 1 to 100, or a SIGTERM,SIGKILL pair such as 15,8 (KILL not above TERM), written as a string"}
+  workstation_earlyoom_report_interval: {values: "whole number of seconds; 0 turns the journal reports off"}
+  workstation_earlyoom_prefer_regex: {values: "POSIX extended regex over process names, without quotes, backslashes or line breaks; empty adds no --prefer"}
+  workstation_earlyoom_avoid_regex: {values: "POSIX extended regex over process names, without quotes, backslashes or line breaks; empty adds no --avoid"}
+  workstation_browser_memory_cap_slice: {values: "a systemd slice name ending in .slice"}
+  workstation_browser_memory_cap_browsers: {values: "list of {name, command, desktop_id, memory_high, memory_max}; sizes such as 16G, 25% or infinity, memory_high not above memory_max"}
+  workstation_minimal_desktop_display_scale: {values: "number from 1 to 4 in steps of 0.25"}
+  workstation_accessibility_packages: {values: "list of orca, espeak-ng, brltty, onboard, xkbset (decision record 0003)"}
 
 # Shown for workstation_profile values the defaults comment does not describe.
 profile_notes:
-  byod-kiosk: "Locked-down full-screen browser session (see kiosk_target_url and the kiosk and lockdown tags)."
+  byod-kiosk: "Locked-down full-screen browser session (see workstation_kiosk_target_url and the kiosk and lockdown tags)."
 
 tags:
   always:
     description: "Runs on every invocation, even with --tags. Skip it only with --skip-tags always."
-  accessibility: {description: "Opt-in assistive technology packages (accessibility_packages); packages only, see accessibility-and-localization.md."}
+  accessibility: {description: "Opt-in assistive technology packages (workstation_accessibility_packages); packages only, see accessibility-and-localization.md."}
   validate: {description: "The public configuration check (validate-config.yml). Always runs, before any change; see configuration.md#validation."}
   updates: {description: "The managed update transaction: foundation, rings, rollback, health and manifest."}
   security: {description: "Security hardening, including the pro-mimic plane."}

@@ -32,10 +32,10 @@
 # --- Plugin directories ---
 - name: Ensure WeeChat plugin directories exist
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/.local/share/weechat/python/autoload"
+    path: "{{ workstation_dev_user_home }}/.local/share/weechat/python/autoload"
     state: directory
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0755"
 
 # =============================================================================
@@ -46,7 +46,7 @@
 
 - name: Check if wee-slack is installed
   ansible.builtin.stat:
-    path: "{{ dev_user_home }}/.local/share/weechat/python/slack.py"
+    path: "{{ workstation_dev_user_home }}/.local/share/weechat/python/slack.py"
   register: _weeslack_installed
 
 - name: Clone or update wee-slack source  # noqa: latest[git]
@@ -68,9 +68,9 @@
 - name: Install wee-slack plugin
   ansible.builtin.copy:
     src: /tmp/wee-slack/build/slack.py
-    dest: "{{ dev_user_home }}/.local/share/weechat/python/slack.py"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    dest: "{{ workstation_dev_user_home }}/.local/share/weechat/python/slack.py"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0644"
     remote_src: true
   when:
@@ -79,10 +79,10 @@
 - name: Enable wee-slack autoload
   ansible.builtin.file:
     src: ../slack.py
-    dest: "{{ dev_user_home }}/.local/share/weechat/python/autoload/slack.py"
+    dest: "{{ workstation_dev_user_home }}/.local/share/weechat/python/autoload/slack.py"
     state: link
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
 
 - name: Clean up wee-slack build directory
   ansible.builtin.file:
@@ -101,18 +101,18 @@
 - name: Install wee-most plugin
   ansible.builtin.copy:
     src: wee_most.py
-    dest: "{{ dev_user_home }}/.local/share/weechat/python/wee_most.py"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    dest: "{{ workstation_dev_user_home }}/.local/share/weechat/python/wee_most.py"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0644"
 
 - name: Enable wee-most autoload
   ansible.builtin.file:
     src: ../wee_most.py
-    dest: "{{ dev_user_home }}/.local/share/weechat/python/autoload/wee_most.py"
+    dest: "{{ workstation_dev_user_home }}/.local/share/weechat/python/autoload/wee_most.py"
     state: link
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
 
 # =============================================================================
 # wee-teams (Microsoft Teams TUI client via Graph API)
@@ -125,39 +125,39 @@
 - name: Install wee-teams plugin
   ansible.builtin.copy:
     src: teams.py
-    dest: "{{ dev_user_home }}/.local/share/weechat/python/teams.py"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    dest: "{{ workstation_dev_user_home }}/.local/share/weechat/python/teams.py"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0644"
-  when: weechat_teams_enabled | default(false)
+  when: workstation_weechat_teams_enabled | default(false)
 
 - name: Require a Teams public client ID when wee-teams is enabled
   ansible.builtin.assert:
     that:
-      - weechat_teams_client_id | default('') | length > 0
+      - workstation_weechat_teams_client_id | default('') | length > 0
     fail_msg: >-
-      Set weechat_teams_client_id in host/group vars before enabling
-      weechat_teams_enabled.
-  when: weechat_teams_enabled | default(false)
+      Set workstation_weechat_teams_client_id in host/group vars before enabling
+      workstation_weechat_teams_enabled.
+  when: workstation_weechat_teams_enabled | default(false)
 
 - name: Configure the operator's Teams public client ID
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.local/share/weechat/python/teams.py"
+    path: "{{ workstation_dev_user_home }}/.local/share/weechat/python/teams.py"
     regexp: '^CLIENT_ID = '
-    line: 'CLIENT_ID = "{{ weechat_teams_client_id }}"'
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    line: 'CLIENT_ID = "{{ workstation_weechat_teams_client_id }}"'
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0644"
-  when: weechat_teams_enabled | default(false)
+  when: workstation_weechat_teams_enabled | default(false)
 
 - name: Enable wee-teams autoload
   ansible.builtin.file:
     src: ../teams.py
-    dest: "{{ dev_user_home }}/.local/share/weechat/python/autoload/teams.py"
+    dest: "{{ workstation_dev_user_home }}/.local/share/weechat/python/autoload/teams.py"
     state: link
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
-  when: weechat_teams_enabled | default(false)
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
+  when: workstation_weechat_teams_enabled | default(false)
 
 # =============================================================================
 # go.py (fuzzy buffer switcher)
@@ -167,21 +167,21 @@
 
 - name: Check if go.py is installed
   ansible.builtin.stat:
-    path: "{{ dev_user_home }}/.local/share/weechat/python/go.py"
+    path: "{{ workstation_dev_user_home }}/.local/share/weechat/python/go.py"
   register: _gopy_installed
 
 - name: Download go.py buffer switcher
   ansible.builtin.get_url:
     url: https://weechat.org/files/scripts/go.py
-    dest: "{{ dev_user_home }}/.local/share/weechat/python/go.py"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    dest: "{{ workstation_dev_user_home }}/.local/share/weechat/python/go.py"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0644"
 
 - name: Enable go.py autoload
   ansible.builtin.file:
     src: ../go.py
-    dest: "{{ dev_user_home }}/.local/share/weechat/python/autoload/go.py"
+    dest: "{{ workstation_dev_user_home }}/.local/share/weechat/python/autoload/go.py"
     state: link
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"

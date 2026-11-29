@@ -1,7 +1,7 @@
 #!/bin/sh
-# Managed by curiosity.workstation (agent_cpu_policy_enabled). Do not edit.
+# Managed by curiosity.workstation (workstation_agent_cpu_policy_enabled). Do not edit.
 #
-# Run a command inside {{ agent_cpu_policy_slice }}, the systemd user slice that
+# Run a command inside {{ workstation_agent_cpu_policy_slice }}, the systemd user slice that
 # bounds the aggregate CPU of coding agents and IDE processes.
 #
 #   curiosity-agent-run <command> [args...]
@@ -13,7 +13,7 @@
 #                                    unbounded when the slice is unavailable
 # By default the launcher fails open: if the slice cannot be used it says so on
 # stderr and runs the command normally, so a policy problem never blocks work.
-slice='{{ agent_cpu_policy_slice }}'
+slice='{{ workstation_agent_cpu_policy_slice }}'
 
 usage() {
     echo "usage: curiosity-agent-run <command> [args...] | --status" >&2

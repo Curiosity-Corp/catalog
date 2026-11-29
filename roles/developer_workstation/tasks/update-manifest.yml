@@ -19,17 +19,17 @@
 - name: Collect user npm inventory
   ansible.builtin.command:
     argv:
-      - "{{ npm_global_executable }}"
+      - "{{ workstation_npm_global_executable }}"
       - ls
       - --global
       - --depth=0
       - --json
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
-    NPM_CONFIG_PREFIX: "{{ npm_global_prefix }}"
-    PATH: "{{ npm_global_prefix }}/bin:{{ dev_user_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+    HOME: "{{ workstation_dev_user_home }}"
+    NPM_CONFIG_PREFIX: "{{ workstation_npm_global_prefix }}"
+    PATH: "{{ workstation_npm_global_prefix }}/bin:{{ workstation_dev_user_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
   register: _workstation_npm_inventory
   changed_when: false
   failed_when: false
@@ -37,10 +37,10 @@
 - name: Collect pipx inventory
   ansible.builtin.command: pipx list --json
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
-    PATH: "{{ dev_user_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+    HOME: "{{ workstation_dev_user_home }}"
+    PATH: "{{ workstation_dev_user_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
   register: _workstation_pipx_inventory
   changed_when: false
   failed_when: false
@@ -109,7 +109,7 @@
   ansible.builtin.set_fact:
     workstation_update_skipped_integrations: >-
       {{ workstation_update_skipped_integrations | default([]) + [item.key] }}
-  loop: "{{ (workstation_all_application_contracts | default(latest_release_contracts)) | dict2items }}"
+  loop: "{{ (workstation_all_application_contracts | default(workstation_latest_release_contracts)) | dict2items }}"
   loop_control:
     label: "{{ item.key }}"
   when:
@@ -135,8 +135,8 @@
           'catalog_commit': workstation_catalog_commit,
           'catalog_commit_verified': workstation_catalog_commit_verified | default(false),
           'catalog_signer_fingerprint': workstation_catalog_signer_fingerprint | default(''),
-          'catalog_integrity_mode': catalog_integrity_mode,
-          'catalog_trusted_fingerprint': catalog_signing_key_fingerprint | default(''),
+          'catalog_integrity_mode': workstation_catalog_integrity_mode,
+          'catalog_trusted_fingerprint': workstation_catalog_signing_key_fingerprint | default(''),
           'application_contracts': workstation_all_application_contracts | default({}),
           'upstream_releases': latest_github_release_summary | default({}),
           'asset_checksums': latest_github_asset_checksums | default({}),

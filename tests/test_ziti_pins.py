@@ -58,15 +58,15 @@ def _render(name: str, **overrides: object) -> str:
 
 
 def test_defaults_name_no_private_host_and_keep_the_lifecycle_on() -> None:
-    assert DEFAULTS["ziti_etc_hosts_pins"] == []
-    assert DEFAULTS["ziti_pin_lifecycle_enabled"] is True
-    assert DEFAULTS["ziti_pin_resolver"] == "100.64.0.2"
-    assert DEFAULTS["ziti_service_name"] == "ziti-edge-tunnel.service"
-    assert int(DEFAULTS["ziti_pin_wait"]) > 0
+    assert DEFAULTS["workstation_ziti_etc_hosts_pins"] == []
+    assert DEFAULTS["workstation_ziti_pin_lifecycle_enabled"] is True
+    assert DEFAULTS["workstation_ziti_pin_resolver"] == "100.64.0.2"
+    assert DEFAULTS["workstation_ziti_service_name"] == "ziti-edge-tunnel.service"
+    assert int(DEFAULTS["workstation_ziti_pin_wait"]) > 0
 
 
 def test_dropin_hooks_the_configured_unit_and_cannot_delay_or_fail_it() -> None:
-    text = _render("curiosity-ziti-pins.dropin.conf.j2", ziti_service_name="custom-tunnel.service")
+    text = _render("curiosity-ziti-pins.dropin.conf.j2", workstation_ziti_service_name="custom-tunnel.service")
     assert "[Service]" in text
     # "-" ignores failure; --no-block returns at once; restart replaces a waiting run.
     assert "ExecStartPost=-/usr/bin/systemctl --no-block restart curiosity-ziti-pins.service" in text
@@ -75,7 +75,7 @@ def test_dropin_hooks_the_configured_unit_and_cannot_delay_or_fail_it() -> None:
 
 
 def test_service_is_ordered_after_the_configured_unit_and_bounded() -> None:
-    text = _render("curiosity-ziti-pins.service.j2", ziti_service_name="custom-tunnel.service", ziti_pin_wait=45)
+    text = _render("curiosity-ziti-pins.service.j2", workstation_ziti_service_name="custom-tunnel.service", workstation_ziti_pin_wait=45)
     assert "After=custom-tunnel.service" in text
     assert "Type=oneshot" in text
     assert "ExecStart=/usr/local/sbin/curiosity-ziti-pins refresh --wait 45" in text
@@ -85,7 +85,7 @@ def test_service_is_ordered_after_the_configured_unit_and_bounded() -> None:
 
 
 def test_env_file_carries_the_host_local_pins_only() -> None:
-    text = _render("curiosity-ziti-pins.env.j2", ziti_etc_hosts_pins=["svc-a.example.test", "svc-b.example.test"])
+    text = _render("curiosity-ziti-pins.env.j2", workstation_ziti_etc_hosts_pins=["svc-a.example.test", "svc-b.example.test"])
     assert "ZITI_PINS_HOSTS=svc-a.example.test,svc-b.example.test" in text
     assert "ZITI_PINS_RESOLVER=100.64.0.2" in text
 
@@ -99,18 +99,18 @@ def test_tasks_install_the_hooks_and_retire_them() -> None:
         "Install the Ziti tunnel ExecStartPost drop-in that refreshes the pins",
     ):
         task = by_name[name]
-        assert "ziti_pin_lifecycle_enabled | bool" in task["when"]
-        assert "ziti_etc_hosts_pins | length > 0" in task["when"]
+        assert "workstation_ziti_pin_lifecycle_enabled | bool" in task["when"]
+        assert "workstation_ziti_etc_hosts_pins | length > 0" in task["when"]
         assert task["notify"] == "Reload systemd" and task["notify"] in handlers
 
     dropin = by_name["Install the Ziti tunnel ExecStartPost drop-in that refreshes the pins"]
-    assert dropin["ansible.builtin.template"]["dest"] == "/etc/systemd/system/{{ ziti_service_name }}.d/20-curiosity-ziti-pins.conf"
+    assert dropin["ansible.builtin.template"]["dest"] == "/etc/systemd/system/{{ workstation_ziti_service_name }}.d/20-curiosity-ziti-pins.conf"
 
     # Opt-out removes only this role's own drop-in and service, and restarts nothing.
     retire = by_name["Remove the Ziti pin lifecycle hooks when they are not wanted"]
-    assert "not (ziti_pin_lifecycle_enabled | bool)" in retire["when"]
+    assert "not (workstation_ziti_pin_lifecycle_enabled | bool)" in retire["when"]
     assert retire["loop"] == [
-        "/etc/systemd/system/{{ ziti_service_name }}.d/20-curiosity-ziti-pins.conf",
+        "/etc/systemd/system/{{ workstation_ziti_service_name }}.d/20-curiosity-ziti-pins.conf",
         "/etc/systemd/system/curiosity-ziti-pins.service",
     ]
     assert retire["notify"] == "Reload systemd"
@@ -124,9 +124,9 @@ def test_tasks_install_the_hooks_and_retire_them() -> None:
 def test_run_time_refresh_uses_the_helper_and_the_operator_pins() -> None:
     by_name = {t["name"]: t for t in _load(ROLE / "tasks/ziti.yml")}
     task = by_name["Refresh the Ziti pins in /etc/hosts"]
-    assert task["ansible.builtin.command"]["argv"] == ["{{ ziti_pin_script_path }}", "refresh"]
-    assert task["environment"]["ZITI_PINS_HOSTS"] == "{{ ziti_etc_hosts_pins | join(',') }}"
-    assert task["when"] == "ziti_etc_hosts_pins | length > 0"
+    assert task["ansible.builtin.command"]["argv"] == ["{{ workstation_ziti_pin_script_path }}", "refresh"]
+    assert task["environment"]["ZITI_PINS_HOSTS"] == "{{ workstation_ziti_etc_hosts_pins | join(',') }}"
+    assert task["when"] == "workstation_ziti_etc_hosts_pins | length > 0"
     # An emptied list removes the block it manages instead of leaving stale pins.
     gone = by_name["Remove the Ziti pin block from /etc/hosts when no pins are configured"]
     assert gone["ansible.builtin.blockinfile"]["state"] == "absent"
@@ -136,8 +136,8 @@ def test_run_time_refresh_uses_the_helper_and_the_operator_pins() -> None:
 def test_unit_name_is_validated_before_it_reaches_a_path() -> None:
     by_name = {t["name"]: t for t in _load(ROLE / "tasks/ziti.yml")}
     that = by_name["Validate Ziti pin inputs"]["ansible.builtin.assert"]["that"]
-    assert any("ziti_service_name is match" in item for item in that)
-    assert any("ziti_etc_hosts_pins" in item and "match" in item for item in that)
+    assert any("workstation_ziti_service_name is match" in item for item in that)
+    assert any("workstation_ziti_etc_hosts_pins" in item and "match" in item for item in that)
 
 
 # ---------------------------------------------------------------------------
@@ -394,10 +394,10 @@ def _playbook(tmp_path: Path, *tags: str) -> str:
     assert shutil.which("ansible-playbook"), "ansible-playbook must be installed to prove tag selection"
     extra = {
         "workstation_profile": "thin-client",
-        "ziti_enabled": True,
-        "ziti_health_check_enabled": True,
-        "ziti_service_name": "ziti-edge-tunnel.service",
-        "ziti_intercept_domains": ["svc.example.test"],
+        "workstation_ziti_enabled": True,
+        "workstation_ziti_health_check_enabled": True,
+        "workstation_ziti_service_name": "ziti-edge-tunnel.service",
+        "workstation_ziti_intercept_domains": ["svc.example.test"],
         # Resolved by capabilities.yml in the real role; the harness has only the stanza.
         "_workstation_capabilities_active": ["security"],
     }

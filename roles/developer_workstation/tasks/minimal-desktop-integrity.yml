@@ -9,16 +9,16 @@
 - name: Validate display integrity settings
   ansible.builtin.assert:
     that:
-      - minimal_desktop_integrity_packages is sequence
-      - minimal_desktop_integrity_packages is not string
-      - minimal_desktop_integrity_packages | length > 0
-      - minimal_desktop_integrity_interval | string is match('^[0-9]+(s|min|h)$')
+      - workstation_minimal_desktop_integrity_packages is sequence
+      - workstation_minimal_desktop_integrity_packages is not string
+      - workstation_minimal_desktop_integrity_packages | length > 0
+      - workstation_minimal_desktop_integrity_interval | string is match('^[0-9]+(s|min|h)$')
     fail_msg: >-
-      minimal_desktop_integrity_packages must be a non-empty list and
-      minimal_desktop_integrity_interval a systemd span like 10min.
+      workstation_minimal_desktop_integrity_packages must be a non-empty list and
+      workstation_minimal_desktop_integrity_interval a systemd span like 10min.
 
 - name: Apply display package integrity guard
-  when: minimal_desktop_integrity_enabled | bool
+  when: workstation_minimal_desktop_integrity_enabled | bool
   block:
     - name: Install display integrity helper
       ansible.builtin.copy:
@@ -58,7 +58,7 @@
     # restart backoff on a corrupt binary.
     - name: Verify display packages before LightDM starts
       ansible.builtin.command:
-        argv: "{{ ['/usr/local/bin/curiosity-display-integrity'] + minimal_desktop_integrity_packages }}"
+        argv: "{{ ['/usr/local/bin/curiosity-display-integrity'] + workstation_minimal_desktop_integrity_packages }}"
       register: _display_integrity_run
       changed_when: "'reinstalled:' in _display_integrity_run.stdout"
       # A failed reinstall (no mirror, apt lock) must not stop the rest of the
@@ -78,7 +78,7 @@
       changed_when: true
 
 - name: Retire display package integrity guard when it is not wanted
-  when: not (minimal_desktop_integrity_enabled | bool)
+  when: not (workstation_minimal_desktop_integrity_enabled | bool)
   block:
     - name: Check for a previously managed display integrity timer
       ansible.builtin.stat:

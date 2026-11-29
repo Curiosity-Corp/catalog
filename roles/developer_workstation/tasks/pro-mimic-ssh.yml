@@ -14,7 +14,7 @@
 #
 # Workstation-safe by construction: port 22 is untouched, no AllowUsers /
 # AllowGroups restriction is introduced, and key-only access keeps working.
-# The opt-in escape hatch is pro_mimic_ssh_password_auth=true, which removes
+# The opt-in escape hatch is workstation_pro_mimic_ssh_password_auth=true, which removes
 # this drop-in and restores distro sshd defaults.
 #
 # Ordering: sshd keeps the FIRST value it reads for each keyword, and
@@ -47,7 +47,7 @@
       X11Forwarding no
   when:
     - _pro_mimic_sshd_binary.stat.exists
-    - not (pro_mimic_ssh_password_auth | default(false) | bool)
+    - not (workstation_pro_mimic_ssh_password_auth | default(false) | bool)
   notify:
     - Validate sshd configuration
     - Reload sshd
@@ -67,7 +67,7 @@
     state: absent
   when:
     - _pro_mimic_sshd_binary.stat.exists
-    - pro_mimic_ssh_password_auth | default(false) | bool
+    - workstation_pro_mimic_ssh_password_auth | default(false) | bool
   notify:
     - Validate sshd configuration
     - Reload sshd
@@ -80,7 +80,7 @@
   check_mode: false
   when:
     - _pro_mimic_sshd_binary.stat.exists
-    - not (pro_mimic_ssh_password_auth | default(false) | bool)
+    - not (workstation_pro_mimic_ssh_password_auth | default(false) | bool)
 
 - name: Assert password and keyboard-interactive SSH login are off
   ansible.builtin.assert:
@@ -94,4 +94,4 @@
     quiet: true
   when:
     - _pro_mimic_sshd_binary.stat.exists
-    - not (pro_mimic_ssh_password_auth | default(false) | bool)
+    - not (workstation_pro_mimic_ssh_password_auth | default(false) | bool)

@@ -30,19 +30,19 @@
 - name: Validate catalog integrity policy
   ansible.builtin.assert:
     that:
-      - catalog_integrity_mode in ['off', 'warn', 'enforce']
+      - workstation_catalog_integrity_mode in ['off', 'warn', 'enforce']
       - >-
-        catalog_integrity_mode != 'enforce' or
-        (catalog_signing_key_fingerprint | default('') | trim | length == 40)
+        workstation_catalog_integrity_mode != 'enforce' or
+        (workstation_catalog_signing_key_fingerprint | default('') | trim | length == 40)
     fail_msg: >-
-      catalog_integrity_mode must be off, warn, or enforce. Enforce also
-      requires the 40-character trusted catalog_signing_key_fingerprint.
+      workstation_catalog_integrity_mode must be off, warn, or enforce. Enforce also
+      requires the 40-character trusted workstation_catalog_signing_key_fingerprint.
 
 - name: Validate every latest-release source has an application contract
   ansible.builtin.assert:
     that:
-      - latest_github_repositories.keys() | difference(latest_release_contracts.keys()) | length == 0
-      - latest_release_contracts.keys() | difference(latest_github_repositories.keys()) | length == 0
+      - workstation_latest_github_repositories.keys() | difference(workstation_latest_release_contracts.keys()) | length == 0
+      - workstation_latest_release_contracts.keys() | difference(workstation_latest_github_repositories.keys()) | length == 0
     fail_msg: >-
       Every API-backed upstream release must have exactly one application
       contract describing its installer, verification method, and healthcheck.
@@ -50,7 +50,7 @@
 - name: Build the universal workstation application contract
   ansible.builtin.set_fact:
     workstation_all_application_contracts: >-
-      {{ latest_release_contracts | combine(workstation_application_contracts | default({})) }}
+      {{ workstation_latest_release_contracts | combine(workstation_application_contracts | default({})) }}
 
 - name: Validate every workstation application contract
   ansible.builtin.assert:
@@ -123,7 +123,7 @@
     argv:
       - git
       - -C
-      - "{{ ansible_pull_dir }}"
+      - "{{ workstation_ansible_pull_dir }}"
       - rev-parse
       - --verify
       - HEAD
@@ -142,7 +142,7 @@
     argv:
       - git
       - -C
-      - "{{ ansible_pull_dir }}"
+      - "{{ workstation_ansible_pull_dir }}"
       - verify-commit
       - --raw
       - HEAD
@@ -150,21 +150,21 @@
   changed_when: false
   failed_when:
     - >-
-      catalog_integrity_mode == 'enforce' and
+      workstation_catalog_integrity_mode == 'enforce' and
       (_workstation_catalog_signature.rc != 0 or
-       (catalog_signing_key_fingerprint | default('') | trim | upper) not in
+       (workstation_catalog_signing_key_fingerprint | default('') | trim | upper) not in
        (((_workstation_catalog_signature.stdout | default('')) ~ '\n' ~
          (_workstation_catalog_signature.stderr | default(''))) | upper))
   when:
     - workstation_catalog_commit != 'unresolved'
-    - catalog_integrity_mode in ['warn', 'enforce']
+    - workstation_catalog_integrity_mode in ['warn', 'enforce']
 
 - name: Record catalog signature verification result
   ansible.builtin.set_fact:
     workstation_catalog_commit_verified: >-
       {{ (_workstation_catalog_signature.rc | default(1)) == 0 and
-         ((catalog_signing_key_fingerprint | default('') | trim | length == 0) or
-          (catalog_signing_key_fingerprint | trim | upper) in
+         ((workstation_catalog_signing_key_fingerprint | default('') | trim | length == 0) or
+          (workstation_catalog_signing_key_fingerprint | trim | upper) in
           (((_workstation_catalog_signature.stdout | default('')) ~ '\n' ~
             (_workstation_catalog_signature.stderr | default(''))) | upper)) }}
   when: _workstation_catalog_signature is defined
@@ -181,10 +181,10 @@
   ansible.builtin.debug:
     msg: >-
       Catalog commit {{ workstation_catalog_commit }} is not cryptographically
-      verified. Set catalog_integrity_mode=enforce after the trusted signing key
+      verified. Set workstation_catalog_integrity_mode=enforce after the trusted signing key
       is provisioned on workstations.
   when:
-    - catalog_integrity_mode == 'warn'
+    - workstation_catalog_integrity_mode == 'warn'
     - not workstation_catalog_commit_verified
 
 - name: Check managed paths before the update transaction

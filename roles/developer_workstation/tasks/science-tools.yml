@@ -2,8 +2,8 @@
 # =============================================================================
 # Scientific Python & Data Science Tools
 # =============================================================================
-# Installs the scientific stack (science_python_packages) into a dedicated
-# virtual environment, science_python_venv (default /opt/science-venv), so the
+# Installs the scientific stack (workstation_science_python_packages) into a dedicated
+# virtual environment, workstation_science_python_venv (default /opt/science-venv), so the
 # tools are available from:
 # - terminal workflows (venv bin is on PATH via /etc/profile.d)
 # - notebooks (JupyterLab kernel registered as "Python 3 (Science)")
@@ -23,20 +23,20 @@
     mode: "0644"
     content: |
       # Added by developer-workstation role — science-tools
-      if [ -d {{ science_python_venv }}/bin ]; then
-        export PATH="{{ science_python_venv }}/bin:$PATH"
+      if [ -d {{ workstation_science_python_venv }}/bin ]; then
+        export PATH="{{ workstation_science_python_venv }}/bin:$PATH"
       fi
 
 - name: Symlink jupyter into /usr/local/bin for non-login shells
   ansible.builtin.file:
-    src: "{{ science_python_venv }}/bin/jupyter"
+    src: "{{ workstation_science_python_venv }}/bin/jupyter"
     dest: /usr/local/bin/jupyter
     state: link
     force: true
 
 - name: Symlink ipython into /usr/local/bin for non-login shells
   ansible.builtin.file:
-    src: "{{ science_python_venv }}/bin/ipython"
+    src: "{{ workstation_science_python_venv }}/bin/ipython"
     dest: /usr/local/bin/ipython
     state: link
     force: true
@@ -44,7 +44,7 @@
 - name: Register venv Python as a Jupyter kernel
   ansible.builtin.command:
     argv:
-      - "{{ science_python_venv }}/bin/python"
+      - "{{ workstation_science_python_venv }}/bin/python"
       - -m
       - ipykernel
       - install
@@ -60,7 +60,7 @@
 - name: Show outdated pip packages in science-venv
   ansible.builtin.command:
     argv:
-      - "{{ science_python_venv }}/bin/pip"
+      - "{{ workstation_science_python_venv }}/bin/pip"
       - list
       - --outdated
       - --format=columns
@@ -71,6 +71,6 @@
 - name: Report outdated pip packages
   ansible.builtin.debug:
     msg: |
-      Outdated pip packages in {{ science_python_venv }}:
+      Outdated pip packages in {{ workstation_science_python_venv }}:
       {{ pip_outdated.stdout_lines | default([]) | join('\n') }}
   when: pip_outdated.stdout_lines | default([]) | length > 1

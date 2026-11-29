@@ -2,7 +2,7 @@
 # =============================================================================
 # Minimal Desktop — Display scale (X resources)
 # =============================================================================
-# Included once per item of dev_users with loop_var dw_user. At a scale above 1
+# Included once per item of workstation_dev_users with loop_var dw_user. At a scale above 1
 # (the hardware profile's display_scale) it renders ~/.Xresources so fonts and
 # cursors scale with the panel; tasks/minimal-desktop-tint2.yml scales the tint2
 # panel. At 1 nothing is written, so an existing hand-made ~/.Xresources stays.
@@ -17,13 +17,13 @@
 - name: Validate the display scale
   ansible.builtin.assert:
     that:
-      - minimal_desktop_display_scale | string is match('^[0-9]+([.][0-9]+)?$')
-      - minimal_desktop_display_scale | float >= 1
-      - minimal_desktop_display_scale | float <= 4
-      - (minimal_desktop_display_scale | float * 4) == (minimal_desktop_display_scale | float * 4) | round
+      - workstation_minimal_desktop_display_scale | string is match('^[0-9]+([.][0-9]+)?$')
+      - workstation_minimal_desktop_display_scale | float >= 1
+      - workstation_minimal_desktop_display_scale | float <= 4
+      - (workstation_minimal_desktop_display_scale | float * 4) == (workstation_minimal_desktop_display_scale | float * 4) | round
     fail_msg: >-
-      minimal_desktop_display_scale (hardware profile key display_scale) is
-      '{{ minimal_desktop_display_scale }}'; it must be a number from 1 to 4 in
+      workstation_minimal_desktop_display_scale (hardware profile key display_scale) is
+      '{{ workstation_minimal_desktop_display_scale }}'; it must be a number from 1 to 4 in
       steps of 0.25 (for example 1, 1.5, 2 or 2.25).
 
 - name: Render X resources for the display scale
@@ -33,12 +33,12 @@
     group: "{{ dw_user.name }}"
     mode: "0644"
     content: |
-      ! Managed by Ansible: {{ '%g' | format(minimal_desktop_display_scale | float) }}x UI scale (hardware profile display_scale).
-      Xft.dpi: {{ (96 * (minimal_desktop_display_scale | float)) | round | int }}
-      Xcursor.size: {{ (24 * (minimal_desktop_display_scale | float)) | round | int }}
+      ! Managed by Ansible: {{ '%g' | format(workstation_minimal_desktop_display_scale | float) }}x UI scale (hardware profile display_scale).
+      Xft.dpi: {{ (96 * (workstation_minimal_desktop_display_scale | float)) | round | int }}
+      Xcursor.size: {{ (24 * (workstation_minimal_desktop_display_scale | float)) | round | int }}
       Xft.antialias: 1
       Xft.hinting: 1
       Xft.hintstyle: hintslight
       Xft.rgba: none
       Xft.lcdfilter: lcddefault
-  when: minimal_desktop_display_scale | float > 1
+  when: workstation_minimal_desktop_display_scale | float > 1

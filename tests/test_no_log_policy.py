@@ -44,19 +44,19 @@ UNPRINTED_KEYS = {
 }
 
 ALLOWED = {
-    ("roles/developer_workstation/tasks/fleetd.yml", "fleetd_enroll_secret_env_file"):
+    ("roles/developer_workstation/tasks/fleetd.yml", "workstation_fleetd_enroll_secret_env_file"):
         "path to the root-only enroll secret file; the value is checked with grep on the host and never read into the play",
     ("roles/developer_workstation/tasks/user-git-timer-entry.yml", "credentials_file"):
         "path to a root-only git-credential-store file; only the path reaches git's environment",
-    ("roles/developer_workstation/tasks/ansible-pull-timer.yml", "ansible_pull_credentials_file"):
+    ("roles/developer_workstation/tasks/ansible-pull-timer.yml", "workstation_ansible_pull_credentials_file"):
         "path to the root-only git-credential-store file the site bootstrap writes; the role stats it and the wrapper hands only the path to a get-only git helper, never reading its content into the play",
     ("roles/developer_workstation/tasks/user-git-timer-entry.yml", "credential"):
         "the literal git config key credential.helper, not a value",
     ("roles/developer_workstation/tasks/workspace-helpers.yml", "credential"):
         "the literal git config key credential.https://<host>.helper, not a value; the helper fetches tokens at git request time, never in the play",
-    ("roles/developer_workstation/tasks/samsung-tv-cli.yml", "samsung_tv_key_vault_secret"):
+    ("roles/developer_workstation/tasks/samsung-tv-cli.yml", "workstation_samsung_tv_key_vault_secret"):
         "the Azure Key Vault secret's name; the token is fetched by the user's CLI at run time, never by the role",
-    ("roles/developer_workstation/tasks/pro-mimic-pull-status.yml", "pro_mimic_ssh_password_auth"):
+    ("roles/developer_workstation/tasks/pro-mimic-pull-status.yml", "workstation_pro_mimic_ssh_password_auth"):
         "boolean flag for sshd PasswordAuthentication, not a password",
     ("roles/developer_workstation/tasks/pro-mimic-pull-status.yml", "ssh_password_auth"):
         "status record field mirroring the boolean flag above",
@@ -169,5 +169,5 @@ def test_the_rule_catches_a_secret_without_no_log():
     assert [n for n in _references(_printed_parts(task)) if SECRET_NAME.search(n)] == ["vendor_api_token"]
     assert next(_tasks([{"block": [task], "no_log": True}]))[1] is True
     assert next(_tasks([task]))[1] is False
-    guarded = {"ansible.builtin.assert": {"that": ["wifi_psk | length >= 8"], "fail_msg": "too short"}}
+    guarded = {"ansible.builtin.assert": {"that": ["workstation_wifi_psk | length >= 8"], "fail_msg": "too short"}}
     assert not _references(_printed_parts(guarded))

@@ -35,12 +35,12 @@
     group: root
     mode: "0755"
   loop:
-    - "{{ apt_keyring_staging_dir }}"
+    - "{{ workstation_apt_keyring_staging_dir }}"
     - "{{ apt_keyring_dest | dirname }}"
 
 - name: Look for the APT keyring staging directory (check mode) for {{ apt_keyring_name }}
   ansible.builtin.stat:
-    path: "{{ apt_keyring_staging_dir }}"
+    path: "{{ workstation_apt_keyring_staging_dir }}"
   register: _apt_keyring_staging
   when: ansible_check_mode
 
@@ -49,7 +49,7 @@
     msg: >-
       Would download {{ apt_keyring_url }} and install it as
       {{ apt_keyring_dest }}; the key itself is not previewed because
-      {{ apt_keyring_staging_dir }} does not exist until the first real apply
+      {{ workstation_apt_keyring_staging_dir }} does not exist until the first real apply
   changed_when: true
   when:
     - ansible_check_mode
@@ -61,7 +61,7 @@
     - name: Download vendor APT signing key for {{ apt_keyring_name }}
       ansible.builtin.get_url:
         url: "{{ apt_keyring_url }}"
-        dest: "{{ apt_keyring_staging_dir }}/{{ apt_keyring_name }}.download"
+        dest: "{{ workstation_apt_keyring_staging_dir }}/{{ apt_keyring_name }}.download"
         mode: "0644"
         force: true
         timeout: 30
@@ -78,7 +78,7 @@
           - --text
           - --fixed-strings
           - "--regexp=-----BEGIN PGP PUBLIC KEY BLOCK-----"
-          - "{{ apt_keyring_staging_dir }}/{{ apt_keyring_name }}.download"
+          - "{{ workstation_apt_keyring_staging_dir }}/{{ apt_keyring_name }}.download"
       register: _apt_keyring_armor
       changed_when: false
       failed_when: _apt_keyring_armor.rc not in [0, 1]
@@ -99,8 +99,8 @@
           - --yes
           - --dearmor
           - --output
-          - "{{ apt_keyring_staging_dir }}/{{ apt_keyring_name }}.keyring"
-          - "{{ apt_keyring_staging_dir }}/{{ apt_keyring_name }}.download"
+          - "{{ workstation_apt_keyring_staging_dir }}/{{ apt_keyring_name }}.keyring"
+          - "{{ workstation_apt_keyring_staging_dir }}/{{ apt_keyring_name }}.download"
       changed_when: false
       when:
         - not apt_keyring_dest.endswith('.asc')
@@ -109,7 +109,7 @@
     - name: Select the keyring content to install for {{ apt_keyring_name }}
       ansible.builtin.set_fact:
         _apt_keyring_candidate: >-
-          {{ apt_keyring_staging_dir }}/{{ apt_keyring_name }}.{{
+          {{ workstation_apt_keyring_staging_dir }}/{{ apt_keyring_name }}.{{
             'keyring' if (not apt_keyring_dest.endswith('.asc') and _apt_keyring_armor.rc == 0)
             else 'download'
           }}

@@ -46,9 +46,9 @@ def manifest(**overrides) -> dict:
         "catalog_commit": "0123456789abcdef0123456789abcdef01234567",
         "catalog_commit_verified": True,
         "catalog_signer_fingerprint": "AAAABBBBCCCCDDDDEEEEFFFF0000111122223333",
-        "catalog_integrity_mode": "enforce",
+        "workstation_catalog_integrity_mode": "enforce",
         "catalog_trusted_fingerprint": "AAAABBBBCCCCDDDDEEEEFFFF0000111122223333",
-        "application_contracts": {"sunshine": {"installer": "github-deb", "enabled_when": "sunshine_enabled"}},
+        "application_contracts": {"sunshine": {"installer": "github-deb", "enabled_when": "workstation_sunshine_enabled"}},
         "upstream_releases": {
             "lazygit": {"repository": "jesseduffield/lazygit", "tag_name": "v0.50.0", "assets": ["a.tar.gz"]},
             "deno": {"repository": "denoland/deno", "tag_name": "v2.4.0", "assets": []},
@@ -121,9 +121,9 @@ def test_held_run_lists_what_it_is_waiting_for() -> None:
 
 
 def test_unsigned_catalog_commit_is_flagged_by_mode() -> None:
-    warn = MOD.summarize(manifest(catalog_commit_verified=False, catalog_integrity_mode="warn"))
-    enforce = MOD.summarize(manifest(catalog_commit_verified=False, catalog_integrity_mode="enforce"))
-    off = MOD.summarize(manifest(catalog_commit_verified=False, catalog_integrity_mode="off"))
+    warn = MOD.summarize(manifest(catalog_commit_verified=False, workstation_catalog_integrity_mode="warn"))
+    enforce = MOD.summarize(manifest(catalog_commit_verified=False, workstation_catalog_integrity_mode="enforce"))
+    off = MOD.summarize(manifest(catalog_commit_verified=False, workstation_catalog_integrity_mode="off"))
     assert any("not verified" in item for item in warn["needs_attention"])
     assert any("not signed by the trusted key" in item for item in enforce["needs_attention"])
     assert off["needs_attention"] == []
@@ -328,16 +328,16 @@ def test_skipped_integration_task_runs_as_written(tmp_path: Path) -> None:
             "connection": "local",
             "gather_facts": False,
             "vars": {
-                "latest_release_contracts": {
-                    "sunshine": {"enabled_when": "sunshine_enabled"},
-                    "litra": {"enabled_when": "litra_cli_enabled"},
-                    "aws": {"enabled_when": "cloud_clis_enabled"},
+                "workstation_latest_release_contracts": {
+                    "sunshine": {"enabled_when": "workstation_sunshine_enabled"},
+                    "litra": {"enabled_when": "workstation_litra_cli_enabled"},
+                    "aws": {"enabled_when": "workstation_cloud_clis_enabled"},
                     "undefined_flag": {"enabled_when": "flag_nobody_defined"},
                     "always": {},
                 },
-                "sunshine_enabled": False,
-                "litra_cli_enabled": "false",
-                "cloud_clis_enabled": True,
+                "workstation_sunshine_enabled": False,
+                "workstation_litra_cli_enabled": "false",
+                "workstation_cloud_clis_enabled": True,
             },
             "tasks": [
                 task,

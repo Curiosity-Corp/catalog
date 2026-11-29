@@ -11,34 +11,34 @@
 
 - name: Guard the optional Rust environment in the workspace login profile
   ansible.builtin.lineinfile:
-    path: "{{ dev_user_home }}/.profile"
+    path: "{{ workstation_dev_user_home }}/.profile"
     regexp: '^\s*\.\s+"\$HOME/\.cargo/env"\s*$'
     line: '[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"'
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0644"
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
 
 - name: Check catalog-managed npm launcher targets
   ansible.builtin.stat:
-    path: "{{ npm_global_prefix }}/lib/node_modules/{{ item.package }}/{{ item.relative_path }}"
+    path: "{{ workstation_npm_global_prefix }}/lib/node_modules/{{ item.package }}/{{ item.relative_path }}"
     follow: true
   become: true
-  become_user: "{{ dev_user }}"
-  loop: "{{ npm_global_command_links + ai_assistant_command_links }}"
+  become_user: "{{ workstation_dev_user }}"
+  loop: "{{ workstation_npm_global_command_links + workstation_ai_assistant_command_links }}"
   loop_control:
     label: "{{ item.command }}"
   register: _workspace_npm_launcher_targets
 
 - name: Repair catalog-managed npm launchers
   ansible.builtin.file:
-    src: "{{ npm_global_prefix }}/lib/node_modules/{{ item.item.package }}/{{ item.item.relative_path }}"
-    dest: "{{ npm_global_prefix }}/bin/{{ item.item.command }}"
+    src: "{{ workstation_npm_global_prefix }}/lib/node_modules/{{ item.item.package }}/{{ item.item.relative_path }}"
+    dest: "{{ workstation_npm_global_prefix }}/bin/{{ item.item.command }}"
     state: link
     force: true
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   loop: "{{ _workspace_npm_launcher_targets.results }}"
   loop_control:
     label: "{{ item.item.command }}"

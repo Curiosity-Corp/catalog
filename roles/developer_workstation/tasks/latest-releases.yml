@@ -10,7 +10,7 @@
 - name: Resolve an available GitHub API token without exposing it in task output
   ansible.builtin.set_fact:
     _github_api_token: >-
-      {{ github_api_token | default('', true) | trim
+      {{ workstation_github_api_token | default('', true) | trim
          or lookup('ansible.builtin.env', 'GITHUB_TOKEN') | trim
          or lookup('ansible.builtin.env', 'GH_TOKEN') | trim }}
   no_log: true
@@ -24,9 +24,9 @@
       - --hostname
       - github.com
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
   register: _github_cli_token
   changed_when: false
   failed_when: false
@@ -40,7 +40,7 @@
          or (_github_cli_token.stdout | default('') | trim) }}
   no_log: true
 
-# Opt-in for slow or metered links (latest_release_skip_disabled_sources, see
+# Opt-in for slow or metered links (workstation_latest_release_skip_disabled_sources, see
 # docs/low-bandwidth-and-offline.md): do not call the release API for a source
 # whose application contract names a feature flag (`enabled_when`) that is false
 # on this host. Same rule as update-health.yml. Off by default, so every source
@@ -48,18 +48,18 @@
 - name: Find release sources whose feature flag is off
   ansible.builtin.set_fact:
     _latest_release_sources_off: "{{ _latest_release_sources_off | default([]) + [item.key] }}"
-  loop: "{{ latest_release_contracts | default({}) | dict2items }}"
+  loop: "{{ workstation_latest_release_contracts | default({}) | dict2items }}"
   loop_control:
     label: "{{ item.key }}"
   when:
-    - latest_release_skip_disabled_sources | default(false) | bool
+    - workstation_latest_release_skip_disabled_sources | default(false) | bool
     - item.value.enabled_when is defined
     - not (lookup('vars', item.value.enabled_when, default=true) | bool)
 
 - name: Select the release sources to query
   ansible.builtin.set_fact:
     _latest_release_sources: >-
-      {{ latest_github_repositories | dict2items
+      {{ workstation_latest_github_repositories | dict2items
          | rejectattr('key', 'in', _latest_release_sources_off | default([]))
          | list | items2dict }}
 
@@ -80,12 +80,12 @@
       }}
     return_content: true
     status_code: [200]
-  # Monorepo sources (see latest_github_release_tag_prefixes) are resolved from
+  # Monorepo sources (see workstation_latest_github_release_tag_prefixes) are resolved from
   # the release list below: /releases/latest returns whichever component
   # shipped last, not necessarily the one this workstation installs.
   loop: >-
     {{ _latest_release_sources | dict2items
-       | rejectattr('key', 'in', latest_github_release_tag_prefixes | default({}) | list)
+       | rejectattr('key', 'in', workstation_latest_github_release_tag_prefixes | default({}) | list)
        | list }}
   loop_control:
     label: "{{ item.key }} ({{ item.value }})"
@@ -183,7 +183,7 @@
 
 # bitwarden/clients publishes desktop-v*, cli-v*, browser-v* and web-v* releases
 # from one repository, so /releases/latest can be any of them. Sources named in
-# latest_github_release_tag_prefixes are resolved from the release list instead:
+# workstation_latest_github_release_tag_prefixes are resolved from the release list instead:
 # the newest published release (not a draft, not a prerelease) whose tag starts
 # with the configured prefix and that carries assets. A page of 50 covers many
 # months of interleaved component releases.
@@ -206,7 +206,7 @@
     status_code: [200]
   loop: >-
     {{ _latest_release_sources | dict2items
-       | selectattr('key', 'in', latest_github_release_tag_prefixes | default({}) | list)
+       | selectattr('key', 'in', workstation_latest_github_release_tag_prefixes | default({}) | list)
        | list }}
   loop_control:
     label: "{{ item.key }} ({{ item.value }})"
@@ -225,7 +225,7 @@
       {{ latest_github_releases | default({}) |
          combine({item.item.key: (_tagged_release_candidates | first)}) }}
   vars:
-    _tagged_release_prefix: "{{ latest_github_release_tag_prefixes[item.item.key] }}"
+    _tagged_release_prefix: "{{ workstation_latest_github_release_tag_prefixes[item.item.key] }}"
     _tagged_release_candidates: >-
       {{
         item.json | default([])
@@ -280,7 +280,7 @@
     latest_github_release_summary: >-
       {{ latest_github_release_summary | default({}) | combine({
         item.key: {
-          'repository': latest_github_repositories[item.key],
+          'repository': workstation_latest_github_repositories[item.key],
           'tag_name': item.value.tag_name,
           'name': item.value.name | default(item.value.tag_name),
           'published_at': item.value.published_at | default(''),

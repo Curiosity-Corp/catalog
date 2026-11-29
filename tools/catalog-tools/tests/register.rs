@@ -23,13 +23,13 @@ collections:
 const DEFAULTS: &str = "---
 tool_url: https://example.org/tool-{{ tool_release }}.tar.gz
 tool_release: '1.2.3'
-apt_vendor_repos:
+workstation_apt_vendor_repos:
   vendor:
     ubuntu:
       uri: https://apt.example.org/ubuntu
     debian:
       uri: https://apt.example.org/debian
-latest_github_repositories:
+workstation_latest_github_repositories:
   thing: example/thing
 ";
 

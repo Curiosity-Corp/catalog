@@ -17,8 +17,8 @@ ROLE = ROOT / "roles/developer_workstation"
 TASKS = ROLE / "tasks"
 FILES = ROLE / "files/minimal-desktop"
 
-# Task files that run once per item of dev_users. They must address the account
-# only through dw_user: ansible-pull passes dev_user as an extra var, which beats
+# Task files that run once per item of workstation_dev_users. They must address the account
+# only through dw_user: ansible-pull passes workstation_dev_user as an extra var, which beats
 # every other precedence level and would collapse every iteration onto it.
 PER_USER_FILES = (
     "user-preflight.yml",
@@ -60,8 +60,8 @@ def _includes(tasks: list[dict]) -> dict[str, dict]:
 
 def test_dev_users_defaults_to_the_primary_account() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["dev_users"] == [
-        {"name": "{{ dev_user }}", "home": "{{ dev_user_home }}"}
+    assert defaults["workstation_dev_users"] == [
+        {"name": "{{ workstation_dev_user }}", "home": "{{ workstation_dev_user_home }}"}
     ]
     assert defaults["workstation_user_linger"] == []
 
@@ -69,7 +69,7 @@ def test_dev_users_defaults_to_the_primary_account() -> None:
 def test_per_user_files_never_reference_the_primary_account() -> None:
     for name in PER_USER_FILES:
         text = (TASKS / name).read_text()
-        assert not PRIMARY_USER_REFERENCE.search(text), f"{name} references dev_user"
+        assert not PRIMARY_USER_REFERENCE.search(text), f"{name} references workstation_dev_user"
         assert "dw_user" in text, f"{name} does not use dw_user"
 
 
@@ -79,13 +79,13 @@ def test_per_user_files_are_looped_over_dev_users_with_dw_user() -> None:
         included.update(_includes(_tasks(caller)))
     for name in PER_USER_FILES:
         task = included[name]
-        assert task["loop"] == "{{ dev_users }}", name
+        assert task["loop"] == "{{ workstation_dev_users }}", name
         assert task["loop_control"]["loop_var"] == "dw_user", name
 
 
 def test_dev_users_does_not_restrict_account_name_format() -> None:
     # Directory-backed accounts (for example first.last or user@domain) are valid
-    # primary accounts on hosts that never set dev_users.
+    # primary accounts on hosts that never set workstation_dev_users.
     validate = _named(_tasks("main.yml"), "Validate the managed user list")
     assert not any("match" in check for check in validate["ansible.builtin.assert"]["that"]
                    if "attribute='name'" in check)
@@ -93,7 +93,7 @@ def test_dev_users_does_not_restrict_account_name_format() -> None:
 
 def test_primary_account_must_be_listed_in_dev_users() -> None:
     validate = _named(_tasks("main.yml"), "Validate the managed user list")
-    assert "dev_user in (dev_users | map(attribute='name') | list)" in validate[
+    assert "workstation_dev_user in (workstation_dev_users | map(attribute='name') | list)" in validate[
         "ansible.builtin.assert"
     ]["that"]
 
@@ -110,14 +110,14 @@ def test_linger_is_opt_in_and_idempotent() -> None:
 
 def test_lightdm_greeter_vt_wrapper_and_service() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["minimal_desktop_greeter"] == "gtk"
-    assert defaults["minimal_desktop_lightdm_minimum_vt"] == 8
-    assert defaults["minimal_desktop_lightdm_vtswitch_wrapper"] is False
-    assert defaults["minimal_desktop_lightdm_remove_dropins"] == []
+    assert defaults["workstation_minimal_desktop_greeter"] == "gtk"
+    assert defaults["workstation_minimal_desktop_lightdm_minimum_vt"] == 8
+    assert defaults["workstation_minimal_desktop_lightdm_vtswitch_wrapper"] is False
+    assert defaults["workstation_minimal_desktop_lightdm_remove_dropins"] == []
 
     tasks = _tasks("minimal-desktop-lightdm.yml")
     assert _named(tasks, "Configure LightDM GTK greeter")["when"] == (
-        "minimal_desktop_greeter_effective == 'gtk'"
+        "workstation_minimal_desktop_greeter_effective == 'gtk'"
     )
     slick = _named(tasks, "Configure LightDM slick greeter")
     assert slick["ansible.builtin.copy"]["dest"] == "/etc/lightdm/slick-greeter.conf"
@@ -127,7 +127,7 @@ def test_lightdm_greeter_vt_wrapper_and_service() -> None:
     assert "user-session=openbox" in _named(tasks, "Openbox session")[
         "ansible.builtin.copy"
     ]["content"]
-    assert "minimum-vt={{ minimal_desktop_lightdm_minimum_vt | int }}" in _named(
+    assert "minimum-vt={{ workstation_minimal_desktop_lightdm_minimum_vt | int }}" in _named(
         tasks, "VT, leaving lower VTs"
     )["ansible.builtin.copy"]["content"]
     assert "xserver-command=/usr/local/bin/lightdm-xserver-wrapper -core" in _named(
@@ -150,19 +150,19 @@ def test_lightdm_greeter_vt_wrapper_and_service() -> None:
 def test_deskmeet_greeter_is_gtk_even_when_local_vars_ask_for_slick() -> None:
     """catalog#122: slick-greeter at 8K crashes Xorg on deskmeet1; the profile must win."""
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["hardware_profiles"]["deskmeet-b760"]["greeter"] == "gtk"
+    assert defaults["workstation_hardware_profiles"]["deskmeet-b760"]["greeter"] == "gtk"
     env = jinja2.Environment(undefined=jinja2.StrictUndefined)
-    expr = env.from_string(defaults["minimal_desktop_greeter_effective"])
+    expr = env.from_string(defaults["workstation_minimal_desktop_greeter_effective"])
     for profile, local, want in (("deskmeet-b760", "slick", "gtk"), ("other", "slick", "slick")):
         ctx = {
-            "hardware_profiles": defaults["hardware_profiles"],
-            "hardware_profile": profile,
-            "minimal_desktop_greeter": local,
+            "workstation_hardware_profiles": defaults["workstation_hardware_profiles"],
+            "workstation_hardware_profile": profile,
+            "workstation_minimal_desktop_greeter": local,
         }
         assert expr.render(**ctx) == want
     tasks = _tasks("minimal-desktop-lightdm.yml")
     text = (TASKS / "minimal-desktop-lightdm.yml").read_text()
-    assert "minimal_desktop_greeter ==" not in text
+    assert "workstation_minimal_desktop_greeter ==" not in text
     assert "greeter_effective" in _named(tasks, "Select the LightDM greeter")["ansible.builtin.copy"]["content"]
 
 
@@ -173,17 +173,17 @@ def test_deskmeet_modesetting_runs_with_glamor() -> None:
     corrupted RAM in the Xorg binary, so the profile now asks for glamor.
     """
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["hardware_profiles"]["deskmeet-b760"]["xorg_accel_method"] == "glamor"
-    assert not any("xorg_accel_method" in p for n, p in defaults["hardware_profiles"].items() if n != "deskmeet-b760")
+    assert defaults["workstation_hardware_profiles"]["deskmeet-b760"]["xorg_accel_method"] == "glamor"
+    assert not any("xorg_accel_method" in p for n, p in defaults["workstation_hardware_profiles"].items() if n != "deskmeet-b760")
     env = jinja2.Environment(undefined=jinja2.StrictUndefined)
-    expr = env.from_string(defaults["minimal_desktop_xorg_accel_method"])
+    expr = env.from_string(defaults["workstation_minimal_desktop_xorg_accel_method"])
     for profile, want in (("deskmeet-b760", "glamor"), ("other", "")):
-        ctx = {"hardware_profiles": defaults["hardware_profiles"], "hardware_profile": profile}
+        ctx = {"workstation_hardware_profiles": defaults["workstation_hardware_profiles"], "workstation_hardware_profile": profile}
         assert expr.render(**ctx) == want
     tasks = _tasks("minimal-desktop-lightdm.yml")
     task = _named(tasks, "Set the modesetting driver's acceleration method")["ansible.builtin.copy"]
     assert task["dest"] == "/etc/X11/xorg.conf.d/20-curiosity-modesetting-accel.conf"
-    rendered = env.from_string(task["content"]).render(minimal_desktop_xorg_accel_method="glamor")
+    rendered = env.from_string(task["content"]).render(workstation_minimal_desktop_xorg_accel_method="glamor")
     assert 'Option "AccelMethod" "glamor"' in rendered and 'Driver "modesetting"' in rendered
     assert "Managed by Ansible" in rendered
     removal = _named(tasks, "Remove the modesetting acceleration override")["ansible.builtin.file"]
@@ -193,16 +193,16 @@ def test_deskmeet_modesetting_runs_with_glamor() -> None:
 def test_deskmeet_x_does_not_auto_add_the_igpu() -> None:
     """catalog#122: X must not drive the display-less iGPU as a second GPU."""
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["hardware_profiles"]["deskmeet-b760"]["xorg_auto_add_gpu"] is False
+    assert defaults["workstation_hardware_profiles"]["deskmeet-b760"]["xorg_auto_add_gpu"] is False
     env = jinja2.Environment(undefined=jinja2.StrictUndefined)
     env.filters["bool"] = lambda value: str(value).lower() in ("true", "1", "yes")
-    expr = env.from_string(defaults["minimal_desktop_xorg_auto_add_gpu"])
+    expr = env.from_string(defaults["workstation_minimal_desktop_xorg_auto_add_gpu"])
     for profile, want in (("deskmeet-b760", "False"), ("other", "")):
-        ctx = {"hardware_profiles": defaults["hardware_profiles"], "hardware_profile": profile}
+        ctx = {"workstation_hardware_profiles": defaults["workstation_hardware_profiles"], "workstation_hardware_profile": profile}
         assert expr.render(**ctx) == want
     tasks = _tasks("minimal-desktop-lightdm.yml")
     task = _named(tasks, "Set the X server AutoAddGPU flag")["ansible.builtin.copy"]
-    rendered = env.from_string(task["content"]).render(minimal_desktop_xorg_auto_add_gpu=False)
+    rendered = env.from_string(task["content"]).render(workstation_minimal_desktop_xorg_auto_add_gpu=False)
     assert 'Option "AutoAddGPU" "false"' in rendered and "Managed by Ansible" in rendered
     removal = _named(tasks, "Remove the AutoAddGPU override")["ansible.builtin.file"]
     assert removal["state"] == "absent" and removal["path"] == task["dest"]
@@ -211,12 +211,12 @@ def test_deskmeet_x_does_not_auto_add_the_igpu() -> None:
 def test_deskmeet_dp3_starts_at_4k_in_x() -> None:
     """catalog#122 experiment: no 7680x4320 first paint while DP-4 8K60 is down."""
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["hardware_profiles"]["deskmeet-b760"]["xorg_preferred_modes"] == {"DP-3": "3840x2160"}
-    assert not any("xorg_preferred_modes" in p for n, p in defaults["hardware_profiles"].items() if n != "deskmeet-b760")
+    assert defaults["workstation_hardware_profiles"]["deskmeet-b760"]["xorg_preferred_modes"] == {"DP-3": "3840x2160"}
+    assert not any("xorg_preferred_modes" in p for n, p in defaults["workstation_hardware_profiles"].items() if n != "deskmeet-b760")
     env = jinja2.Environment(undefined=jinja2.StrictUndefined, trim_blocks=True, lstrip_blocks=True)
     tasks = _tasks("minimal-desktop-lightdm.yml")
     task = _named(tasks, "Set the connectors' preferred X modes")["ansible.builtin.copy"]
-    rendered = env.from_string(task["content"]).render(minimal_desktop_xorg_preferred_modes={"DP-3": "3840x2160"})
+    rendered = env.from_string(task["content"]).render(workstation_minimal_desktop_xorg_preferred_modes={"DP-3": "3840x2160"})
     assert 'Identifier "DP-3"' in rendered and 'Option "PreferredMode" "3840x2160"' in rendered
     assert "Managed by Ansible" in rendered
     removal = _named(tasks, "Remove the preferred-mode override")["ansible.builtin.file"]
@@ -226,9 +226,9 @@ def test_deskmeet_dp3_starts_at_4k_in_x() -> None:
 def test_gdb_trace_sidecar_is_opt_in_and_reversible() -> None:
     """catalog#122: a persistent Xorg SIGBUS needs the faulting instructions, not config guesses."""
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["hardware_profiles"]["deskmeet-b760"]["xorg_gdb_trace"] is False
-    assert not any("xorg_gdb_trace" in p for n, p in defaults["hardware_profiles"].items() if n != "deskmeet-b760")
-    assert "false" in defaults["minimal_desktop_xorg_gdb_trace"]
+    assert defaults["workstation_hardware_profiles"]["deskmeet-b760"]["xorg_gdb_trace"] is False
+    assert not any("xorg_gdb_trace" in p for n, p in defaults["workstation_hardware_profiles"].items() if n != "deskmeet-b760")
+    assert "false" in defaults["workstation_minimal_desktop_xorg_gdb_trace"]
     script = FILES / "curiosity-xserver-gdb"
     assert os.access(script, os.X_OK)
     text = script.read_text()
@@ -249,11 +249,11 @@ def test_gdb_trace_sidecar_is_opt_in_and_reversible() -> None:
 def test_lightdm_restart_backoff_drop_in() -> None:
     """A crashing X server must not turn lightdm.service into a ~3 s relaunch loop."""
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["minimal_desktop_lightdm_restart_sec"] >= 5
-    assert defaults["minimal_desktop_lightdm_start_limit_burst"] >= 1
-    assert defaults["minimal_desktop_lightdm_start_limit_interval_sec"] >= (
-        defaults["minimal_desktop_lightdm_restart_sec"]
-        * defaults["minimal_desktop_lightdm_start_limit_burst"]
+    assert defaults["workstation_minimal_desktop_lightdm_restart_sec"] >= 5
+    assert defaults["workstation_minimal_desktop_lightdm_start_limit_burst"] >= 1
+    assert defaults["workstation_minimal_desktop_lightdm_start_limit_interval_sec"] >= (
+        defaults["workstation_minimal_desktop_lightdm_restart_sec"]
+        * defaults["workstation_minimal_desktop_lightdm_start_limit_burst"]
     ), "the start limit window must cover the burst, or the limit never trips"
 
     tasks = _tasks("minimal-desktop-lightdm.yml")
@@ -300,7 +300,7 @@ def _render_pinned_profile(sessions: list[dict]) -> str:
     template = (ROLE / "templates/curiosity-pinned-x.sh.j2").read_text()
     environment = jinja2.Environment(trim_blocks=True, keep_trailing_newline=True)
     return environment.from_string(template).render(
-        minimal_desktop_pinned_vt_sessions=sessions
+        workstation_minimal_desktop_pinned_vt_sessions=sessions
     )
 
 
@@ -352,12 +352,12 @@ def test_pinned_vt_profile_hook_only_fires_for_the_pinned_user_on_their_vt() -> 
 
 def test_pinned_vt_tasks_enforce_vt_ordering_and_user_membership() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["minimal_desktop_pinned_vt_sessions"] == []
+    assert defaults["workstation_minimal_desktop_pinned_vt_sessions"] == []
 
     tasks = _tasks("minimal-desktop-pinned-vt.yml")
     checks = " ".join(_named(tasks, "Validate pinned VT sessions")["ansible.builtin.assert"]["that"])
-    assert "select('lt', minimal_desktop_lightdm_minimum_vt | int)" in checks
-    assert "difference(dev_users | map(attribute='name') | list)" in checks
+    assert "select('lt', workstation_minimal_desktop_lightdm_minimum_vt | int)" in checks
+    assert "difference(workstation_dev_users | map(attribute='name') | list)" in checks
     assert _named(tasks, "Install xinit")["ansible.builtin.apt"]["name"] == "xinit"
     dropin = _named(tasks, "Prefill the pinned user name")["ansible.builtin.copy"]
     assert "getty@tty{{ item.vt | int }}.service.d" in dropin["dest"]
@@ -390,7 +390,7 @@ def test_pinned_vt_cleanup_keeps_current_dropins_and_removes_stale_ones() -> Non
 
     def stale(vt: int) -> bool:
         path = f"/etc/systemd/system/getty@tty{vt}.service.d/curiosity-pinned-user.conf"
-        return bool(condition(item={"path": path}, minimal_desktop_pinned_vt_sessions=sessions))
+        return bool(condition(item={"path": path}, workstation_minimal_desktop_pinned_vt_sessions=sessions))
 
     assert not stale(8)
     assert not stale(9)
@@ -422,8 +422,8 @@ session    optional   pam_mail.so standard
 
 def test_pinned_vt_console_login_unlocks_gnome_keyring_only_when_pinned() -> None:
     tasks = _tasks("minimal-desktop-pinned-vt.yml")
-    pinned = "minimal_desktop_pinned_vt_sessions | length > 0"
-    unpinned = "minimal_desktop_pinned_vt_sessions | length == 0"
+    pinned = "workstation_minimal_desktop_pinned_vt_sessions | length > 0"
+    unpinned = "workstation_minimal_desktop_pinned_vt_sessions | length == 0"
 
     install = _named(tasks, "Install the gnome-keyring PAM module")
     assert install["ansible.builtin.apt"]["name"] == "libpam-gnome-keyring"
@@ -542,7 +542,7 @@ def test_pinned_vt_keyring_pam_edit_is_idempotent_positioned_and_reversible() ->
                             "hosts": "localhost",
                             "connection": "local",
                             "gather_facts": False,
-                            "vars": {"minimal_desktop_pinned_vt_sessions": sessions},
+                            "vars": {"workstation_minimal_desktop_pinned_vt_sessions": sessions},
                             "tasks": selected,
                         }
                     ]
@@ -731,19 +731,19 @@ def test_display_setup_never_blocks_login_but_reports_problems() -> None:
 
 def test_display_setup_hooks_and_defaults() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["minimal_desktop_display_setup_enabled"] is False
-    assert defaults["minimal_desktop_display_outputs"] == []
+    assert defaults["workstation_minimal_desktop_display_setup_enabled"] is False
+    assert defaults["workstation_minimal_desktop_display_outputs"] == []
 
     tasks = _tasks("minimal-desktop-display-setup.yml")
     hook = _named(tasks, "Run the display setup helper before the LightDM greeter")
     assert "display-setup-script=/usr/local/bin/curiosity-display-setup" in hook[
         "ansible.builtin.copy"
     ]["content"]
-    assert hook["when"] == "minimal_desktop_display_setup_enabled | bool"
+    assert hook["when"] == "workstation_minimal_desktop_display_setup_enabled | bool"
     # Disabling removes only the role's own hook and marker-carrying files, so
     # a hand-installed helper at the same path survives a default pull.
     assert _named(tasks, "Remove the display setup LightDM hook")["when"] == (
-        "not (minimal_desktop_display_setup_enabled | bool)"
+        "not (workstation_minimal_desktop_display_setup_enabled | bool)"
     )
     find = _named(tasks, "Find role-managed display setup files")["ansible.builtin.find"]
     assert find["contains"] == "Managed by Ansible"
@@ -798,13 +798,13 @@ def test_compositor_is_a_profile_flag_default_on_and_off_for_deskmeet() -> None:
     env.tests.update(TestModule().tests())
 
     def derived(profile: str) -> str:
-        return env.from_string(defaults["minimal_desktop_compositor_enabled"]).render(
-            hardware_profiles=defaults["hardware_profiles"], hardware_profile=profile
+        return env.from_string(defaults["workstation_minimal_desktop_compositor_enabled"]).render(
+            workstation_hardware_profiles=defaults["workstation_hardware_profiles"], workstation_hardware_profile=profile
         ).strip()
 
-    assert defaults["hardware_profiles"]["deskmeet-b760"]["compositor_enabled"] is False
+    assert defaults["workstation_hardware_profiles"]["deskmeet-b760"]["compositor_enabled"] is False
     assert derived("deskmeet-b760") == "False"
-    for name in set(defaults["hardware_profiles"]) - {"deskmeet-b760"} | {"no-such-profile"}:
+    for name in set(defaults["workstation_hardware_profiles"]) - {"deskmeet-b760"} | {"no-such-profile"}:
         assert derived(name) == "True", name
 
 
@@ -815,4 +815,4 @@ def test_autostart_skips_picom_when_the_role_marks_the_compositor_disabled() -> 
     assert autostart.index(guard) < autostart.index("picom --config") < autostart.index("\nfi\n", autostart.index(guard))
     tasks = (ROLE / "tasks/minimal-desktop-picom.yml").read_text()
     assert "compositor-disabled" in tasks
-    assert "minimal_desktop_compositor_enabled" in tasks
+    assert "workstation_minimal_desktop_compositor_enabled" in tasks

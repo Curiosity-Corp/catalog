@@ -103,23 +103,23 @@
 
 - name: Add user to video, render, and input groups
   ansible.builtin.user:
-    name: "{{ dev_user }}"
+    name: "{{ workstation_dev_user }}"
     groups: video,render,input
     append: true
 
 - name: Create Sunshine config directory
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/.config/sunshine"
+    path: "{{ workstation_dev_user_home }}/.config/sunshine"
     state: directory
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0755"
 
 - name: Deploy Sunshine configuration
   ansible.builtin.copy:
-    dest: "{{ dev_user_home }}/.config/sunshine/sunshine.conf"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    dest: "{{ workstation_dev_user_home }}/.config/sunshine/sunshine.conf"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0644"
     content: |
       # Sunshine streaming for iGPU VFIO passthrough VM
@@ -153,19 +153,19 @@
 
 - name: Create user systemd directory
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/.config/systemd/user/default.target.wants"
+    path: "{{ workstation_dev_user_home }}/.config/systemd/user/default.target.wants"
     state: directory
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0755"
 
 - name: Enable Sunshine user service
   ansible.builtin.file:
     src: /etc/systemd/user/sunshine.service
-    dest: "{{ dev_user_home }}/.config/systemd/user/default.target.wants/sunshine.service"
+    dest: "{{ workstation_dev_user_home }}/.config/systemd/user/default.target.wants/sunshine.service"
     state: link
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
 
 - name: Enable lingering for user (start services without login)
   ansible.builtin.file:
@@ -175,30 +175,30 @@
 
 - name: Create linger file for user
   ansible.builtin.file:
-    path: "/var/lib/systemd/linger/{{ dev_user }}"
+    path: "/var/lib/systemd/linger/{{ workstation_dev_user }}"
     state: touch
     mode: "0644"
   changed_when: false
 
 - name: Set default Sunshine credentials
-  ansible.builtin.command: "sunshine --creds {{ sunshine_default_user }} {{ sunshine_default_pass }}"
+  ansible.builtin.command: "sunshine --creds {{ workstation_sunshine_default_user }} {{ workstation_sunshine_default_pass }}"
   args:
-    creates: "{{ dev_user_home }}/.config/sunshine/sunshine_state.json"
+    creates: "{{ workstation_dev_user_home }}/.config/sunshine/sunshine_state.json"
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
+    HOME: "{{ workstation_dev_user_home }}"
   failed_when: false
   no_log: true
   when:
-    - sunshine_default_user | default('') | length > 0
-    - sunshine_default_pass | default('') | length > 0
-    - sunshine_default_pass != 'sunshine'
+    - workstation_sunshine_default_user | default('') | length > 0
+    - workstation_sunshine_default_pass | default('') | length > 0
+    - workstation_sunshine_default_pass != 'sunshine'
 
 - name: Fix Sunshine config ownership
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/.config/sunshine"
+    path: "{{ workstation_dev_user_home }}/.config/sunshine"
     state: directory
     recurse: true
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"

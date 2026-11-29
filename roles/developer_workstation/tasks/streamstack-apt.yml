@@ -2,7 +2,7 @@
 # =============================================================================
 # StreamStack from its signed apt repository (catalog#183)
 # =============================================================================
-# Included from streamstack.yml when `streamstack_source: apt`. The native build
+# Included from streamstack.yml when `workstation_streamstack_source: apt`. The native build
 # replaces the vendored release: the package owns /usr/bin/streamstack*, the
 # packaged user units in /usr/lib/systemd/user, its udev rules, modprobe and
 # modules-load files and its WirePlumber drop-in, so the role installs none of
@@ -12,7 +12,7 @@
 #
 # The repository is a flat apt repository in a GitLab Generic Package Registry,
 # readable only with a deploy token. scripts/bootstrap-streamstack-apt.sh writes
-# that token, once per host, to `streamstack_apt_auth_file` (root, 0600); this
+# that token, once per host, to `workstation_streamstack_apt_auth_file` (root, 0600); this
 # file only checks it is there and never reads it.
 #
 # `_streamstack_package_replaced` is the apt install's result: streamstack.yml
@@ -23,18 +23,18 @@
 - name: Validate the StreamStack apt settings
   ansible.builtin.assert:
     that:
-      - streamstack_apt_gitlab_host | length > 0
-      - streamstack_apt_release is match('^[0-9][0-9A-Za-z.+~-]*$')
-      - streamstack_apt_repo_url is match('^https://')
+      - workstation_streamstack_apt_gitlab_host | length > 0
+      - workstation_streamstack_apt_release is match('^[0-9][0-9A-Za-z.+~-]*$')
+      - workstation_streamstack_apt_repo_url is match('^https://')
     fail_msg: >-
-      streamstack_source: apt needs streamstack_apt_gitlab_host (the GitLab host
+      workstation_streamstack_source: apt needs workstation_streamstack_apt_gitlab_host (the GitLab host
       serving the StreamStack apt repository), a Debian version in
-      streamstack_apt_release and an https streamstack_apt_repo_url (apt sends the deploy token over https only).
+      workstation_streamstack_apt_release and an https workstation_streamstack_apt_repo_url (apt sends the deploy token over https only).
     quiet: true
 
 - name: Check the StreamStack apt credentials
   ansible.builtin.stat:
-    path: "{{ streamstack_apt_auth_file }}"
+    path: "{{ workstation_streamstack_apt_auth_file }}"
   register: _streamstack_apt_auth
 
 - name: Require root-only StreamStack apt credentials
@@ -44,7 +44,7 @@
       - _streamstack_apt_auth.stat.pw_name == 'root'
       - _streamstack_apt_auth.stat.mode == '0600'
     fail_msg: >-
-      {{ streamstack_apt_auth_file }} must exist, owned by root with mode 0600:
+      {{ workstation_streamstack_apt_auth_file }} must exist, owned by root with mode 0600:
       it carries the read-only deploy token for the StreamStack apt repository.
       Write it once on this host with scripts/bootstrap-streamstack-apt.sh
       (docs/streamstack.md, "Install from the apt repository"); the role never
@@ -60,7 +60,7 @@
 
 - name: Ensure the apt keyring directory exists
   ansible.builtin.file:
-    path: "{{ streamstack_apt_keyring | dirname }}"
+    path: "{{ workstation_streamstack_apt_keyring | dirname }}"
     state: directory
     owner: root
     group: root
@@ -69,7 +69,7 @@
 - name: Install the StreamStack signing key
   ansible.builtin.copy:
     src: streamstack-apt-public.gpg
-    dest: "{{ streamstack_apt_keyring }}"
+    dest: "{{ workstation_streamstack_apt_keyring }}"
     owner: root
     group: root
     mode: "0644"
@@ -85,8 +85,8 @@
     mode: "0644"
     content: |
       # Managed by the curiosity workstation role (streamstack task group, catalog#183).
-      # Credentials: {{ streamstack_apt_auth_file }} (root, 0600).
-      deb [signed-by={{ streamstack_apt_keyring }}] {{ streamstack_apt_repo_url }} ./
+      # Credentials: {{ workstation_streamstack_apt_auth_file }} (root, 0600).
+      deb [signed-by={{ workstation_streamstack_apt_keyring }}] {{ workstation_streamstack_apt_repo_url }} ./
   register: _streamstack_apt_source
 
 # --- package ------------------------------------------------------------------
@@ -112,17 +112,17 @@
     label: "{{ item | basename }}"
   when: _streamstack_apt_status.stdout != 'installed'
 
-- name: Check the apt cache knows StreamStack {{ streamstack_apt_release }}
+- name: Check the apt cache knows StreamStack {{ workstation_streamstack_apt_release }}
   ansible.builtin.command:
-    argv: [apt-cache, show, "streamstack={{ streamstack_apt_release }}"]
+    argv: [apt-cache, show, "streamstack={{ workstation_streamstack_apt_release }}"]
   register: _streamstack_apt_cached
   changed_when: false
   failed_when: false
   check_mode: false
 
-- name: Install StreamStack from the apt repository at version {{ streamstack_apt_release }}
+- name: Install StreamStack from the apt repository at version {{ workstation_streamstack_apt_release }}
   ansible.builtin.apt:
-    name: "streamstack={{ streamstack_apt_release }}"
+    name: "streamstack={{ workstation_streamstack_apt_release }}"
     state: present
     allow_downgrade: true
     update_cache: >-

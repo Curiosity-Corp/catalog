@@ -11,31 +11,31 @@ run the tag shown.
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `keyboard_manage` | `true` on `thin-client` and `byod-kiosk`, `false` elsewhere | Whether the role writes `/etc/default/keyboard` at all |
-| `keyboard_layout` | `us` | An XKB layout code such as `us`, `de` or `gb`; several layouts separated by commas, for example `us,ru` |
-| `keyboard_model` | `pc105` | The physical keyboard model |
-| `keyboard_variant` | empty | For example `nodeadkeys`; give one entry per layout when you list several layouts |
-| `keyboard_options` | empty | For example `compose:ralt` (a Compose key) or `grp:alt_shift_toggle` (switch layouts) |
+| `workstation_keyboard_manage` | `true` on `thin-client` and `byod-kiosk`, `false` elsewhere | Whether the role writes `/etc/default/keyboard` at all |
+| `workstation_keyboard_layout` | `us` | An XKB layout code such as `us`, `de` or `gb`; several layouts separated by commas, for example `us,ru` |
+| `workstation_keyboard_model` | `pc105` | The physical keyboard model |
+| `workstation_keyboard_variant` | empty | For example `nodeadkeys`; give one entry per layout when you list several layouts |
+| `workstation_keyboard_options` | empty | For example `compose:ralt` (a Compose key) or `grp:alt_shift_toggle` (switch layouts) |
 
 Why the kiosk profiles force a value: an appliance has nobody to fix a wrong
 layout at the login prompt, so they write one. A desktop or workspace is left
 alone, because the person using it chose their layout.
 
 ```yaml
-keyboard_manage: true            # also needed on desktop or workspace
-keyboard_layout: de
-keyboard_variant: nodeadkeys
-keyboard_options: "compose:ralt"
+workstation_keyboard_manage: true            # also needed on desktop or workspace
+workstation_keyboard_layout: de
+workstation_keyboard_variant: nodeadkeys
+workstation_keyboard_options: "compose:ralt"
 ```
 
 ### Common layouts
 
 Copy one row into your variables file. `""` means leave the value empty. Every
 row is applied by the test suite with the role's own validation and template,
-so the values below are known to pass. Keep `keyboard_model: pc105` unless your
+so the values below are known to pass. Keep `workstation_keyboard_model: pc105` unless your
 keyboard is a different model.
 
-| Keyboard | `keyboard_layout` | `keyboard_variant` | `keyboard_options` |
+| Keyboard | `workstation_keyboard_layout` | `workstation_keyboard_variant` | `workstation_keyboard_options` |
 | --- | --- | --- | --- |
 | US English (the default) | `us` | `""` | `""` |
 | UK English with a Compose key on right Alt | `gb` | `""` | `compose:ralt` |
@@ -48,7 +48,7 @@ keyboard is a different model.
 
 With several layouts, give one variant per layout separated by commas: `,`
 means "no variant" for both `us` and `ru`, and `,phonetic` would choose the
-phonetic Russian layout. Quote `keyboard_options` in YAML when it contains a
+phonetic Russian layout. Quote `workstation_keyboard_options` in YAML when it contains a
 colon, as in the example above.
 
 Apply with `--tags keyboard`. Values are checked before anything is written:
@@ -59,14 +59,14 @@ character in it, stops the run with a message that names the value.
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `locale_manage` | `false` | The role never changes a machine's language unless this is `true` |
-| `locale_lang` | empty | The system default, for example `en_GB.UTF-8`, `de_DE.UTF-8` or `C.UTF-8`. Required when `locale_manage` is `true` |
-| `locale_extra` | empty list | More locales to generate so users can pick them, same format |
+| `workstation_locale_manage` | `false` | The role never changes a machine's language unless this is `true` |
+| `workstation_locale_lang` | empty | The system default, for example `en_GB.UTF-8`, `de_DE.UTF-8` or `C.UTF-8`. Required when `workstation_locale_manage` is `true` |
+| `workstation_locale_extra` | empty list | More locales to generate so users can pick them, same format |
 
 ```yaml
-locale_manage: true
-locale_lang: en_GB.UTF-8
-locale_extra: [de_DE.UTF-8, fr_FR.UTF-8]
+workstation_locale_manage: true
+workstation_locale_lang: en_GB.UTF-8
+workstation_locale_extra: [de_DE.UTF-8, fr_FR.UTF-8]
 ```
 
 Apply with `--tags locale`. Only UTF-8 locales are accepted. A user's own `LANG`
@@ -79,7 +79,7 @@ The desktop scale comes from the hardware profile's `display_scale`, or you set
 the variable it feeds directly:
 
 ```yaml
-minimal_desktop_display_scale: 2      # 1 to 4 in steps of 0.25
+workstation_minimal_desktop_display_scale: 2      # 1 to 4 in steps of 0.25
 ```
 
 | Scale | Effect |
@@ -98,7 +98,7 @@ You can do these today by setting the variables above:
 
 - A non-US or multi-layout keyboard, a Compose key and a layout switch.
 - A system language and extra locales.
-- Large text and cursor through `minimal_desktop_display_scale`, which also
+- Large text and cursor through `workstation_minimal_desktop_display_scale`, which also
   makes the panel and icons bigger.
 
 Not configured, to be honest about it: the role never sets up a screen reader,
@@ -116,7 +116,7 @@ installed unless you list it:
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `accessibility_packages` | empty list | Packages to install, from the names below only |
+| `workstation_accessibility_packages` | empty list | Packages to install, from the names below only |
 
 | Name | What it gives |
 | --- | --- |
@@ -127,7 +127,7 @@ installed unless you list it:
 | `xkbset` | Sticky keys, slow keys and bounce keys on X11 |
 
 ```yaml
-accessibility_packages: [orca, onboard]
+workstation_accessibility_packages: [orca, onboard]
 ```
 
 Apply with `--tags accessibility` (the full run installs them too). It works on
@@ -165,7 +165,7 @@ every row of the common-layouts table (read from this page, so the table and the
 test cannot drift), quotes and upper-case refused, locales accepted and refused, and the display scale at 1 (low
 resolution, file untouched), 1.5, 2.25 and 4 (rendered) and at 0.5, 1.1, 5 and a
 word (refused). It also checks which profiles force a keyboard and that the
-defaults leave other profiles alone. For `accessibility_packages` it checks that
+defaults leave other profiles alone. For `workstation_accessibility_packages` it checks that
 the empty default skips the install entirely, that the accepted names are exactly
 the decision record's list, that an unknown name, a string instead of a list and
 a list on a `workspace` are refused before any later task, that a package with no

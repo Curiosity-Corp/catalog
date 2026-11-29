@@ -197,10 +197,10 @@ def main() -> int:
     md: list[str] = []
 
     defaults = yaml.safe_load(ROLE_DEFAULTS.read_text(encoding="utf-8"))
-    release = str(defaults.get("apt_fallback_release", ""))
+    release = str(defaults.get("workstation_apt_fallback_release", ""))
     variables = {
         "ansible_architecture": "x86_64",
-        "apt_fallback_release": release,
+        "workstation_apt_fallback_release": release,
         "latest_mongodb_channel": mongodb_channel(release),
         "latest_mongodb_key_url": "https://pgp.mongodb.com/server-8.0.asc",
     }
@@ -290,7 +290,7 @@ def main() -> int:
     d, v = findings["debian_only"], findings["with_vendor_repos"]
     md += ["", "## APT simulation (non-root, user-owned apt state)", "",
            f"Role package list: {d['packages']} packages from `packages.yml`; "
-           f"`apt_fallback_release` is `{release}`.", "",
+           f"`workstation_apt_fallback_release` is `{release}`.", "",
            "### Debian archive only", "",
            f"- Packages with no candidate: {', '.join(d['missing']) or 'none'}",
            f"- `apt-get install --simulate` of the rest: exit {d['simulate_exit']}, "

@@ -2,7 +2,7 @@
 # =============================================================================
 # Console tuning (opt-in): full-screen fbcon, bitmap font, soft palette
 # =============================================================================
-# Included from main.yml only when console_tuning_enabled is true, on the
+# Included from main.yml only when workstation_console_tuning_enabled is true, on the
 # desktop/thin-client profiles, on Linux, and outside containers.
 #
 # Linux sizes the fbdev console to the SMALLEST enabled display although the
@@ -21,34 +21,34 @@
 - name: Validate console tuning inputs
   ansible.builtin.assert:
     that:
-      - console_tuning_font is string
-      - console_tuning_font is match('^[A-Za-z0-9_./+-]*$')
-      - console_tuning_palette is mapping
+      - workstation_console_tuning_font is string
+      - workstation_console_tuning_font is match('^[A-Za-z0-9_./+-]*$')
+      - workstation_console_tuning_palette is mapping
       - >-
-        console_tuning_palette.keys() | map('string')
+        workstation_console_tuning_palette.keys() | map('string')
         | select('match', '^([0-9]|1[0-5])$') | list | length
-        == console_tuning_palette | length
+        == workstation_console_tuning_palette | length
       - >-
-        console_tuning_palette.values() | map('string')
+        workstation_console_tuning_palette.values() | map('string')
         | select('match', '^[0-9a-fA-F]{6}$') | list | length
-        == console_tuning_palette | length
-      - console_tuning_ttys is sequence
-      - console_tuning_ttys | length > 0
-      - console_tuning_ttys | map('string') | select('match', '^([1-9]|[1-5][0-9]|6[0-3])$') | list | length == console_tuning_ttys | length
-      - console_tuning_wait_seconds | int >= 0
-      - console_tuning_settle_seconds | int >= 0
+        == workstation_console_tuning_palette | length
+      - workstation_console_tuning_ttys is sequence
+      - workstation_console_tuning_ttys | length > 0
+      - workstation_console_tuning_ttys | map('string') | select('match', '^([1-9]|[1-5][0-9]|6[0-3])$') | list | length == workstation_console_tuning_ttys | length
+      - workstation_console_tuning_wait_seconds | int >= 0
+      - workstation_console_tuning_settle_seconds | int >= 0
     fail_msg: >-
-      console_tuning_font must be a plain file name or path (no spaces),
-      console_tuning_palette must map indexes 0-15 to rrggbb hex strings,
-      console_tuning_ttys must list VT numbers 1-63, and the wait/settle
+      workstation_console_tuning_font must be a plain file name or path (no spaces),
+      workstation_console_tuning_palette must map indexes 0-15 to rrggbb hex strings,
+      workstation_console_tuning_ttys must list VT numbers 1-63, and the wait/settle
       values must be non-negative integers.
 
 - name: Install console tuning packages (Debian family)
   ansible.builtin.apt:
-    name: "{{ console_tuning_packages + console_tuning_extra_packages }}"
+    name: "{{ workstation_console_tuning_packages + workstation_console_tuning_extra_packages }}"
     state: present
   when:
-    - console_tuning_install_packages | bool
+    - workstation_console_tuning_install_packages | bool
     - ansible_os_family == 'Debian'
 
 - name: Ensure the Curiosity configuration directory exists
@@ -62,7 +62,7 @@
 - name: Install console tuning helper
   ansible.builtin.copy:
     src: curiosity-console-tuning
-    dest: "{{ console_tuning_script_path }}"
+    dest: "{{ workstation_console_tuning_script_path }}"
     owner: root
     group: root
     mode: "0755"
@@ -70,7 +70,7 @@
 
 - name: Install console tuning status command
   ansible.builtin.copy:
-    dest: "{{ console_tuning_status_path }}"
+    dest: "{{ workstation_console_tuning_status_path }}"
     owner: root
     group: root
     mode: "0755"
@@ -78,12 +78,12 @@
       #!/bin/sh
       # Managed by curiosity.workstation. Read-only console diagnostics; run as
       # root so /dev/fb0 can be queried.
-      exec {{ console_tuning_script_path }} --config {{ console_tuning_config_path }} --status "$@"
+      exec {{ workstation_console_tuning_script_path }} --config {{ workstation_console_tuning_config_path }} --status "$@"
 
 - name: Write console tuning configuration
   ansible.builtin.template:
     src: console-tuning.conf.j2
-    dest: "{{ console_tuning_config_path }}"
+    dest: "{{ workstation_console_tuning_config_path }}"
     owner: root
     group: root
     mode: "0644"
@@ -112,7 +112,7 @@
 
       [Service]
       Type=oneshot
-      ExecStart={{ console_tuning_script_path }} --config {{ console_tuning_config_path }}
+      ExecStart={{ workstation_console_tuning_script_path }} --config {{ workstation_console_tuning_config_path }}
       TimeoutStartSec=90
       NoNewPrivileges=yes
       PrivateNetwork=yes
@@ -161,20 +161,20 @@
     path: /etc/default/console-setup
   register: _console_tuning_console_setup
   when:
-    - console_tuning_manage_console_setup | bool
-    - console_tuning_font | length > 0
+    - workstation_console_tuning_manage_console_setup | bool
+    - workstation_console_tuning_font | length > 0
 
 - name: Persist the console font in console-setup
   ansible.builtin.lineinfile:
     path: /etc/default/console-setup
     regexp: '^FONT='
-    line: 'FONT="{{ console_tuning_font }}"'
+    line: 'FONT="{{ workstation_console_tuning_font }}"'
     insertafter: EOF
     owner: root
     group: root
     mode: "0644"
   when:
-    - console_tuning_manage_console_setup | bool
-    - console_tuning_font | length > 0
+    - workstation_console_tuning_manage_console_setup | bool
+    - workstation_console_tuning_font | length > 0
     - _console_tuning_console_setup.stat.exists | default(false)
   notify: Save console-setup font cache

@@ -7,7 +7,7 @@
 #
 # The list of dependencies is not curated here: `catalog-tools register check`
 # reads it from ci/sbom-sources.yml, galaxy.yml, ci/requirements.{in,yml},
-# apt_vendor_repos and latest_github_repositories, and fails when a declaration
+# workstation_apt_vendor_repos and workstation_latest_github_repositories, and fails when a declaration
 # is missing from this file or an entry's `declarations` no longer match.
 # `catalog-tools register alerts` lists abandoned, moved, ending and
 # unverified dependencies and an overdue review; `--strict` (tag and scheduled
@@ -369,7 +369,7 @@ entries:
     licence: Apache-2.0
     licence_source: https://git.developerdojo.org/Curiosity-Corp/catalog/-/blob/main/roles/developer_workstation/files/streamstack/LICENSE
     owner: role-maintainer
-    update_channel: 'APT, only on hosts with streamstack_source apt: the release pinned in streamstack_apt_release,
+    update_channel: 'APT, only on hosts with workstation_streamstack_source apt: the release pinned in workstation_streamstack_apt_release,
       bumped by merge request'
     verification: vendor-repository-signature
     security_critical: false
@@ -377,7 +377,7 @@ entries:
       status: maintained
       evidence: https://git.developerdojo.org/Curiosity-Corp/catalog/-/blob/main/roles/developer_workstation/files/streamstack/README.md
       checked: '2026-11-28'
-    replacement: The vendored release in the role (streamstack_source vendored, the default).
+    replacement: The vendored release in the role (workstation_streamstack_source vendored, the default).
   - name: authd
     upstream: Canonical
     source: https://github.com/canonical/authd
@@ -400,8 +400,8 @@ entries:
     upstream: DeepFilterNet project
     source: https://github.com/Rikorose/DeepFilterNet
     declarations:
-      source:deepfilternet-ladspa: https://github.com/Rikorose/DeepFilterNet/releases/download/v{{ streamstack_deepfilter_release
-        }}/libdeep_filter_ladspa-{{ streamstack_deepfilter_release }}-x86_64-unknown-linux-gnu.so
+      source:deepfilternet-ladspa: https://github.com/Rikorose/DeepFilterNet/releases/download/v{{ workstation_streamstack_deepfilter_release
+        }}/libdeep_filter_ladspa-{{ workstation_streamstack_deepfilter_release }}-x86_64-unknown-linux-gnu.so
     licence: MIT OR Apache-2.0
     licence_source: https://github.com/Rikorose/DeepFilterNet#license
     owner: role-maintainer
@@ -450,8 +450,8 @@ entries:
     upstream: Notary Project (CNCF)
     source: https://github.com/notaryproject/notation
     declarations:
-      source:notation: https://github.com/notaryproject/notation/releases/download/v{{ fleetd_notation_release
-        }}/notation_{{ fleetd_notation_release }}_linux_{{ _fleetd_arch }}.tar.gz
+      source:notation: https://github.com/notaryproject/notation/releases/download/v{{ workstation_fleetd_notation_release
+        }}/notation_{{ workstation_fleetd_notation_release }}_linux_{{ _fleetd_arch }}.tar.gz
     licence: Apache-2.0
     licence_source: https://github.com/notaryproject/notation/blob/main/LICENSE
     owner: role-maintainer
@@ -829,7 +829,7 @@ entries:
     licence: proprietary
     licence_source: https://github.com/anthropics/claude-code/blob/main/LICENSE.md
     owner: role-maintainer
-    update_channel: the release claude_native_channel names, on each run without a working install; then the tool updates itself
+    update_channel: the release workstation_claude_native_channel names, on each run without a working install; then the tool updates itself
     # the binary is checked against the SHA-256 in the release manifest, whose signature gpg checks
     # against the pinned Claude Code release key (claude-code-release.yml)
     verification: vendor-signature
@@ -881,7 +881,7 @@ entries:
     licence: proprietary (client) with MIT-licensed desktop source
     licence_source: https://github.com/pia-foss/desktop/blob/master/LICENSE.txt
     owner: role-maintainer
-    update_channel: the build pinned in pia_installer_build; each run warns when the download page names
+    update_channel: the build pinned in workstation_pia_installer_build; each run warns when the download page names
       a newer one, and a maintainer moves the pin (docs/pia-vpn-and-wifi.md#updating-the-pinned-installer)
     verification: pinned-checksum
     security_critical: true
@@ -1634,7 +1634,7 @@ entries:
       status: moved
       evidence: https://github.com/LizardByte/Sunshine
       checked: '2026-11-26'
-    replacement: Point latest_github_repositories at SunshineStream/Sunshine.
+    replacement: Point workstation_latest_github_repositories at SunshineStream/Sunshine.
     alert_tracked_in: https://git.developerdojo.org/Curiosity-Corp/catalog/-/issues/171
   - name: talos
     upstream: siderolabs (GitHub project)

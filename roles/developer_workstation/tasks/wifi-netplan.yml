@@ -2,7 +2,7 @@
 # =============================================================================
 # Managed WiFi profile via netplan (NetworkManager renderer)
 # =============================================================================
-# Included from main.yml when wifi_ssid is set. Root cause this prevents
+# Included from main.yml when workstation_wifi_ssid is set. Root cause this prevents
 # (2026-10-23): a netplan file pinned to wlp6s0 left no profile for the same
 # card after it was renamed wlp8s0, so WiFi stayed down after reboot and
 # netplan-wpa-wlp6s0 stalled boot ~90 s waiting for a missing device.
@@ -16,11 +16,11 @@
 - name: Validate managed WiFi inputs
   ansible.builtin.assert:
     that:
-      - wifi_ssid | length > 0
-      - wifi_psk | length >= 8
-      - wifi_nm_uuid | regex_search('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') is not none
-      - wifi_netplan_name is match('^[a-z0-9-]+$')
-    fail_msg: wifi_ssid, wifi_psk (8+ chars) and a lowercase wifi_nm_uuid are required to manage WiFi
+      - workstation_wifi_ssid | length > 0
+      - workstation_wifi_psk | length >= 8
+      - workstation_wifi_nm_uuid | regex_search('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') is not none
+      - workstation_wifi_netplan_name is match('^[a-z0-9-]+$')
+    fail_msg: workstation_wifi_ssid, workstation_wifi_psk (8+ chars) and a lowercase workstation_wifi_nm_uuid are required to manage WiFi
 
 - name: Create a scratch root to validate the WiFi netplan file
   ansible.builtin.tempfile:
@@ -43,7 +43,7 @@
     - name: Render the WiFi netplan file into the scratch root
       ansible.builtin.template:
         src: netplan-wifi.yaml.j2
-        dest: "{{ _wifi_scratch.path }}/etc/netplan/90-wifi-{{ wifi_netplan_name }}.yaml"
+        dest: "{{ _wifi_scratch.path }}/etc/netplan/90-wifi-{{ workstation_wifi_netplan_name }}.yaml"
         mode: "0600"
       changed_when: false
       check_mode: false
@@ -64,7 +64,7 @@
         paths: /etc/netplan
         patterns:
           - "50-wifi-*.yaml"
-          - "90-NM-{{ wifi_nm_uuid }}.yaml"
+          - "90-NM-{{ workstation_wifi_nm_uuid }}.yaml"
       register: _wifi_legacy
 
     - name: Ensure the legacy WiFi netplan backup directory exists
@@ -101,7 +101,7 @@
     - name: Install the managed WiFi netplan file
       ansible.builtin.template:
         src: netplan-wifi.yaml.j2
-        dest: "/etc/netplan/90-wifi-{{ wifi_netplan_name }}.yaml"
+        dest: "/etc/netplan/90-wifi-{{ workstation_wifi_netplan_name }}.yaml"
         owner: root
         group: root
         mode: "0600"

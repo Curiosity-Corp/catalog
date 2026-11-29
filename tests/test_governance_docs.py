@@ -231,10 +231,10 @@ def test_lab_pull_example_uses_real_variables_and_no_private_values() -> None:
     for name in variables:
         assert name in DEFAULTS, f"{name} is not a role variable"
     assert variables["workstation_profile"] in ("desktop", "thin-client", "byod-kiosk")
-    assert variables["catalog_integrity_mode"] in ("off", "warn", "enforce")
+    assert variables["workstation_catalog_integrity_mode"] in ("off", "warn", "enforce")
     assert variables["workstation_update_ring"] in ("canary", "early", "general")
-    assert "example.edu" in variables["ansible_pull_repo"]
-    assert variables["failed_sweep_webhook_url"] == ""
+    assert "example.edu" in variables["workstation_ansible_pull_repo"]
+    assert variables["workstation_failed_sweep_webhook_url"] == ""
     text = path.read_text().lower()
     for marker in ("developerdojo.org", "focuscell", "focuspass", "curiosity-corp/catalog-internal"):
         assert marker not in text

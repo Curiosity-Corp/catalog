@@ -11,10 +11,10 @@ curiosity-gpu-status --require-gpu   # exit 1 unless the state is "ready"
 ```
 
 `curiosity-gpu-status` is `catalog-tools gpu-status` (catalog#33). The role
-installs both when `catalog_tools_enabled` is true (see
+installs both when `workstation_catalog_tools_enabled` is true (see
 [troubleshooting](troubleshooting.md#sending-a-maintainer-a-diagnostic-bundle)
-for the release asset). `catalog_tools_gpu_status_enabled: false` removes the
-short command, and `catalog_tools_gpu_status_command_path` moves it.
+for the release asset). `workstation_catalog_tools_gpu_status_enabled: false` removes the
+short command, and `workstation_catalog_tools_gpu_status_command_path` moves it.
 
 ## The three layers
 
@@ -82,7 +82,7 @@ node exposes: on 2026-11-27 the node's Intel iGPU with no driver bound
 Validation on physical GPUs needs a person with the hardware, once per vendor
 (NVIDIA, AMD, Intel) and again after a driver or catalog major change:
 
-1. Converge the host with `catalog_tools_enabled: true`.
+1. Converge the host with `workstation_catalog_tools_enabled: true`.
 2. Run `curiosity-gpu-status`. The state is `ready`, and the device line names
    the GPU, its driver and the vendor tool.
 3. Run the vendor tool itself (`nvidia-smi`, `rocminfo`, `sycl-ls` or

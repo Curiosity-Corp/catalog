@@ -1,4 +1,4 @@
-"""Chromium-family extensions a host removes (chromium_removed_extensions).
+"""Chromium-family extensions a host removes (workstation_chromium_removed_extensions).
 
 collaboration.yml writes one ExtensionSettings policy per installed Chrome,
 Edge or Brave that sets installation_mode "removed" for every listed store id,
@@ -24,7 +24,7 @@ CREATE_DIR = "Ensure managed policy directories exist for removed extensions"
 DEPLOY = "Remove the listed extensions in Chromium-family browsers"
 DELETE = "Delete the removed-extensions policy when no extension is listed"
 
-TARGETS = DEFAULTS["bitwarden_chromium_extension_targets"]
+TARGETS = DEFAULTS["workstation_bitwarden_chromium_extension_targets"]
 LASTPASS = "hdokiejnpimakedhajhdlcegeplioahd"
 OTHER = "aeblfdkhhhdcdjpifhhbdiojplfjncoa"
 
@@ -63,7 +63,7 @@ def _stat_results(*existing: str) -> dict:
 
 
 def test_nothing_is_removed_by_default():
-    assert DEFAULTS["chromium_removed_extensions"] == []
+    assert DEFAULTS["workstation_chromium_removed_extensions"] == []
 
 
 def test_tasks_follow_the_bitwarden_policy_in_order():
@@ -86,7 +86,7 @@ def test_tasks_follow_the_bitwarden_policy_in_order():
 )
 def test_ids_are_checked(value, ok):
     that = _task(CHECK)["ansible.builtin.assert"]["that"]
-    assert all(_true(cond, chromium_removed_extensions=value) for cond in that) is ok
+    assert all(_true(cond, workstation_chromium_removed_extensions=value) for cond in that) is ok
 
 
 def test_policy_is_written_only_for_installed_browsers_and_a_non_empty_list():
@@ -97,10 +97,10 @@ def test_policy_is_written_only_for_installed_browsers_and_a_non_empty_list():
             "chrome",
             "edge",
         ]
-        assert _true(task["when"], chromium_removed_extensions=[LASTPASS])
-        assert not _true(task["when"], chromium_removed_extensions=[])
-    assert _true(_task(DELETE)["when"], chromium_removed_extensions=[])
-    assert not _true(_task(DELETE)["when"], chromium_removed_extensions=[LASTPASS])
+        assert _true(task["when"], workstation_chromium_removed_extensions=[LASTPASS])
+        assert not _true(task["when"], workstation_chromium_removed_extensions=[])
+    assert _true(_task(DELETE)["when"], workstation_chromium_removed_extensions=[])
+    assert not _true(_task(DELETE)["when"], workstation_chromium_removed_extensions=[LASTPASS])
 
 
 def test_detection_is_not_tied_to_the_bitwarden_switch():
@@ -110,7 +110,7 @@ def test_detection_is_not_tied_to_the_bitwarden_switch():
 @pytest.mark.parametrize("target", TARGETS, ids=lambda t: t["name"])
 def test_rendered_policy_removes_every_listed_extension(target):
     copy = _task(DEPLOY)["ansible.builtin.copy"]
-    content = _render(copy["content"], chromium_removed_extensions=[LASTPASS, OTHER], item=target)
+    content = _render(copy["content"], workstation_chromium_removed_extensions=[LASTPASS, OTHER], item=target)
     assert json.loads(content) == {
         "ExtensionSettings": {
             LASTPASS: {"installation_mode": "removed"},

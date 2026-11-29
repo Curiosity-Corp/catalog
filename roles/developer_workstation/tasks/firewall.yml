@@ -5,9 +5,9 @@
 # Default deny incoming, allow outgoing. Everything arriving on ziti0
 # (OpenZiti tunnel) is allowed; VNC (5900/tcp) is reachable only there.
 #
-# SSH is open on every interface unless firewall_ssh_interfaces (host var) or
+# SSH is open on every interface unless workstation_firewall_ssh_interfaces (host var) or
 # the hardware profile's firewall_ssh_interfaces names the trusted
-# interfaces, in which case SSH (and mosh, when firewall_mosh is set) is
+# interfaces, in which case SSH (and mosh, when workstation_firewall_mosh is set) is
 # allowed only on those and the any-interface SSH rule is removed. Hosts on a
 # shared or otherwise untrusted LAN (hardware profile untrusted_lan: true)
 # additionally stop announcing themselves over mDNS and keep the local MTA on
@@ -20,16 +20,16 @@
 - name: Resolve firewall posture
   ansible.builtin.set_fact:
     _firewall_ssh_interfaces: >-
-      {{ firewall_ssh_interfaces | default([], true)
-         or hardware_profiles[hardware_profile].firewall_ssh_interfaces | default([]) }}
+      {{ workstation_firewall_ssh_interfaces | default([], true)
+         or workstation_hardware_profiles[workstation_hardware_profile].firewall_ssh_interfaces | default([]) }}
     _firewall_mosh: >-
-      {{ (firewall_mosh | default(false) | bool)
-         or (hardware_profiles[hardware_profile].firewall_mosh | default(false) | bool) }}
+      {{ (workstation_firewall_mosh | default(false) | bool)
+         or (workstation_hardware_profiles[workstation_hardware_profile].firewall_mosh | default(false) | bool) }}
     _firewall_untrusted_lan: >-
-      {{ hardware_profiles[hardware_profile].untrusted_lan | default(false) | bool }}
+      {{ workstation_hardware_profiles[workstation_hardware_profile].untrusted_lan | default(false) | bool }}
     _firewall_dot_interfaces: >-
-      {{ dns_over_tls_interfaces | default([], true)
-         or hardware_profiles[hardware_profile].dns_over_tls_interfaces | default([]) }}
+      {{ workstation_dns_over_tls_interfaces | default([], true)
+         or workstation_hardware_profiles[workstation_hardware_profile].dns_over_tls_interfaces | default([]) }}
 
 - name: Set UFW default deny incoming
   community.general.ufw:
@@ -165,7 +165,7 @@
       # Managed by Ansible — developer-workstation role (untrusted_lan).
       [Network]
       DNSOverTLS=yes
-      {% for server in dns_over_tls_servers %}
+      {% for server in workstation_dns_over_tls_servers %}
       DNS={{ server }}
       {% endfor %}
 

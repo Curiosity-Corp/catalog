@@ -561,9 +561,9 @@ def test_autostart_preserves_focuspass_if_graceful_exit_is_refused() -> None:
 
 def test_focuspass_screenlock_is_opt_in_verified_and_profile_scoped() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["focuspass_screenlock_enabled"] is False
-    assert defaults["focuspass_screenlock_install_url"] == ""
-    assert defaults["focuspass_screenlock_install_sha256"] == ""
+    assert defaults["workstation_focuspass_screenlock_enabled"] is False
+    assert defaults["workstation_focuspass_screenlock_install_url"] == ""
+    assert defaults["workstation_focuspass_screenlock_install_sha256"] == ""
 
     desktop = _tasks(TASKS / "minimal-desktop.yml")
     preflight_index = next(
@@ -588,7 +588,7 @@ def test_focuspass_screenlock_is_opt_in_verified_and_profile_scoped() -> None:
         "ansible.builtin.include_tasks"
     ]["file"]
     assert "workstation_profile != 'byod-kiosk'" in preflight_include["when"]
-    assert "focuspass_screenlock_enabled | default(false) | bool" in preflight_include[
+    assert "workstation_focuspass_screenlock_enabled | default(false) | bool" in preflight_include[
         "when"
     ]
     assert "ansible_check_mode" not in str(preflight_include["when"])
@@ -598,7 +598,7 @@ def test_focuspass_screenlock_is_opt_in_verified_and_profile_scoped() -> None:
         "ansible.builtin.include_tasks"
     ]["file"]
     assert "workstation_profile != 'byod-kiosk'" in focuspass_include["when"]
-    assert "focuspass_screenlock_enabled | default(false) | bool" in focuspass_include[
+    assert "workstation_focuspass_screenlock_enabled | default(false) | bool" in focuspass_include[
         "when"
     ]
     assert "not ansible_check_mode" in focuspass_include["when"]
@@ -627,9 +627,9 @@ def test_focuspass_screenlock_is_opt_in_verified_and_profile_scoped() -> None:
     focuspass = _tasks(TASKS / "minimal-desktop-focuspass.yml")
     download = _named(focuspass, "Download the verified FocusPass screen lock package")
     get_url = download["ansible.builtin.get_url"]
-    assert get_url["url"] == "{{ focuspass_screenlock_install_url }}"
+    assert get_url["url"] == "{{ workstation_focuspass_screenlock_install_url }}"
     assert get_url["checksum"] == (
-        "sha256:{{ focuspass_screenlock_install_sha256 | lower }}"
+        "sha256:{{ workstation_focuspass_screenlock_install_sha256 | lower }}"
     )
     assert "workstation_update_artifact_cache_dir" in get_url["dest"]
     assert get_url["force"] is False
@@ -665,15 +665,15 @@ def test_focuspass_screenlock_is_opt_in_verified_and_profile_scoped() -> None:
     ]["that"]
     assert _named(focuspass, "Inspect the FocusPass screen-lock launcher")[
         "become_user"
-    ] == "{{ dev_user }}"
+    ] == "{{ workstation_dev_user }}"
     assert _named(focuspass, "Inspect the FocusPass screen-lock command")[
         "become_user"
-    ] == "{{ dev_user }}"
+    ] == "{{ workstation_dev_user }}"
     digest_record = _named(focuspass, "Record the installed FocusPass artifact digest")
     assert digest_record["ansible.builtin.copy"]["dest"] == (
         "/var/lib/curiosity/focuspass-screenlock.sha256"
     )
-    assert "focuspass_screenlock_install_sha256 | lower" in digest_record[
+    assert "workstation_focuspass_screenlock_install_sha256 | lower" in digest_record[
         "ansible.builtin.copy"
     ]["content"]
 
@@ -700,9 +700,9 @@ def test_focuspass_screenlock_is_opt_in_verified_and_profile_scoped() -> None:
     assert "ansible_os_family == 'Debian'" in cleanup_condition
     assert "_focuspass_managed_marker_stamp.stat.exists" in cleanup_condition
     assert "_focuspass_installed_digest_stamp.stat.exists" in cleanup_condition
-    assert "focuspass_screenlock_enabled" in cleanup_condition
+    assert "workstation_focuspass_screenlock_enabled" in cleanup_condition
     assert "workstation_profile in ['desktop', 'thin-client']" in cleanup_condition
-    assert "minimal_desktop_enabled" in cleanup_condition
+    assert "workstation_minimal_desktop_enabled" in cleanup_condition
     cleanup_index = main_tasks.index(cleanup)
     desktop_include_index = next(
         index for index, task in enumerate(main_tasks)
@@ -735,7 +735,7 @@ def test_kiosk_cleanup_checks_identity_and_retains_snapshots_on_restore_errors()
     identity_snapshot = _named(kiosk, "Save the account identity")
     identity = identity_snapshot["ansible.builtin.copy"]
     assert identity["dest"].endswith("/identity.json")
-    assert "dev_user" in identity["content"] and "dev_user_home" in identity["content"]
+    assert "workstation_dev_user" in identity["content"] and "workstation_dev_user_home" in identity["content"]
 
     cleanup = _tasks(TASKS / "kiosk-cleanup.yml")
     identity_guard_index = next(
@@ -940,13 +940,13 @@ def test_grub_autoboot_dropin_content_mode_and_owner():
     assert copy["owner"] == "root"
     assert copy["group"] == "root"
     assert copy["mode"] == "0644"
-    assert copy["dest"] == "{{ grub_autoboot_dropin_path }}"
+    assert copy["dest"] == "{{ workstation_grub_autoboot_dropin_path }}"
     assert dropin["register"] == "_grub_autoboot_dropin"
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["grub_autoboot_dropin_path"] == (
+    assert defaults["workstation_grub_autoboot_dropin_path"] == (
         "/etc/default/grub.d/90-curiosity-autoboot.cfg"
     )
-    assert defaults["grub_autoboot_enabled"] is True
+    assert defaults["workstation_grub_autoboot_enabled"] is True
 
 
 def test_grub_autoboot_is_gated_on_grub_defaults_and_never_edits_them():
@@ -965,7 +965,7 @@ def test_grub_autoboot_include_gating():
     include = _named(main, "Include GRUB autoboot")
     assert include["ansible.builtin.include_tasks"]["file"] == "grub-autoboot.yml"
     conditions = include["when"]
-    assert "grub_autoboot_enabled | default(true) | bool" in conditions
+    assert "workstation_grub_autoboot_enabled | default(true) | bool" in conditions
     assert "workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']" in conditions
     assert "ansible_system == 'Linux'" in conditions
     assert "ansible_architecture == 'x86_64'" in conditions

@@ -111,7 +111,7 @@ def test_local_vars_the_checks_read_load_under_any_tags() -> None:
     for name in (
         "Check for local workstation vars file",
         "Load local workstation vars",
-        "Derive dev_user_home when only dev_user was locally overridden",
+        "Derive workstation_dev_user_home when only workstation_dev_user was locally overridden",
     ):
         assert "always" in _tags(tasks[name]), f"'{name}' must be tagged always"
 
@@ -121,7 +121,7 @@ def test_always_is_reserved_for_the_preflight_and_its_inputs() -> None:
     allowed = EXPECTED_CHECKS | {
         "Check for local workstation vars file",
         "Load local workstation vars",
-        "Derive dev_user_home when only dev_user was locally overridden",
+        "Derive workstation_dev_user_home when only workstation_dev_user was locally overridden",
         # catalog#31: the configuration check reads variables only and must
         # stop an invalid run under any --tags, before anything changes.
         "Validate the public configuration",

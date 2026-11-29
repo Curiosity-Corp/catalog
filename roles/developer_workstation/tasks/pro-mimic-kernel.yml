@@ -48,7 +48,7 @@
       the pull-status record; migrate deliberately (remove the HWE stack and
       reboot by hand) instead of letting automation fail the pull.
   when:
-    - hardware_profile in ['t460', 'x86-byod-laptop']
+    - workstation_hardware_profile in ['t460', 'x86-byod-laptop']
     - _pro_mimic_hwe_packages.stdout_lines | length > 0
 
 - name: Deploy reboot-required MOTD notice (surface only, never reboot)

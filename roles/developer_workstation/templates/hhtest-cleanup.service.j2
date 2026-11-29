@@ -4,8 +4,8 @@ Description=Clean old hhtest work files and /tmp leftovers
 
 [Service]
 Type=oneshot
-User={{ hhtest_user }}
-Group={{ hhtest_user }}
-ExecStart={{ hhtest_tools_dir }}/bin/hhtest-cleanup {{ hhtest_cleanup_age_days }} {{ hhtest_home }}/work /tmp
+User={{ workstation_hhtest_user }}
+Group={{ workstation_hhtest_user }}
+ExecStart={{ workstation_hhtest_tools_dir }}/bin/hhtest-cleanup {{ workstation_hhtest_cleanup_age_days }} {{ workstation_hhtest_home }}/work /tmp
 Nice=19
 IOSchedulingClass=idle

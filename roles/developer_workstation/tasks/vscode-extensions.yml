@@ -3,7 +3,7 @@
 # VS Code Extensions
 # =============================================================================
 # Pre-installs a baseline set of extensions matching installed language
-# runtimes and infrastructure tools. Override vscode_extensions in defaults
+# runtimes and infrastructure tools. Override workstation_vscode_extensions in defaults
 # or extra-vars to customize. Users can add more via the VS Code UI.
 # =============================================================================
 
@@ -11,10 +11,10 @@
   ansible.builtin.command:
     cmd: "code --install-extension {{ item }} --force"
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
-  loop: "{{ vscode_extensions }}"
+    HOME: "{{ workstation_dev_user_home }}"
+  loop: "{{ workstation_vscode_extensions }}"
   register: _vscode_ext_result
   changed_when: "'was successfully installed' in (_vscode_ext_result.stdout | default(''))"
   failed_when: false

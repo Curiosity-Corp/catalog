@@ -40,8 +40,8 @@ declares, and fails when the register and the declarations disagree:
 | `collection:<name>` | `galaxy.yml` `dependencies` | the declared range |
 | `ci-collection:<name>` | `ci/requirements.yml` | its Galaxy page |
 | `ci-python:<name>` | `ci/requirements.in` (direct pins; the transitive packages of `ci/requirements.txt` are owned through the direct pin that brings them in) | its PyPI page |
-| `vendor-repo:<key>` | `apt_vendor_repos` in the role defaults | the repository URIs |
-| `github-release:<key>` | `latest_github_repositories` in the role defaults | the GitHub repository |
+| `vendor-repo:<key>` | `workstation_apt_vendor_repos` in the role defaults | the repository URIs |
+| `github-release:<key>` | `workstation_latest_github_repositories` in the role defaults | the GitHub repository |
 
 `check` fails when a declaration is missing from the register, an entry names
 a declaration that no longer exists, a declaration now names something else

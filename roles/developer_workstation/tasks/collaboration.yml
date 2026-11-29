@@ -76,7 +76,7 @@
       [Desktop Entry]
       Name=Mattermost
       Comment=Mattermost Desktop Application
-      Exec=env NODE_EXTRA_CA_CERTS={{ custom_ca_bundle_path }} /opt/mattermost-desktop/mattermost-desktop %U
+      Exec=env NODE_EXTRA_CA_CERTS={{ workstation_custom_ca_bundle_path }} /opt/mattermost-desktop/mattermost-desktop %U
       Icon=/opt/mattermost-desktop/app_icon.png
       Terminal=false
       Type=Application
@@ -137,17 +137,17 @@
 # browser keeps only the last file that sets a given policy, so any other file
 # that sets ExtensionInstallForcelist must list the Bitwarden entry too.
 # Skipped for a browser that is not installed, and everywhere when
-# bitwarden_browser_extensions_enabled is false.
+# workstation_bitwarden_browser_extensions_enabled is false.
 # =============================================================================
 
 - name: Detect installed Chromium-family browsers for the Bitwarden extension
   ansible.builtin.stat:
     path: "{{ item.binary }}"
-  loop: "{{ bitwarden_chromium_extension_targets }}"
+  loop: "{{ workstation_bitwarden_chromium_extension_targets }}"
   loop_control:
     label: "{{ item.name }}"
   register: _bitwarden_browser_binaries
-  when: bitwarden_browser_extensions_enabled | default(true) | bool
+  when: workstation_bitwarden_browser_extensions_enabled | default(true) | bool
 
 - name: Ensure Chromium-family managed policy directories exist
   ansible.builtin.file:
@@ -159,7 +159,7 @@
   loop: "{{ (_bitwarden_browser_binaries | default({})).results | default([]) | selectattr('stat', 'defined') | selectattr('stat.exists') | map(attribute='item') | list }}"
   loop_control:
     label: "{{ item.name }}"
-  when: bitwarden_browser_extensions_enabled | default(true) | bool
+  when: workstation_bitwarden_browser_extensions_enabled | default(true) | bool
 
 - name: Force-install the Bitwarden extension in Chromium-family browsers
   ansible.builtin.copy:
@@ -171,12 +171,12 @@
   loop: "{{ (_bitwarden_browser_binaries | default({})).results | default([]) | selectattr('stat', 'defined') | selectattr('stat.exists') | map(attribute='item') | list }}"
   loop_control:
     label: "{{ item.name }}"
-  when: bitwarden_browser_extensions_enabled | default(true) | bool
+  when: workstation_bitwarden_browser_extensions_enabled | default(true) | bool
 
 # =============================================================================
 # Chromium-family managed policy — removed extensions
 # =============================================================================
-# chromium_removed_extensions lists store ids a host removes from every
+# workstation_chromium_removed_extensions lists store ids a host removes from every
 # profile (ExtensionSettings, installation_mode: removed). One root-owned
 # 25-removed-extensions.json per installed Chromium-family browser; deleted
 # again when the list is empty. Never touches a profile or its data.
@@ -185,18 +185,18 @@
 - name: Check the removed Chromium-family extension ids
   ansible.builtin.assert:
     that:
-      - chromium_removed_extensions is sequence
-      - chromium_removed_extensions is not string
-      - chromium_removed_extensions | reject('match', '^[a-p]{32}$') | list | length == 0
+      - workstation_chromium_removed_extensions is sequence
+      - workstation_chromium_removed_extensions is not string
+      - workstation_chromium_removed_extensions | reject('match', '^[a-p]{32}$') | list | length == 0
     fail_msg: >-
-      chromium_removed_extensions must be a list of Chromium store ids (32 letters a-p);
-      got {{ chromium_removed_extensions }}
+      workstation_chromium_removed_extensions must be a list of Chromium store ids (32 letters a-p);
+      got {{ workstation_chromium_removed_extensions }}
     quiet: true
 
 - name: Detect installed Chromium-family browsers for removed extensions
   ansible.builtin.stat:
     path: "{{ item.binary }}"
-  loop: "{{ bitwarden_chromium_extension_targets }}"
+  loop: "{{ workstation_bitwarden_chromium_extension_targets }}"
   loop_control:
     label: "{{ item.name }}"
   register: _chromium_removed_extension_binaries
@@ -211,13 +211,13 @@
   loop: "{{ _chromium_removed_extension_binaries.results | selectattr('stat', 'defined') | selectattr('stat.exists') | map(attribute='item') | list }}"
   loop_control:
     label: "{{ item.name }}"
-  when: chromium_removed_extensions | length > 0
+  when: workstation_chromium_removed_extensions | length > 0
 
 - name: Remove the listed extensions in Chromium-family browsers
   ansible.builtin.copy:
     content: |
       {% set ns = namespace(settings={}) -%}
-      {% for ext_id in chromium_removed_extensions -%}
+      {% for ext_id in workstation_chromium_removed_extensions -%}
       {% set ns.settings = ns.settings | combine({ext_id: {'installation_mode': 'removed'}}) -%}
       {% endfor -%}
       {{ {'ExtensionSettings': ns.settings} | to_nice_json }}
@@ -228,16 +228,16 @@
   loop: "{{ _chromium_removed_extension_binaries.results | selectattr('stat', 'defined') | selectattr('stat.exists') | map(attribute='item') | list }}"
   loop_control:
     label: "{{ item.name }}"
-  when: chromium_removed_extensions | length > 0
+  when: workstation_chromium_removed_extensions | length > 0
 
 - name: Delete the removed-extensions policy when no extension is listed
   ansible.builtin.file:
     path: "{{ item.policy_dir }}/25-removed-extensions.json"
     state: absent
-  loop: "{{ bitwarden_chromium_extension_targets }}"
+  loop: "{{ workstation_bitwarden_chromium_extension_targets }}"
   loop_control:
     label: "{{ item.name }}"
-  when: chromium_removed_extensions | length == 0
+  when: workstation_chromium_removed_extensions | length == 0
 
 # =============================================================================
 # Snap Firefox — custom CA trust
@@ -248,7 +248,7 @@
 
 - name: Find snap Firefox NSS databases
   ansible.builtin.find:
-    paths: "{{ dev_user_home }}/snap/firefox/common/.mozilla/firefox"
+    paths: "{{ workstation_dev_user_home }}/snap/firefox/common/.mozilla/firefox"
     patterns: "cert9.db"
     recurse: true
   register: _snap_firefox_nssdb
@@ -260,8 +260,8 @@
       -A -t "CT,C,C" -n "{{ ca_item.name }}"
       -i /usr/local/share/ca-certificates/{{ ca_item.name }}.crt
   become: true
-  become_user: "{{ dev_user }}"
-  loop: "{{ _snap_firefox_nssdb.files | product(custom_ca_certificates | default([])) | list }}"
+  become_user: "{{ workstation_dev_user }}"
+  loop: "{{ _snap_firefox_nssdb.files | product(workstation_custom_ca_certificates | default([])) | list }}"
   loop_control:
     label: "{{ item.0.path | dirname | basename }} <- {{ item.1.name }}"
   register: _snap_ff_ca
@@ -269,7 +269,7 @@
   failed_when: false
   vars:
     ca_item: "{{ item.1 }}"
-  when: custom_ca_certificates | default([]) | length > 0
+  when: workstation_custom_ca_certificates | default([]) | length > 0
 
 # =============================================================================
 # Snap Mattermost Desktop — NODE_EXTRA_CA_CERTS override
@@ -289,7 +289,7 @@
       [Desktop Entry]
       X-SnapInstanceName=mattermost-desktop
       Name=Mattermost
-      Exec=env NODE_EXTRA_CA_CERTS={{ custom_ca_bundle_path }} /snap/bin/mattermost-desktop %U
+      Exec=env NODE_EXTRA_CA_CERTS={{ workstation_custom_ca_bundle_path }} /snap/bin/mattermost-desktop %U
       Terminal=false
       Type=Application
       Icon=/snap/mattermost-desktop/current/meta/gui/icon.png
@@ -297,8 +297,8 @@
       Comment=Mattermost
       MimeType=x-scheme-handler/mattermost;
       Categories=Network;InstantMessaging;
-    dest: "{{ dev_user_home }}/.local/share/applications/mattermost-desktop_mattermost-desktop.desktop"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    dest: "{{ workstation_dev_user_home }}/.local/share/applications/mattermost-desktop_mattermost-desktop.desktop"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0644"
   when: _mattermost_snap.stat.exists

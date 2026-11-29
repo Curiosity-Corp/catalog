@@ -2,7 +2,7 @@
 # =============================================================================
 # Per-user pre-flight validation
 # =============================================================================
-# Included once per item of dev_users with loop_var dw_user. Never reference
+# Included once per item of workstation_dev_users with loop_var dw_user. Never reference
 # the primary account's variables here: that would collapse every iteration
 # onto the primary account (tests/test_desktop_multiuser.py).
 #

@@ -79,26 +79,26 @@
         dest: "{{ fixture }}/render/earlyoom.plain"
         mode: "0644"
       vars:
-        earlyoom_mem_percent: "5"
-        earlyoom_swap_percent: "50"
-        earlyoom_report_interval: 60
-        earlyoom_prefer_regex: ""
-        earlyoom_avoid_regex: ""
+        workstation_earlyoom_mem_percent: "5"
+        workstation_earlyoom_swap_percent: "50"
+        workstation_earlyoom_report_interval: 60
+        workstation_earlyoom_prefer_regex: ""
+        workstation_earlyoom_avoid_regex: ""
 
     - name: Check the earlyoom arguments
       ansible.builtin.assert:
         that:
-          - _default is search('(?m)^EARLYOOM_ARGS="-r 300 -m 8,4 -s 15,8 --prefer ' ~ (earlyoom_prefer_regex | quote | regex_escape) ~ ' --avoid ' ~ (earlyoom_avoid_regex | quote | regex_escape) ~ '"$')
+          - _default is search('(?m)^EARLYOOM_ARGS="-r 300 -m 8,4 -s 15,8 --prefer ' ~ (workstation_earlyoom_prefer_regex | quote | regex_escape) ~ ' --avoid ' ~ (workstation_earlyoom_avoid_regex | quote | regex_escape) ~ '"$')
           - _plain is search('(?m)^EARLYOOM_ARGS="-r 60 -m 5 -s 50"$')
-          - must_avoid | reject('match', earlyoom_avoid_regex) | list == []
-          - must_prefer | reject('match', earlyoom_prefer_regex) | list == []
-          - must_prefer | select('match', earlyoom_avoid_regex) | list == []
-          - must_avoid | select('match', earlyoom_prefer_regex) | list == []
+          - must_avoid | reject('match', workstation_earlyoom_avoid_regex) | list == []
+          - must_prefer | reject('match', workstation_earlyoom_prefer_regex) | list == []
+          - must_prefer | select('match', workstation_earlyoom_avoid_regex) | list == []
+          - must_avoid | select('match', workstation_earlyoom_prefer_regex) | list == []
         fail_msg: |-
           defaults: {{ _default }}
           plain: {{ _plain }}
-          not avoided: {{ must_avoid | reject('match', earlyoom_avoid_regex) | list }}
-          not preferred: {{ must_prefer | reject('match', earlyoom_prefer_regex) | list }}
+          not avoided: {{ must_avoid | reject('match', workstation_earlyoom_avoid_regex) | list }}
+          not preferred: {{ must_prefer | reject('match', workstation_earlyoom_prefer_regex) | list }}
       vars:
         _default: "{{ lookup('ansible.builtin.file', fixture ~ '/render/earlyoom.default') }}"
         _plain: "{{ lookup('ansible.builtin.file', fixture ~ '/render/earlyoom.plain') }}"
@@ -111,7 +111,7 @@
         mode: "0644"
       loop: [false, true]
       vars:
-        zram_swap_enabled: "{{ item }}"
+        workstation_zram_swap_enabled: "{{ item }}"
 
     - name: Render the zram generator config
       ansible.builtin.template:
@@ -122,7 +122,7 @@
     - name: Check swappiness, page-cluster and the zram device
       ansible.builtin.assert:
         that:
-          - zram_swap_enabled is false
+          - workstation_zram_swap_enabled is false
           - _off is search('(?m)^vm.swappiness=10$')
           - _off is not search('page-cluster')
           - _on is search('(?m)^vm.swappiness=100$')
@@ -181,10 +181,10 @@
         name: developer_workstation
         tasks_from: browser-memory-cap.yml
       vars:
-        dev_users: [{name: "{{ _ids.results[0].stdout }}", group: "{{ _ids.results[1].stdout }}", home: "{{ home }}"}]
-        browser_memory_cap_enabled: true
-        browser_memory_cap_browsers: ["{{ fake_browser }}", "{{ absent_browser }}"]
-        pia_tunnel_apps: []
+        workstation_dev_users: [{name: "{{ _ids.results[0].stdout }}", group: "{{ _ids.results[1].stdout }}", home: "{{ home }}"}]
+        workstation_browser_memory_cap_enabled: true
+        workstation_browser_memory_cap_browsers: ["{{ fake_browser }}", "{{ absent_browser }}"]
+        workstation_pia_tunnel_apps: []
         _bmc_applications_dir: "{{ fixture }}/apps"
 
     - name: Check the launcher syntax
@@ -222,11 +222,11 @@
         name: developer_workstation
         tasks_from: browser-memory-cap.yml
       vars:
-        dev_users: [{name: "{{ _ids.results[0].stdout }}", group: "{{ _ids.results[1].stdout }}", home: "{{ home }}"}]
-        browser_memory_cap_enabled: true
-        browser_memory_cap_browsers: ["{{ fake_browser }}"]
-        pia_tunnel_apps: [fakebrowser]
-        pia_tunnel_app_definitions: {fakebrowser: {desktop_ids: [fakebrowser.desktop], diverted: []}}
+        workstation_dev_users: [{name: "{{ _ids.results[0].stdout }}", group: "{{ _ids.results[1].stdout }}", home: "{{ home }}"}]
+        workstation_browser_memory_cap_enabled: true
+        workstation_browser_memory_cap_browsers: ["{{ fake_browser }}"]
+        workstation_pia_tunnel_apps: [fakebrowser]
+        workstation_pia_tunnel_app_definitions: {fakebrowser: {desktop_ids: [fakebrowser.desktop], diverted: []}}
         _bmc_applications_dir: "{{ fixture }}/apps"
 
     - name: Check that the PIA tunnel's browser has no launcher of this role
@@ -245,10 +245,10 @@
       loop_control:
         loop_var: memres_cap_on
       vars:
-        dev_users: [{name: "{{ _ids.results[0].stdout }}", group: "{{ _ids.results[1].stdout }}", home: "{{ home }}"}]
-        browser_memory_cap_enabled: "{{ memres_cap_on }}"
-        browser_memory_cap_browsers: ["{{ fake_browser }}"]
-        pia_tunnel_apps: []
+        workstation_dev_users: [{name: "{{ _ids.results[0].stdout }}", group: "{{ _ids.results[1].stdout }}", home: "{{ home }}"}]
+        workstation_browser_memory_cap_enabled: "{{ memres_cap_on }}"
+        workstation_browser_memory_cap_browsers: ["{{ fake_browser }}"]
+        workstation_pia_tunnel_apps: []
         _bmc_applications_dir: "{{ fixture }}/apps"
 
     - name: Check that turning the cap off removes what it wrote, and only that
@@ -258,4 +258,4 @@
           - override is not exists
           - (home ~ '/.local/share/applications/mine.desktop') is exists
           - (fixture ~ '/apps/fakebrowser.desktop') is exists
-        fail_msg: Turning browser_memory_cap_enabled off left a file or removed one it did not write.
+        fail_msg: Turning workstation_browser_memory_cap_enabled off left a file or removed one it did not write.

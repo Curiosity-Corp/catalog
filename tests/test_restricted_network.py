@@ -90,9 +90,9 @@ def test_failed_release_discovery_refuses_a_stale_fallback(tmp_path: Path) -> No
             "lab_no_proxy": "",
             # One source keeps the retries short; the token is a fake that only
             # stops the role from calling the GitHub CLI.
-            "latest_github_repositories": {"probe": "example/probe"},
-            "latest_github_release_tag_prefixes": {},
-            "github_api_token": "not-a-real-token",
+            "workstation_latest_github_repositories": {"probe": "example/probe"},
+            "workstation_latest_github_release_tag_prefixes": {},
+            "workstation_github_api_token": "not-a-real-token",
             "workstation_update_state_dir": str(tmp_path / "state"),
         }
         env = dict(os.environ, ANSIBLE_ROLES_PATH=str(ROOT / "roles"), ANSIBLE_NOCOLOR="1", ANSIBLE_FORCE_COLOR="0")

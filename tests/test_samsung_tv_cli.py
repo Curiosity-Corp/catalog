@@ -671,7 +671,7 @@ def test_script_never_puts_the_token_on_a_command_line_or_logs_it() -> None:
 
 
 def test_only_deskmeet_opts_in_to_the_tv_cli() -> None:
-    for name, profile in DEFAULTS["hardware_profiles"].items():
+    for name, profile in DEFAULTS["workstation_hardware_profiles"].items():
         assert bool(profile.get("samsung_tv_cli", False)) == (name == "deskmeet-b760"), name
 
 
@@ -684,13 +684,13 @@ def test_role_installs_the_cli_and_its_dependency() -> None:
     assert copy == {"src": "curiosity-tv", "dest": "/usr/local/bin/curiosity-tv", "owner": "root", "group": "root", "mode": "0755"}
     main = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
     include = next(t for t in main if _include_file(t) == "samsung-tv-cli.yml")
-    assert "samsung_tv_cli_enabled | bool" in include["when"]
-    assert "samsung_tv_cli_enabled" in DEFAULTS
+    assert "workstation_samsung_tv_cli_enabled | bool" in include["when"]
+    assert "workstation_samsung_tv_cli_enabled" in DEFAULTS
     # The vault name is private: the repository ships it empty.
-    assert DEFAULTS["samsung_tv_key_vault"] == ""
+    assert DEFAULTS["workstation_samsung_tv_key_vault"] == ""
     settings = by_name["Render the Samsung TV Key Vault settings"]["ansible.builtin.copy"]
     assert settings["dest"] == "/etc/curiosity/samsung-tv.env"
-    assert "CURIOSITY_TV_KEY_VAULT={{ samsung_tv_key_vault }}" in settings["content"]
+    assert "CURIOSITY_TV_KEY_VAULT={{ workstation_samsung_tv_key_vault }}" in settings["content"]
 
 
 # ------------------------------------------------------------ hard deadlines

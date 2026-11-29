@@ -163,7 +163,7 @@ def test_launcher_items_and_helpers_come_from_installed_packages() -> None:
 
 
 def test_layout_default_and_validation() -> None:
-    assert _defaults()["minimal_desktop_tint2_layout"] == "bottom"
+    assert _defaults()["workstation_minimal_desktop_tint2_layout"] == "bottom"
     tasks = _tasks("minimal-desktop-tint2.yml")
     validate = _named(tasks, "Validate the tint2 panel layout")
     condition = validate["ansible.builtin.assert"]["that"]
@@ -183,12 +183,12 @@ def test_layout_is_selected_per_user_and_deployed_with_user_ownership() -> None:
     tasks = _tasks("minimal-desktop-tint2.yml")
     select = _named(tasks, "Select the tint2 panel layout")["ansible.builtin.set_fact"]
     template = jinja2.Environment().from_string(select["_minimal_desktop_tint2_layout"])
-    default_layout = _defaults()["minimal_desktop_tint2_layout"]
+    default_layout = _defaults()["workstation_minimal_desktop_tint2_layout"]
     plain_user = {"name": "a", "home": "/home/a"}
     top_user = {"name": "b", "home": "/home/b", "tint2_layout": "top"}
-    assert template.render(dw_user=plain_user, minimal_desktop_tint2_layout=default_layout) == "bottom"
-    assert template.render(dw_user=top_user, minimal_desktop_tint2_layout=default_layout) == "top"
-    assert template.render(dw_user=plain_user, minimal_desktop_tint2_layout="top") == "top"
+    assert template.render(dw_user=plain_user, workstation_minimal_desktop_tint2_layout=default_layout) == "bottom"
+    assert template.render(dw_user=top_user, workstation_minimal_desktop_tint2_layout=default_layout) == "top"
+    assert template.render(dw_user=plain_user, workstation_minimal_desktop_tint2_layout="top") == "top"
 
     deploy = _named(tasks, "Deploy the selected tint2 panel layout")["ansible.builtin.copy"]
     assert deploy["src"] == "minimal-desktop/tint2/{{ _minimal_desktop_tint2_layout }}.tint2rc"
@@ -330,7 +330,7 @@ def test_screens_off_fails_clearly_without_dpms_or_display() -> None:
 
 
 def test_xdg_autostart_overrides_are_configurable_and_cover_the_required_ids() -> None:
-    hidden = _defaults()["minimal_desktop_xdg_autostart_hidden"]
+    hidden = _defaults()["workstation_minimal_desktop_xdg_autostart_hidden"]
     assert set(hidden) == HIDDEN_XDG_IDS
     assert len(hidden) == len(set(hidden))
 
@@ -343,7 +343,7 @@ def test_xdg_autostart_overrides_are_deployed_per_user_and_hidden() -> None:
     assert directory["owner"] == directory["group"] == "{{ dw_user.name }}"
 
     hide = _named(tasks, "Hide XDG autostart entries")
-    assert hide["loop"] == "{{ minimal_desktop_xdg_autostart_hidden }}"
+    assert hide["loop"] == "{{ workstation_minimal_desktop_xdg_autostart_hidden }}"
     copy = hide["ansible.builtin.copy"]
     assert copy["dest"] == "{{ dw_user.home }}/.config/autostart/{{ item }}.desktop"
     assert copy["owner"] == copy["group"] == "{{ dw_user.name }}"
@@ -363,8 +363,8 @@ def test_xdg_autostart_overrides_are_deployed_per_user_and_hidden() -> None:
     environment = jinja2.Environment()
     environment.tests["match"] = lambda value, pattern: re.match(pattern, value) is not None  # Ansible's test
     accepts = environment.compile_expression(validate["that"][-1])
-    assert accepts(minimal_desktop_xdg_autostart_hidden=["nm-applet", "org.example.App"]) is True
-    assert accepts(minimal_desktop_xdg_autostart_hidden=["../evil"]) is False
+    assert accepts(workstation_minimal_desktop_xdg_autostart_hidden=["nm-applet", "org.example.App"]) is True
+    assert accepts(workstation_minimal_desktop_xdg_autostart_hidden=["../evil"]) is False
 
 
 def test_xdg_autostart_is_looped_over_dev_users_and_never_references_the_primary_account() -> None:
@@ -374,7 +374,7 @@ def test_xdg_autostart_is_looped_over_dev_users_and_never_references_the_primary
         task["ansible.builtin.include_tasks"]["file"]: task for task in _tasks("minimal-desktop.yml") if "ansible.builtin.include_tasks" in task
     }
     task = includes["minimal-desktop-xdg-autostart.yml"]
-    assert task["loop"] == "{{ dev_users }}"
+    assert task["loop"] == "{{ workstation_dev_users }}"
     assert task["when"] == "workstation_profile != 'byod-kiosk'"
     assert task["loop_control"]["loop_var"] == "dw_user"
 

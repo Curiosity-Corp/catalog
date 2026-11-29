@@ -12,17 +12,17 @@ const DEFAULTS: &str = "---
 workstation_profile: desktop
 
 # Hardware selection.
-hardware_profile: ''
+workstation_hardware_profile: ''
 
 # Known hardware.
-hardware_profiles:
+workstation_hardware_profiles:
   laptop-a:
     description: Small laptop | with a pipe
     ssh_key: ssh-ed25519 AAAA-not-copied
     swap: 4
 
 # Wi-Fi network key.
-wifi_psk: correct-horse
+workstation_wifi_psk: correct-horse
 
 # Path the role writes its marker to.
 build_marker: /var/lib/x
@@ -105,16 +105,16 @@ fn generates_the_reference() {
     assert!(text.contains("| `feature_mode` | string | `\"fast\"` | `\"fast\"`, `\"safe\"` | experimental |  | Picks the speed. |"), "{text}");
     assert!(
         text.contains(
-            "| `wifi_psk` | string | (redacted) |  | supported | secret | Wi-Fi network key. |"
+            "| `workstation_wifi_psk` | string | (redacted) |  | supported | secret | Wi-Fi network key. |"
         ),
         "{text}"
     );
     assert!(
-        text.contains("| `hardware_profiles` | dict | mapping, 1 key |"),
+        text.contains("| `workstation_hardware_profiles` | dict | mapping, 1 key |"),
         "{text}"
     );
     assert!(
-        text.contains("| `hardware_profile` | string | `\"\"` | `\"laptop-a\"` |"),
+        text.contains("| `workstation_hardware_profile` | string | `\"\"` | `\"laptop-a\"` |"),
         "{text}"
     );
     assert!(

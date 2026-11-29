@@ -8,4 +8,4 @@ kernel.hardlockup_panic = 1
 kernel.softlockup_panic = 1
 kernel.hardlockup_all_cpu_backtrace = 1
 kernel.softlockup_all_cpu_backtrace = 1
-kernel.panic = {{ developer_workstation_crash_diagnostics.panic_reboot_seconds | default(30) | int }}
+kernel.panic = {{ workstation_crash_diagnostics.panic_reboot_seconds | default(30) | int }}

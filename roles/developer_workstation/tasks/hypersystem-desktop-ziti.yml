@@ -6,13 +6,13 @@
 # owns the tunnel (package, OIDC hooks, split DNS, health guard); this file only:
 #
 #   1. enrols the laptop's device identity from a one-time enrollment token
-#      (hypersystem_desktop_ziti_enrollment_jwt) into
-#      hypersystem_desktop_ziti_identity_dir/<hypersystem_desktop_ziti_identity_name>.json
+#      (workstation_hypersystem_desktop_ziti_enrollment_jwt) into
+#      workstation_hypersystem_desktop_ziti_identity_dir/<workstation_hypersystem_desktop_ziti_identity_name>.json
 #      when that file does not exist yet, and asks for the guarded tunnel restart
 #      (handler "Restart ziti-edge-tunnel", which defers while an ssh session is
 #      live) so the tunnel loads it;
 #   2. checks, through the tunnel's own `tunnel_status`, that the identity is
-#      loaded and offers every service in hypersystem_desktop_ziti_services.
+#      loaded and offers every service in workstation_hypersystem_desktop_ziti_services.
 #
 # The token and the service names are inputs: the role names no controller, no
 # service and no credential. The token is used once, written only to a root-only
@@ -22,26 +22,26 @@
 - name: Validate the Ziti identity settings
   ansible.builtin.assert:
     that:
-      - hypersystem_desktop_ziti_identity_name | length == 0 or hypersystem_desktop_ziti_identity_name is match('^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$')
-      - hypersystem_desktop_ziti_identity_dir is match('^/')
-      - hypersystem_desktop_ziti_services is sequence and hypersystem_desktop_ziti_services is not string
-      - hypersystem_desktop_ziti_services | select('match', '^[A-Za-z0-9][A-Za-z0-9._-]*$') | list | length == hypersystem_desktop_ziti_services | length
-      - hypersystem_desktop_ziti_enrollment_jwt | length == 0 or hypersystem_desktop_ziti_identity_name | length > 0
-      - hypersystem_desktop_ziti_service_wait | int >= 0
+      - workstation_hypersystem_desktop_ziti_identity_name | length == 0 or workstation_hypersystem_desktop_ziti_identity_name is match('^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$')
+      - workstation_hypersystem_desktop_ziti_identity_dir is match('^/')
+      - workstation_hypersystem_desktop_ziti_services is sequence and workstation_hypersystem_desktop_ziti_services is not string
+      - workstation_hypersystem_desktop_ziti_services | select('match', '^[A-Za-z0-9][A-Za-z0-9._-]*$') | list | length == workstation_hypersystem_desktop_ziti_services | length
+      - workstation_hypersystem_desktop_ziti_enrollment_jwt | length == 0 or workstation_hypersystem_desktop_ziti_identity_name | length > 0
+      - workstation_hypersystem_desktop_ziti_service_wait | int >= 0
     fail_msg: >-
-      hypersystem_desktop_ziti_identity_name must be a file-safe name (letters, digits,
+      workstation_hypersystem_desktop_ziti_identity_name must be a file-safe name (letters, digits,
       dot, dash, underscore; it names <identity_dir>/<name>.json),
-      hypersystem_desktop_ziti_identity_dir an absolute path,
-      hypersystem_desktop_ziti_services a list of Ziti service names, and an enrollment
-      token (hypersystem_desktop_ziti_enrollment_jwt) needs an identity name to enrol into.
+      workstation_hypersystem_desktop_ziti_identity_dir an absolute path,
+      workstation_hypersystem_desktop_ziti_services a list of Ziti service names, and an enrollment
+      token (workstation_hypersystem_desktop_ziti_enrollment_jwt) needs an identity name to enrol into.
     quiet: true
 
 - name: Set the Ziti identity file
   ansible.builtin.set_fact:
     _hsd_ziti_identity_file: >-
       {{
-        (hypersystem_desktop_ziti_identity_dir ~ '/' ~ hypersystem_desktop_ziti_identity_name ~ '.json')
-        if hypersystem_desktop_ziti_identity_name | length > 0 else ''
+        (workstation_hypersystem_desktop_ziti_identity_dir ~ '/' ~ workstation_hypersystem_desktop_ziti_identity_name ~ '.json')
+        if workstation_hypersystem_desktop_ziti_identity_name | length > 0 else ''
       }}
     _hsd_ziti_enrolled_now: false
 
@@ -54,11 +54,11 @@
 - name: Require an enrollment token for a missing identity
   ansible.builtin.assert:
     that:
-      - hypersystem_desktop_ziti_enrollment_jwt | length > 0
+      - workstation_hypersystem_desktop_ziti_enrollment_jwt | length > 0
     fail_msg: >-
       The Ziti identity {{ _hsd_ziti_identity_file }} is not enrolled yet. Supply the
       one-time enrollment token the Ziti administrator issued for this laptop as
-      hypersystem_desktop_ziti_enrollment_jwt (from Ansible Vault or `-e @file`, never a
+      workstation_hypersystem_desktop_ziti_enrollment_jwt (from Ansible Vault or `-e @file`, never a
       file in Git), or enrol the identity by hand and re-run.
     quiet: true
   when:
@@ -73,7 +73,7 @@
     - name: Check that the Ziti tunnel is installed  # noqa: command-instead-of-module
       ansible.builtin.command:
         argv:
-          - "{{ hypersystem_desktop_ziti_tunnel_command }}"
+          - "{{ workstation_hypersystem_desktop_ziti_tunnel_command }}"
           - version
       register: _hsd_ziti_version
       changed_when: false
@@ -85,17 +85,17 @@
         that:
           - _hsd_ziti_version.rc | default(1) == 0
         fail_msg: >-
-          Cannot enrol {{ _hsd_ziti_identity_file }}: `{{ hypersystem_desktop_ziti_tunnel_command }}
+          Cannot enrol {{ _hsd_ziti_identity_file }}: `{{ workstation_hypersystem_desktop_ziti_tunnel_command }}
           version` failed ({{ _hsd_ziti_version.msg | default(_hsd_ziti_version.stderr | default('no output')) | trim }}).
-          Install the tunnel first (ziti_enabled: true, tag ziti), or point
-          hypersystem_desktop_ziti_tunnel_command at it.
+          Install the tunnel first (workstation_ziti_enabled: true, tag ziti), or point
+          workstation_hypersystem_desktop_ziti_tunnel_command at it.
         quiet: true
 
     - name: Report the enrollment a real run would do
       ansible.builtin.debug:
         msg: >-
           Check mode: would enrol {{ _hsd_ziti_identity_file }} from the supplied token and
-          restart {{ ziti_service_name }} when no ssh session is live.
+          restart {{ workstation_ziti_service_name }} when no ssh session is live.
       when: ansible_check_mode
 
     - name: Enrol from the one-time token
@@ -109,7 +109,7 @@
 
         - name: Write the enrollment token
           ansible.builtin.copy:
-            content: "{{ hypersystem_desktop_ziti_enrollment_jwt | trim }}\n"
+            content: "{{ workstation_hypersystem_desktop_ziti_enrollment_jwt | trim }}\n"
             dest: "{{ _hsd_ziti_jwt_file.path }}"
             owner: root
             group: root
@@ -118,16 +118,16 @@
 
         - name: Ensure the Ziti identity directory exists
           ansible.builtin.file:
-            path: "{{ hypersystem_desktop_ziti_identity_dir }}"
+            path: "{{ workstation_hypersystem_desktop_ziti_identity_dir }}"
             state: directory
             owner: root
-            group: "{{ hypersystem_desktop_ziti_group }}"
+            group: "{{ workstation_hypersystem_desktop_ziti_group }}"
             mode: "0770"
 
         - name: Enrol the identity with the Ziti controller
           ansible.builtin.command:
             argv:
-              - "{{ hypersystem_desktop_ziti_tunnel_command }}"
+              - "{{ workstation_hypersystem_desktop_ziti_tunnel_command }}"
               - enroll
               - --jwt
               - "{{ _hsd_ziti_jwt_file.path }}"
@@ -141,7 +141,7 @@
           ansible.builtin.file:
             path: "{{ _hsd_ziti_identity_file }}"
             owner: root
-            group: "{{ hypersystem_desktop_ziti_group }}"
+            group: "{{ workstation_hypersystem_desktop_ziti_group }}"
             mode: "0660"
 
         - name: Remember that the identity was enrolled in this run
@@ -176,12 +176,12 @@
 # -----------------------------------------------------------------------------
 - name: Check the suite services through the tunnel
   when:
-    - hypersystem_desktop_ziti_services | length > 0
+    - workstation_hypersystem_desktop_ziti_services | length > 0
     - not (_hsd_ziti_enrolled_now | bool)
   block:
     - name: Read the Ziti tunnel state  # noqa: command-instead-of-module
       ansible.builtin.command:
-        cmd: "systemctl is-active -- {{ ziti_service_name }}"
+        cmd: "systemctl is-active -- {{ workstation_ziti_service_name }}"
       register: _hsd_ziti_active
       changed_when: false
       failed_when: false
@@ -190,27 +190,27 @@
     - name: Ask the tunnel which services it offers  # noqa: command-instead-of-module
       ansible.builtin.command:
         argv:
-          - "{{ hypersystem_desktop_ziti_tunnel_command }}"
+          - "{{ workstation_hypersystem_desktop_ziti_tunnel_command }}"
           - tunnel_status
       register: _hsd_ziti_status
       changed_when: false
       failed_when: false
       check_mode: false
-      retries: "{{ (hypersystem_desktop_ziti_service_wait | int / 5) | round(0, 'ceil') | int }}"
+      retries: "{{ (workstation_hypersystem_desktop_ziti_service_wait | int / 5) | round(0, 'ceil') | int }}"
       delay: 5
       until: >-
         (_hsd_ziti_status.rc | default(1) == 0)
         and (_hsd_ziti_status.stdout | hypersystem_desktop_ziti_check(_hsd_ziti_identity_file,
-             hypersystem_desktop_ziti_services)).ok
+             workstation_hypersystem_desktop_ziti_services)).ok
       when: _hsd_ziti_active.stdout | default('') | trim == 'active'
 
     - name: Read the tunnel status
       ansible.builtin.set_fact:
         _hsd_ziti_result: >-
           {{
-            (_hsd_ziti_status.stdout | hypersystem_desktop_ziti_check(_hsd_ziti_identity_file, hypersystem_desktop_ziti_services))
+            (_hsd_ziti_status.stdout | hypersystem_desktop_ziti_check(_hsd_ziti_identity_file, workstation_hypersystem_desktop_ziti_services))
             if (_hsd_ziti_status.rc | default(1)) == 0
-            else {'ok': false, 'loaded': false, 'missing': hypersystem_desktop_ziti_services,
+            else {'ok': false, 'loaded': false, 'missing': workstation_hypersystem_desktop_ziti_services,
                   'error': (_hsd_ziti_status.stderr | default('') or _hsd_ziti_status.msg | default('') or 'tunnel_status failed') | trim}
           }}
       when: _hsd_ziti_active.stdout | default('') | trim == 'active'
@@ -224,21 +224,21 @@
           {{ _hsd_ziti_result.error }}.
           {% elif not _hsd_ziti_result.loaded %}No Ziti identity
           {{ ('from ' ~ _hsd_ziti_identity_file) if _hsd_ziti_identity_file else '' }} is loaded
-          in {{ ziti_service_name }}; check `journalctl -u {{ ziti_service_name }}`.
+          in {{ workstation_ziti_service_name }}; check `journalctl -u {{ workstation_ziti_service_name }}`.
           {% else %}The Ziti identity {{ _hsd_ziti_identity_file or '(any loaded)' }} does not
           offer these services: {{ _hsd_ziti_result.missing | join(', ') }}. The Ziti
           administrator must create them and grant this laptop a dial policy for them.
-          {% endif %}Set hypersystem_desktop_ziti_require_services: false to install the apps
+          {% endif %}Set workstation_hypersystem_desktop_ziti_require_services: false to install the apps
           anyway and check later with `hypersystem-desktop doctor`.
         quiet: true
       when:
         - _hsd_ziti_active.stdout | default('') | trim == 'active'
-        - hypersystem_desktop_ziti_require_services | bool
+        - workstation_hypersystem_desktop_ziti_require_services | bool
 
     - name: Report a stopped tunnel
       ansible.builtin.debug:
         msg: >-
-          {{ ziti_service_name }} is {{ _hsd_ziti_active.stdout | default('') | trim or 'not running' }},
+          {{ workstation_ziti_service_name }} is {{ _hsd_ziti_active.stdout | default('') | trim or 'not running' }},
           so the suite services were not checked. Start it and run `hypersystem-desktop doctor`.
       when: _hsd_ziti_active.stdout | default('') | trim != 'active'
 
@@ -250,4 +250,4 @@
       services with `hypersystem-desktop doctor`.
   when:
     - _hsd_ziti_enrolled_now | bool
-    - hypersystem_desktop_ziti_services | length > 0
+    - workstation_hypersystem_desktop_ziti_services | length > 0

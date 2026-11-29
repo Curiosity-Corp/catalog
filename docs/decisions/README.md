@@ -40,3 +40,4 @@ Routine fixes and documentation changes do not need one.
 | [0007](0007-dependency-register.md) | The dependency register is curated data held to the declarations by catalog-tools | accepted |
 | [0008](0008-collection-scoped-variable-names.md) | Collection-scoped variable names, moved family by family | accepted |
 | [0009](0009-capabilities-in-one-role.md) | Capabilities in one role, selected by a variable | accepted |
+| [0010](0010-native-defaults-with-a-carried-over-old-name.md) | Native defaults with a carried-over old name | accepted |

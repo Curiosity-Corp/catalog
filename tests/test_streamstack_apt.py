@@ -1,4 +1,4 @@
-"""StreamStack from its signed apt repository, behind `streamstack_source` (catalog#183).
+"""StreamStack from its signed apt repository, behind `workstation_streamstack_source` (catalog#183).
 
 The default (`vendored`) must leave every existing host exactly as it was: the plan of the StreamStack task files
 (tests/streamstack_plan.py: every task that can change a host, its rendered arguments, loops, file and template
@@ -42,7 +42,7 @@ HOST = "gitlab.example.test"
 
 
 def _apt_plan() -> list[dict[str, Any]]:
-    return plan("apt", {"streamstack_apt_gitlab_host": HOST})
+    return plan("apt", {"workstation_streamstack_apt_gitlab_host": HOST})
 
 
 def _entry(entries: list[dict[str, Any]], name: str) -> dict[str, Any]:
@@ -75,19 +75,19 @@ def _writes(entries: list[dict[str, Any]]) -> list[tuple[str, str]]:
 
 
 def test_the_default_is_the_vendored_release() -> None:
-    assert DEFAULTS["streamstack_source"] == "vendored"
-    assert SPECS["streamstack_source"]["choices"] == ["vendored", "apt"]
+    assert DEFAULTS["workstation_streamstack_source"] == "vendored"
+    assert SPECS["workstation_streamstack_source"]["choices"] == ["vendored", "apt"]
     for key in DEFAULTS:
-        if key.startswith("streamstack_apt_") or key == "streamstack_source":
+        if key.startswith("streamstack_apt_") or key == "workstation_streamstack_source":
             assert key in SPECS, key
 
 
 def test_the_repository_url_is_empty_until_a_host_names_the_gitlab_server() -> None:
     # validate-config.yml accepts an empty *_url or an https:// one: a default that rendered "https:///api/..." on
     # hosts that never opt in stopped every run (the quickstart preview found it).
-    template = jinja2.Environment().from_string(DEFAULTS["streamstack_apt_repo_url"])
-    assert template.render(streamstack_apt_gitlab_host="", streamstack_apt_project_id=2122) == ""
-    assert (template.render(streamstack_apt_gitlab_host="gitlab.example.org", streamstack_apt_project_id=2122)
+    template = jinja2.Environment().from_string(DEFAULTS["workstation_streamstack_apt_repo_url"])
+    assert template.render(workstation_streamstack_apt_gitlab_host="", workstation_streamstack_apt_project_id=2122) == ""
+    assert (template.render(workstation_streamstack_apt_gitlab_host="gitlab.example.org", workstation_streamstack_apt_project_id=2122)
             == "https://gitlab.example.org/api/v4/projects/2122/packages/generic/streamstack-apt/stable")
 
 
@@ -104,7 +104,7 @@ def test_the_apt_plan_differs_from_the_vendored_one() -> None:
 def test_main_validates_the_source() -> None:
     validate = yaml.safe_load((ROLE / "tasks/streamstack.yml").read_text())[0]
     assert validate["name"] == "Validate the StreamStack settings"
-    assert "streamstack_source in ['vendored', 'apt']" in validate["ansible.builtin.assert"]["that"]
+    assert "workstation_streamstack_source in ['vendored', 'apt']" in validate["ansible.builtin.assert"]["that"]
 
 
 # --- the apt path ---------------------------------------------------------------------------------------------------
@@ -176,26 +176,26 @@ def test_the_credentials_must_be_root_only_and_come_from_the_bootstrap() -> None
     assert "_streamstack_apt_auth.stat.mode == '0600'" in that
     assert "_streamstack_apt_auth.stat.pw_name == 'root'" in that
     assert "scripts/bootstrap-streamstack-apt.sh" in check["ansible.builtin.assert"]["fail_msg"]
-    assert DEFAULTS["streamstack_apt_auth_file"] == "/etc/apt/auth.conf.d/streamstack.conf"
+    assert DEFAULTS["workstation_streamstack_apt_auth_file"] == "/etc/apt/auth.conf.d/streamstack.conf"
     # The role never writes or reads the credentials file.
-    assert not [p for _, p in _writes(_apt_plan()) if p == DEFAULTS["streamstack_apt_auth_file"]]
+    assert not [p for _, p in _writes(_apt_plan()) if p == DEFAULTS["workstation_streamstack_apt_auth_file"]]
     assert "slurp" not in (ROLE / "tasks/streamstack-apt.yml").read_text()
 
 
 def test_the_package_is_installed_at_the_pinned_version_and_drives_the_restart() -> None:
     tasks = yaml.safe_load((ROLE / "tasks/streamstack-apt.yml").read_text())
     install = next(t for t in tasks if "ansible.builtin.apt" in t)
-    assert install["ansible.builtin.apt"]["name"] == "streamstack={{ streamstack_apt_release }}"
+    assert install["ansible.builtin.apt"]["name"] == "streamstack={{ workstation_streamstack_apt_release }}"
     assert install["ansible.builtin.apt"]["allow_downgrade"] is True
     # The Console restart and the lights/deck try-restart read this register (streamstack.yml).
     assert install["register"] == "_streamstack_package_replaced"
-    rendered = _entry(_apt_plan(), "Install StreamStack from the apt repository at version {{ streamstack_apt_release }}")
-    assert rendered["args"]["ansible.builtin.apt"]["name"] == f"streamstack={DEFAULTS['streamstack_apt_release']}"
+    rendered = _entry(_apt_plan(), "Install StreamStack from the apt repository at version {{ workstation_streamstack_apt_release }}")
+    assert rendered["args"]["ansible.builtin.apt"]["name"] == f"streamstack={DEFAULTS['workstation_streamstack_apt_release']}"
     # Included, not imported: on a vendored host no apt task registers over the vendored replacement result.
     main = yaml.safe_load((ROLE / "tasks/streamstack.yml").read_text())
     (include,) = [t for t in main if t.get("ansible.builtin.include_tasks")]
     assert include["ansible.builtin.include_tasks"]["file"] == "streamstack-apt.yml"
-    assert include["when"] == "streamstack_source == 'apt'"
+    assert include["when"] == "workstation_streamstack_source == 'apt'"
     assert main.index(include) > next(i for i, t in enumerate(main) if t["name"] == "Install the vendored StreamStack")
 
 
@@ -280,9 +280,9 @@ def test_the_role_units_stay_and_run_the_packaged_commands() -> None:
 
 
 def test_the_packaged_bridge_and_auto_links_point_at_the_package_units() -> None:
-    entries = plan("apt", {"streamstack_apt_gitlab_host": HOST, "streamstack_auto_autostart": True,
-                           "streamstack_canon_bridge_autostart": True, "streamstack_canon_bridge": "gphoto2",
-                           "streamstack_camera_external": False})
+    entries = plan("apt", {"workstation_streamstack_apt_gitlab_host": HOST, "workstation_streamstack_auto_autostart": True,
+                           "workstation_streamstack_canon_bridge_autostart": True, "workstation_streamstack_canon_bridge": "gphoto2",
+                           "workstation_streamstack_camera_external": False})
     links = {body["path"]: body["src"] for _, module, body in _bodies(entries)
              if module == "ansible.builtin.file" and body.get("state") == "link"}
     assert links["/etc/systemd/user/graphical-session.target.wants/streamstack-auto.service"] == \
@@ -292,7 +292,7 @@ def test_the_packaged_bridge_and_auto_links_point_at_the_package_units() -> None
 
 
 def test_the_tray_autostart_on_apt_links_the_packaged_entry() -> None:
-    entries = plan("apt", {"streamstack_apt_gitlab_host": HOST, "streamstack_tray_autostart": True})
+    entries = plan("apt", {"workstation_streamstack_apt_gitlab_host": HOST, "workstation_streamstack_tray_autostart": True})
     link = _entry(entries, "Start the packaged StreamStack panel icon at login")["args"]["ansible.builtin.file"]
     assert link["path"] == "/etc/xdg/autostart/streamstack-tray.desktop"
     assert link["src"] == "/usr/share/applications/streamstack-tray.desktop"

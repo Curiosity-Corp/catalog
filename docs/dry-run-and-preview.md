@@ -82,15 +82,15 @@ alone:
 
 | Setting | Default | What it would do when set |
 | --- | --- | --- |
-| `catalog_tools_enabled` | `false` | Install `catalog-tools` for the [diagnostics summary](#before-and-after-summary) |
-| `latest_release_skip_disabled_sources` | `false` | Skip release lookups for applications you switched off ([low-bandwidth guide](low-bandwidth-and-offline.md)) |
-| `accessibility_packages` | `[]` | Install reviewed assistive technology ([accessibility](accessibility-and-localization.md)) |
-| `user_dotfiles_repo` | `""` | Apply a dotfiles repository; `user_dotfiles_apply: review` gates it on the repository's own review command ([user dotfiles](configuration.md#user-dotfiles)) |
-| `workspace_git_auth_helper_enabled` | `false` | Install the workspace Git credential helper ([remote workspaces](workspace-providers.md)) |
-| `agent_cpu_policy_enabled` | `false` | Bound the combined CPU of coding agents and IDE processes ([agent CPU policy](agent-cpu-policy.md)) |
-| `profile_cleanup_enabled`, `tmp_hygiene_enabled` | `false` | Delete old profile and `/tmp` data on shared machines |
-| `zram_swap_enabled`, `browser_memory_cap_enabled` | `false` | Add compressed swap in RAM, or cap browsers' memory ([memory resilience](memory-resilience.md)) |
-| `ziti_enabled`, `keycloak_sso_enabled`, `entra_id_enabled`, `coder_cli_enabled`, `fleetd_enabled` | `false` | Join private networks, identity providers or fleet services |
+| `workstation_catalog_tools_enabled` | `false` | Install `catalog-tools` for the [diagnostics summary](#before-and-after-summary) |
+| `workstation_latest_release_skip_disabled_sources` | `false` | Skip release lookups for applications you switched off ([low-bandwidth guide](low-bandwidth-and-offline.md)) |
+| `workstation_accessibility_packages` | `[]` | Install reviewed assistive technology ([accessibility](accessibility-and-localization.md)) |
+| `workstation_user_dotfiles_repo` | `""` | Apply a dotfiles repository; `workstation_user_dotfiles_apply: review` gates it on the repository's own review command ([user dotfiles](configuration.md#user-dotfiles)) |
+| `workstation_workspace_git_auth_helper_enabled` | `false` | Install the workspace Git credential helper ([remote workspaces](workspace-providers.md)) |
+| `workstation_agent_cpu_policy_enabled` | `false` | Bound the combined CPU of coding agents and IDE processes ([agent CPU policy](agent-cpu-policy.md)) |
+| `workstation_profile_cleanup_enabled`, `workstation_tmp_hygiene_enabled` | `false` | Delete old profile and `/tmp` data on shared machines |
+| `workstation_zram_swap_enabled`, `workstation_browser_memory_cap_enabled` | `false` | Add compressed swap in RAM, or cap browsers' memory ([memory resilience](memory-resilience.md)) |
+| `workstation_ziti_enabled`, `workstation_keycloak_sso_enabled`, `workstation_entra_id_enabled`, `workstation_coder_cli_enabled`, `workstation_fleetd_enabled` | `false` | Join private networks, identity providers or fleet services |
 | `workstation_timezone` | `""` | Set the time zone |
 
 [reference.md](reference.md) lists every variable with its default. To see
@@ -198,13 +198,13 @@ offline. Do the first real run on the network the machine will use.
 
 All commands run from the repository root. They use the example playbook, which
 targets the local machine; replace `-i localhost, -c local` with your VM's
-inventory to preview a remote VM. Replace `dev_user` and `dev_user_home` with
+inventory to preview a remote VM. Replace `workstation_dev_user` and `workstation_dev_user_home` with
 the account the role should manage.
 
 ```bash
 export ANSIBLE_ROLES_PATH=roles
 COMMON=(-i localhost, -c local playbooks/site.yml
-        -e "dev_user=$USER" -e "dev_user_home=$HOME")
+        -e "workstation_dev_user=$USER" -e "workstation_dev_user_home=$HOME")
 ```
 
 List the tags the role defines (nothing is run):
@@ -345,8 +345,8 @@ exists:
   ```
 
 - **After a failed run:** the diagnostics summary (catalog#18). With
-  `catalog_tools_enabled: true` (off by default, with
-  `catalog_tools_install_url` and `catalog_tools_install_sha256` set) the role
+  `workstation_catalog_tools_enabled: true` (off by default, with
+  `workstation_catalog_tools_install_url` and `workstation_catalog_tools_install_sha256` set) the role
   installs `catalog-tools`. Its summary says in plain words what needs
   attention: missing or broken managed commands, failed services, low disk
   space, and files that changed since the last update. It only reads, writes

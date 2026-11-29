@@ -2,7 +2,7 @@
 
 `plan(source)` walks tasks/streamstack.yml (and the files it includes) plus
 tasks/streamstack-framing.yml the way Ansible would for one value of
-`streamstack_source`, with the role defaults and a fixed set of facts, and
+`workstation_streamstack_source`, with the role defaults and a fixed set of facts, and
 returns every task that can change the host: its module, its arguments with
 every template rendered, its expanded loop, and any condition the walk cannot
 decide without a host (kept as written). Tasks that only check or report
@@ -81,8 +81,8 @@ class Walk:
         self.env = _environment()
         defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
         self.context: dict[str, Any] = dict(defaults)
-        self.context.update(streamstack_source=source, ansible_facts=FACTS, ansible_check_mode=False,
-                            role_path=str(ROLE.relative_to(ROOT)), dev_users=[], getent_passwd={}, inventory_hostname="host")
+        self.context.update(workstation_streamstack_source=source, ansible_facts=FACTS, ansible_check_mode=False,
+                            role_path=str(ROLE.relative_to(ROOT)), workstation_dev_users=[], getent_passwd={}, inventory_hostname="host")
         self.context.update(extra or {})
         for _ in range(4):  # defaults that name other defaults
             for key, value in list(self.context.items()):

@@ -37,8 +37,8 @@ TUNNEL = FILES / "curiosity-pia-tunnel"
 RUN = FILES / "curiosity-pia-run"
 TASKS = ROLE / "tasks/pia-tunnel.yml"
 DEFAULTS = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-PROFILES = DEFAULTS["hardware_profiles"]
-DEFINITIONS = DEFAULTS["pia_tunnel_app_definitions"]
+PROFILES = DEFAULTS["workstation_hardware_profiles"]
+DEFINITIONS = DEFAULTS["workstation_pia_tunnel_app_definitions"]
 
 USERNAME = "p0000001"
 PASSWORD = "s3cret-Pa55word-do-not-leak"
@@ -82,11 +82,11 @@ def test_no_profile_uses_both_pia_mechanisms() -> None:
 
 def test_the_variable_is_derived_from_the_profile() -> None:
     env = jinja2.Environment()
-    template = env.from_string(DEFAULTS["pia_tunnel_apps"])
-    rendered = template.render(hardware_profiles=PROFILES, hardware_profile="deskmeet-b760")
+    template = env.from_string(DEFAULTS["workstation_pia_tunnel_apps"])
+    rendered = template.render(workstation_hardware_profiles=PROFILES, workstation_hardware_profile="deskmeet-b760")
     assert yaml.safe_load(rendered) == ["brave-browser", "qbittorrent"]
-    assert yaml.safe_load(template.render(hardware_profiles=PROFILES, hardware_profile="generic")) == []
-    assert yaml.safe_load(template.render(hardware_profiles=PROFILES, hardware_profile="unknown")) == []
+    assert yaml.safe_load(template.render(workstation_hardware_profiles=PROFILES, workstation_hardware_profile="generic")) == []
+    assert yaml.safe_load(template.render(workstation_hardware_profiles=PROFILES, workstation_hardware_profile="unknown")) == []
 
 
 def test_brave_definition_is_complete_and_cannot_recurse() -> None:
@@ -112,9 +112,9 @@ def test_brave_definition_is_complete_and_cannot_recurse() -> None:
 
 def test_the_default_login_file_reuses_the_existing_provisioning() -> None:
     env = jinja2.Environment()
-    template = env.from_string(DEFAULTS["pia_tunnel_login_file"])
-    assert template.render(pia_login_file="") == "/etc/curiosity/pia-tunnel/login"
-    assert template.render(pia_login_file="/root/pia.login") == "/root/pia.login"
+    template = env.from_string(DEFAULTS["workstation_pia_tunnel_login_file"])
+    assert template.render(workstation_pia_login_file="") == "/etc/curiosity/pia-tunnel/login"
+    assert template.render(workstation_pia_login_file="/root/pia.login") == "/root/pia.login"
 
 
 def test_main_includes_the_task_file_for_every_desktop_profile() -> None:
@@ -128,8 +128,8 @@ def test_main_includes_the_task_file_for_every_desktop_profile() -> None:
 
 def test_tasks_validate_gate_and_clean_up() -> None:
     text = TASKS.read_text()
-    assert "pia_tunnel_apps | length > 0" in text
-    assert "pia_tunnel_apps | length == 0" in text
+    assert "workstation_pia_tunnel_apps | length > 0" in text
+    assert "workstation_pia_tunnel_apps | length == 0" in text
     assert 'validate: "visudo -cf %s"' in text
     assert "Refuse the PIA desktop app split tunnel and the PIA namespace together" in text
     # The login is only checked for existence and mode, never read or templated.
@@ -190,21 +190,21 @@ def _env() -> jinja2.Environment:
 
 def _vars(**overrides):
     values = {
-        "pia_tunnel_apps": ["brave-browser"],
-        "pia_tunnel_app_definitions": DEFINITIONS,
-        "pia_tunnel_netns": "pia",
-        "pia_tunnel_interface": "wgpia",
-        "pia_tunnel_region": "auto",
-        "pia_tunnel_login_file": "/etc/curiosity/pia-tunnel/login",
-        "pia_tunnel_mtu": 1420,
-        "pia_tunnel_keepalive": 25,
-        "pia_tunnel_max_handshake_age": 240,
-        "pia_tunnel_session_max_hours": 0,
-        "pia_tunnel_watchdog_interval": "1min",
-        "pia_tunnel_users": ["mrh", "second"],
-        "pia_tunnel_port_forward": False,
-        "pia_tunnel_bind_interval": "10min",
-        "dev_users": [{"name": "mrh", "home": "/home/mrh"}, {"name": "second", "home": "/home/second"}],
+        "workstation_pia_tunnel_apps": ["brave-browser"],
+        "workstation_pia_tunnel_app_definitions": DEFINITIONS,
+        "workstation_pia_tunnel_netns": "pia",
+        "workstation_pia_tunnel_interface": "wgpia",
+        "workstation_pia_tunnel_region": "auto",
+        "workstation_pia_tunnel_login_file": "/etc/curiosity/pia-tunnel/login",
+        "workstation_pia_tunnel_mtu": 1420,
+        "workstation_pia_tunnel_keepalive": 25,
+        "workstation_pia_tunnel_max_handshake_age": 240,
+        "workstation_pia_tunnel_session_max_hours": 0,
+        "workstation_pia_tunnel_watchdog_interval": "1min",
+        "workstation_pia_tunnel_users": ["mrh", "second"],
+        "workstation_pia_tunnel_port_forward": False,
+        "workstation_pia_tunnel_bind_interval": "10min",
+        "workstation_dev_users": [{"name": "mrh", "home": "/home/mrh"}, {"name": "second", "home": "/home/second"}],
     }
     values.update(overrides)
     return values
@@ -233,7 +233,7 @@ def test_adding_an_app_is_a_list_entry_plus_a_definition() -> None:
     }
     rendered = json.loads(
         _env().get_template("pia-tunnel-config.json.j2").render(
-            **_vars(pia_tunnel_apps=["brave-browser", "thunderbird"], pia_tunnel_app_definitions=definitions)
+            **_vars(workstation_pia_tunnel_apps=["brave-browser", "thunderbird"], workstation_pia_tunnel_app_definitions=definitions)
         )
     )
     assert sorted(rendered["apps"]) == ["brave-browser", "thunderbird"]
@@ -1493,16 +1493,16 @@ def test_the_packaged_qbittorrent_entry_is_routed_through_the_launcher() -> None
 def test_port_forward_defaults_on_exactly_when_a_routed_app_takes_the_port() -> None:
     env = jinja2.Environment()
     env.filters["extract"] = lambda key, container: container[key]  # Ansible's `extract`
-    template = env.from_string(DEFAULTS["pia_tunnel_port_forward"])
+    template = env.from_string(DEFAULTS["workstation_pia_tunnel_port_forward"])
     for apps, expected in ((["brave-browser"], False), (["qbittorrent"], True), (["brave-browser", "qbittorrent"], True), ([], False)):
-        rendered = template.render(pia_tunnel_apps=apps, pia_tunnel_app_definitions=DEFINITIONS)
+        rendered = template.render(workstation_pia_tunnel_apps=apps, workstation_pia_tunnel_app_definitions=DEFINITIONS)
         assert (rendered.strip() == "True") is expected, apps
 
 
 def test_the_config_template_carries_the_port_forward_settings() -> None:
     rendered = json.loads(
         _env().get_template("pia-tunnel-config.json.j2").render(
-            **_vars(pia_tunnel_apps=["brave-browser", "qbittorrent"], pia_tunnel_port_forward=True)
+            **_vars(workstation_pia_tunnel_apps=["brave-browser", "qbittorrent"], workstation_pia_tunnel_port_forward=True)
         )
     )
     assert rendered["port_forward"] is True
@@ -1527,7 +1527,7 @@ def test_the_bind_units_run_bind_then_the_port_sync() -> None:
 def test_the_tasks_install_packages_units_and_retire_the_old_helper() -> None:
     text = TASKS.read_text()
     assert "_pia_tunnel_routed_packages" in text and "curiosity-pia-tunnel-bind.timer" in text
-    assert "pia_tunnel_bind_interval is match" in text  # PIA drops a binding after 15 minutes
+    assert "workstation_pia_tunnel_bind_interval is match" in text  # PIA drops a binding after 15 minutes
     assert "Stop the retired hand-made user units" in text
     # Removing the tunnel removes the bind units too.
     assert text.count("curiosity-pia-tunnel-bind.service") >= 3

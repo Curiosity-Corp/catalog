@@ -28,7 +28,7 @@ The values come from `workstation_update_ring_min_age_seconds` (`0`, `21600`,
 ## How the ring decides (read this before relying on it)
 
 1. Release discovery asks GitHub for the newest stable release of **every**
-   binary source in `latest_github_repositories` and records each release's
+   binary source in `workstation_latest_github_repositories` and records each release's
    publication time.
 2. On `early` and `general`, any release younger than the ring's minimum age is
    a *blocker*. A release whose publication time cannot be read also blocks.
@@ -63,7 +63,7 @@ under `/var/lib/curiosity/workstation-updates/`.
 
 | Goal | Setting |
 | --- | --- |
-| No APT upgrades by the role | `apt_upgrade_enabled: false` |
+| No APT upgrades by the role | `workstation_apt_upgrade_enabled: false` |
 | No nightly pull | Do not apply the `ansible-pull` tag, or `sudo systemctl disable --now ansible-pull.timer` |
 | A machine that must never change on its own | Run the role by hand only, from a reviewed checkout, with `--tags` for what you want |
 | Hold everything for a window | Run the role only outside the window; there is no maintenance-window variable |
@@ -76,9 +76,9 @@ under `/var/lib/curiosity/workstation-updates/`.
   `/var/lib/curiosity/ansible-pull-status.json` (`desktop`, `thin-client`,
   `byod-kiosk` profiles). Read the file in a monitoring script to alert on it.
 - After library upgrades, `needrestart` restarts affected services
-  automatically (`pro_mimic_needrestart_auto: true`). For a machine that runs a
-  long-lived service you cannot interrupt, set `pro_mimic_needrestart_auto:
-  false`, or keep it and list the service in `pro_mimic_needrestart_blacklist`
+  automatically (`workstation_pro_mimic_needrestart_auto: true`). For a machine that runs a
+  long-lived service you cannot interrupt, set `workstation_pro_mimic_needrestart_auto:
+  false`, or keep it and list the service in `workstation_pro_mimic_needrestart_blacklist`
   (for example `['^experiment-runner[.]service$']`).
 - A failed health check after an update restores the managed binaries from the
   run's snapshot, writes a quarantine record and blocks the next update for

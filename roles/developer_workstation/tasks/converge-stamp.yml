@@ -29,6 +29,6 @@
       converged_at: "{{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}"
       workstation_profile: "{{ workstation_profile }}"
       update_ring: "{{ workstation_update_ring }}"
-      registry_id: "{{ fleetd_registry_id }}"
+      registry_id: "{{ workstation_fleetd_registry_id }}"
       playbook: "{{ ansible_play_name | default('') }}"
   changed_when: false

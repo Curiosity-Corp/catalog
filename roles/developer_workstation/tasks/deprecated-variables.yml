@@ -1,18 +1,29 @@
 ---
 # =============================================================================
-# Deprecated variable names (catalog#32, decision 0008, docs/variable-names.md)
+# Deprecated variable names (catalog#32, catalog#188, decisions 0008 and 0010,
+# docs/variable-names.md)
 # =============================================================================
 # Included by main.yml right after the local vars file loads and before the
-# configuration validation, under every --tags. It reads variables only and
-# changes nothing on the host.
+# configuration validation, under every --tags. It reads variables and sets
+# facts only; it changes nothing on the host.
 #
 # meta/variable_renames.yml lists the variables that moved to their
-# collection-scoped name. The old name has no default any more, so it is
-# defined only when a host, a play or the command line sets it. Each one still
-# set gets a warning naming the new name and the release that removes the old
-# one. The new name's default is "{{ old | default(<value>) }}", so a value set
-# for the new name always wins; when both are set to different values the run
-# says the old one is ignored. Values are never printed.
+# collection-scoped name. defaults/main.yml defines only the new name, with its
+# plain value, so an old name is defined only when a host, a play or the
+# command line sets it. For each old name still set:
+# - when the new name still holds its role default (nobody set it), the old
+#   name's value is copied to the new name with set_fact, so the host keeps the
+#   value it chose;
+# - when the new name was set to something else, the new name is used and the
+#   run says the old one is ignored if the two differ;
+# - either way the run warns, naming the new name and the release that removes
+#   the old one. Values are never printed.
+#
+# The copy ranks as a set_fact: above inventory, play and local-vars values,
+# below -e. It only ever fills a new name that is still at its default, so a
+# value set for the new name always wins. The one case it cannot tell apart: a
+# host that sets the new name to exactly its default and the old name to
+# something else gets the old name's value.
 #
 # workstation_deprecated_variables_in_use keeps the list for the run, and
 # tests/variable_names/play-fixture.yml (config-validation job) checks it.
@@ -24,20 +35,36 @@
       {{ (lookup('ansible.builtin.file', role_path ~ '/meta/variable_renames.yml')
           | from_yaml).renames }}
 
+- name: Load the role defaults to tell a set new name from its default
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/defaults/main.yml"
+    name: _workstation_role_defaults
+
 - name: Find deprecated variable names that are still set
   ansible.builtin.set_fact:
     workstation_deprecated_variables_in_use: >-
-      {%- set ns = namespace(found=[]) -%}
-      {%- for rename in _variable_renames -%}
       {#- varnames, not vars with a default: vars treats default=none as no
-          default and fails on a name no host set. -#}
-      {%- if lookup('ansible.builtin.varnames', '^' ~ rename.old ~ '$') -%}
+          default and fails on a name no host set. One query lists every
+          defined name; the old names have no default, so only a set one is in
+          it. -#}
+      {%- set defined = query('ansible.builtin.varnames', '.+') -%}
+      {%- set ns = namespace(found=[]) -%}
+      {%- for rename in _variable_renames if rename.old in defined -%}
       {%- set old = lookup('ansible.builtin.vars', rename.old) -%}
       {%- set new = lookup('ansible.builtin.vars', rename.new) -%}
-      {%- set ns.found = ns.found + [rename | combine({'conflict': (new | string) != (old | string)})] -%}
-      {%- endif -%}
+      {%- set at_default = (new | to_json) == (_workstation_role_defaults[rename.new] | to_json) -%}
+      {%- set ns.found = ns.found + [rename | combine({
+            'carried': at_default,
+            'conflict': not at_default and (new | to_json) != (old | to_json)})] -%}
       {%- endfor -%}
       {{ ns.found }}
+
+- name: Carry a deprecated name's value over to its new name
+  ansible.builtin.set_fact:
+    "{{ item.new }}": "{{ lookup('ansible.builtin.vars', item.old) }}"
+  loop: "{{ workstation_deprecated_variables_in_use | selectattr('carried') | list }}"
+  loop_control:
+    label: "{{ item.new }}"
 
 - name: Warn about deprecated variable names
   ansible.builtin.debug:

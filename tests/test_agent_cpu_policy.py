@@ -70,13 +70,13 @@ def _named(prefix: str) -> dict:
 
 
 def test_policy_is_off_by_default_and_public_defaults_are_generic() -> None:
-    assert DEFAULTS["agent_cpu_policy_enabled"] is False
-    assert DEFAULTS["agent_cpu_policy_quota"] == "auto"
-    assert DEFAULTS["agent_cpu_policy_weight"] < 100  # below systemd's default weight
-    assert DEFAULTS["agent_cpu_policy_slice"].endswith(".slice")
+    assert DEFAULTS["workstation_agent_cpu_policy_enabled"] is False
+    assert DEFAULTS["workstation_agent_cpu_policy_quota"] == "auto"
+    assert DEFAULTS["workstation_agent_cpu_policy_weight"] < 100  # below systemd's default weight
+    assert DEFAULTS["workstation_agent_cpu_policy_slice"].endswith(".slice")
     # No host is opted in through a hardware profile either.
     assert not any(
-        "agent_cpu_policy" in profile for profile in DEFAULTS["hardware_profiles"].values()
+        "agent_cpu_policy" in profile for profile in DEFAULTS["workstation_hardware_profiles"].values()
     )
 
 
@@ -92,7 +92,7 @@ def test_main_includes_the_policy_on_systemd_desktops_only() -> None:
     assert "ansible_service_mgr" in conditions and "systemd" in conditions
     assert "docker" in conditions and "lxc" in conditions
     # The enabled switch is handled inside the group so that false retires files.
-    assert "agent_cpu_policy_enabled" not in conditions
+    assert "workstation_agent_cpu_policy_enabled" not in conditions
 
 
 def test_task_file_installs_only_its_own_files() -> None:
@@ -103,15 +103,15 @@ def test_task_file_installs_only_its_own_files() -> None:
         if module in task
     }
     assert destinations == {
-        "{{ agent_cpu_policy_slice_path }}",
-        "{{ agent_cpu_policy_runner_path }}",
-        "{{ agent_cpu_policy_bench_path }}",
-        "{{ agent_cpu_policy_shell_path }}",
+        "{{ workstation_agent_cpu_policy_slice_path }}",
+        "{{ workstation_agent_cpu_policy_runner_path }}",
+        "{{ workstation_agent_cpu_policy_bench_path }}",
+        "{{ workstation_agent_cpu_policy_shell_path }}",
     }
     text = TASK_FILE.read_text()
     for forbidden in ("ziti", "user-{{", "system.slice", "user.slice", "sysctl", "grub"):
         assert forbidden not in text.replace("systemd user manager", ""), forbidden
-    assert DEFAULTS["agent_cpu_policy_slice_path"].startswith("/etc/systemd/user/")
+    assert DEFAULTS["workstation_agent_cpu_policy_slice_path"].startswith("/etc/systemd/user/")
 
 
 def _flatten(tasks: list[dict]) -> list[dict]:
@@ -126,10 +126,10 @@ def test_switching_off_retires_every_installed_file() -> None:
     retire = _named("Retire the agent CPU policy")
     assert retire["ansible.builtin.file"]["state"] == "absent"
     assert set(retire["loop"]) == {
-        "{{ agent_cpu_policy_shell_path }}",
-        "{{ agent_cpu_policy_runner_path }}",
-        "{{ agent_cpu_policy_bench_path }}",
-        "{{ agent_cpu_policy_slice_path }}",
+        "{{ workstation_agent_cpu_policy_shell_path }}",
+        "{{ workstation_agent_cpu_policy_runner_path }}",
+        "{{ workstation_agent_cpu_policy_bench_path }}",
+        "{{ workstation_agent_cpu_policy_slice_path }}",
     }
     # Evaluate the retire condition for the four enabled/supported states.
     env = _ansible_env()
@@ -141,7 +141,7 @@ def test_switching_off_retires_every_installed_file() -> None:
         (True, True, False),
     ):
         got = env.from_string(expression).render(
-            agent_cpu_policy_enabled=enabled, _agent_cpu_policy_supported=supported
+            workstation_agent_cpu_policy_enabled=enabled, _agent_cpu_policy_supported=supported
         )
         assert got == str(retired), (enabled, supported)
     # The retire task must not read the support fact when the group was skipped.
@@ -151,7 +151,7 @@ def test_switching_off_retires_every_installed_file() -> None:
 def test_a_reload_handler_exists_and_never_fails_the_run() -> None:
     handler = next(h for h in HANDLERS if h["name"] == "Reload agent CPU policy in user managers")
     assert handler["failed_when"] is False
-    assert "dev_users" in handler["loop"]
+    assert "workstation_dev_users" in handler["loop"]
     script = "\n".join(handler["ansible.builtin.command"]["argv"])
     assert "daemon-reload" in script and "--user" in script
     # Only reloads; never restarts or stops a user's units.
@@ -176,7 +176,7 @@ def _quota(vcpus: int, users: int = 1, **overrides: object) -> str:
     variables = {
         **{k: v for k, v in DEFAULTS.items() if k.startswith("agent_cpu_policy_")},
         "ansible_facts": {"processor_vcpus": vcpus},
-        "dev_users": [{"name": f"u{i}"} for i in range(users)],
+        "workstation_dev_users": [{"name": f"u{i}"} for i in range(users)],
         **overrides,
     }
     return _ansible_env().from_string(expression).render(**variables)
@@ -201,12 +201,12 @@ def test_auto_quota_scales_with_cpu_count_and_users(vcpus: int, users: int, expe
 
 
 def test_quota_knobs() -> None:
-    assert _quota(16, 4, agent_cpu_policy_split_across_users=False) == "1200%"
-    assert _quota(16, agent_cpu_policy_share_percent=50) == "800%"
-    assert _quota(16, agent_cpu_policy_reserve_cpus=12) == "400%"
-    assert _quota(8, agent_cpu_policy_min_quota_percent=200, agent_cpu_policy_share_percent=10) == "200%"
+    assert _quota(16, 4, workstation_agent_cpu_policy_split_across_users=False) == "1200%"
+    assert _quota(16, workstation_agent_cpu_policy_share_percent=50) == "800%"
+    assert _quota(16, workstation_agent_cpu_policy_reserve_cpus=12) == "400%"
+    assert _quota(8, workstation_agent_cpu_policy_min_quota_percent=200, workstation_agent_cpu_policy_share_percent=10) == "200%"
     # An explicit percentage is used as written, whatever the CPU count or users.
-    assert _quota(64, 3, agent_cpu_policy_quota="250%") == "250%"
+    assert _quota(64, 3, workstation_agent_cpu_policy_quota="250%") == "250%"
 
 
 def test_auto_quota_never_takes_every_cpu() -> None:
@@ -461,11 +461,11 @@ def test_shell_function_routes_through_the_launcher_with_escape_hatches(
 
 
 def test_shell_snippet_defines_exactly_the_configured_commands(tmp_path: Path) -> None:
-    text = _shell_snippet(tmp_path, agent_cpu_policy_wrapped_commands=["claude", "codex"]).read_text()
+    text = _shell_snippet(tmp_path, workstation_agent_cpu_policy_wrapped_commands=["claude", "codex"]).read_text()
     assert text.count("() {") == 2
     assert "claude()" in text and "codex()" in text
     assert "gemini" not in text
-    empty = _shell_snippet(tmp_path, agent_cpu_policy_wrapped_commands=[]).read_text()
+    empty = _shell_snippet(tmp_path, workstation_agent_cpu_policy_wrapped_commands=[]).read_text()
     assert "() {" not in empty
 
 
@@ -650,7 +650,7 @@ def test_docs_cover_the_required_topics() -> None:
     ):
         assert heading in lowered, heading
     for phrase in (
-        "agent_cpu_policy_enabled",
+        "workstation_agent_cpu_policy_enabled",
         "CURIOSITY_AGENT_CPU_POLICY=off",
         "CURIOSITY_AGENT_CPU_STRICT",
         "curiosity-agent-cpu-bench",
@@ -658,7 +658,7 @@ def test_docs_cover_the_required_topics() -> None:
     ):
         assert phrase.lower() in lowered, phrase
     configuration = (ROOT / "docs/configuration.md").read_text()
-    assert "agent_cpu_policy_enabled" in configuration
+    assert "workstation_agent_cpu_policy_enabled" in configuration
     assert "docs/agent-cpu-policy.md" in configuration or "agent-cpu-policy.md" in configuration
     assert "agent_cpu_policy" in (ROOT / "CHANGELOG.md").read_text()
 

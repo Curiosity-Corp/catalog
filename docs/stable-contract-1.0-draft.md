@@ -56,10 +56,10 @@ These hold on every release after `1.0.0` and are already asserted in
 second maintainer and, for weakening a guarantee, a major release.
 
 - Integrations that need private services default off or empty:
-  `coder_cli_enabled`, `keycloak_sso_enabled`, `ziti_enabled`,
-  `sunshine_enabled`, `profile_cleanup_enabled`, `custom_ca_certificates`,
-  `ziti_etc_hosts_pins`, `ziti_intercept_domains`.
-- No default credential: `sunshine_default_pass` is empty.
+  `workstation_coder_cli_enabled`, `workstation_keycloak_sso_enabled`, `workstation_ziti_enabled`,
+  `workstation_sunshine_enabled`, `workstation_profile_cleanup_enabled`, `workstation_custom_ca_certificates`,
+  `workstation_ziti_etc_hosts_pins`, `workstation_ziti_intercept_domains`.
+- No default credential: `workstation_sunshine_default_pass` is empty.
 - No private hostname, trust anchor, certificate or secret-store path in `roles/`,
   `playbooks/` or `renovate.json`.
 - No telemetry ([policy](telemetry-and-evidence.md)).

@@ -6,7 +6,7 @@ Name={{ _hsd_entry.name | hypersystem_desktop_entry_value }}
 {% if _hsd_entry.comment | length > 0 %}
 Comment={{ _hsd_entry.comment | hypersystem_desktop_entry_value }}
 {% endif %}
-Exec={{ hypersystem_desktop_helper_path }} {{ _hsd_entry.args }}
+Exec={{ workstation_hypersystem_desktop_helper_path }} {{ _hsd_entry.args }}
 Icon={{ _hsd_entry.icon | hypersystem_desktop_entry_value }}
 Terminal=false
 StartupNotify=true

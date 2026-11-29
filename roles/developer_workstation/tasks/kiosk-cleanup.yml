@@ -32,12 +32,12 @@
   ansible.builtin.assert:
     that:
       - _kiosk_saved_identity_file.stat.exists | default(false)
-      - _kiosk_saved_identity.user | default('') == dev_user
-      - _kiosk_saved_identity.home | default('') == dev_user_home
+      - _kiosk_saved_identity.user | default('') == workstation_dev_user
+      - _kiosk_saved_identity.home | default('') == workstation_dev_user_home
     fail_msg: >-
       The saved kiosk snapshot belongs to a different or unknown account.
       Refusing to restore its groups, sudoers, or desktop files for
-      {{ dev_user }}. Restore the original dev_user and dev_user_home settings,
+      {{ workstation_dev_user }}. Restore the original workstation_dev_user and workstation_dev_user_home settings,
       or manually reconcile the saved profile state first.
   when: _kiosk_profile_state.stat.exists
 
@@ -50,7 +50,7 @@
 
 - name: Restore the kiosk user's original supplementary groups
   ansible.builtin.user:
-    name: "{{ dev_user }}"
+    name: "{{ workstation_dev_user }}"
     groups: "{{ (_kiosk_original_groups_state.content | b64decode | trim).split() | join(',') }}"
     append: false
   when: _kiosk_profile_state.stat.exists
@@ -64,7 +64,7 @@
 - name: Restore the prior per-user sudoers file
   ansible.builtin.copy:
     src: /var/lib/curiosity/workstation/byod-kiosk/user-sudoers
-    dest: "/etc/sudoers.d/{{ dev_user }}"
+    dest: "/etc/sudoers.d/{{ workstation_dev_user }}"
     remote_src: true
     owner: root
     group: root
@@ -76,7 +76,7 @@
 
 - name: Remove any kiosk-only per-user sudoers file
   ansible.builtin.file:
-    path: "/etc/sudoers.d/{{ dev_user }}"
+    path: "/etc/sudoers.d/{{ workstation_dev_user }}"
     state: absent
   when:
     - _kiosk_profile_state.stat.exists
@@ -93,11 +93,11 @@
     argv:
       - runuser
       - -u
-      - "{{ dev_user }}"
+      - "{{ workstation_dev_user }}"
       - --
       - env
-      - "XDG_RUNTIME_DIR=/run/user/{{ (lookup('pipe', 'id -u ' + dev_user)) }}"
-      - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ (lookup('pipe', 'id -u ' + dev_user)) }}/bus"
+      - "XDG_RUNTIME_DIR=/run/user/{{ (lookup('pipe', 'id -u ' + workstation_dev_user)) }}"
+      - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ (lookup('pipe', 'id -u ' + workstation_dev_user)) }}/bus"
       - systemctl
       - --user
       - disable
@@ -113,7 +113,7 @@
     path: "{{ item }}"
     state: absent
   loop:
-    - "{{ dev_user_home }}/.config/systemd/user/curiosity-kiosk-browser.service"
+    - "{{ workstation_dev_user_home }}/.config/systemd/user/curiosity-kiosk-browser.service"
     - /etc/sudoers.d/kiosk-deny-pkg
     - /etc/systemd/logind.conf.d/10-kiosk-nosleep.conf
     - /etc/systemd/logind.conf.d/kiosk-idle.conf
@@ -124,14 +124,14 @@
     path: "{{ item.backup }}"
   loop:
     - backup: /var/lib/curiosity/workstation/byod-kiosk/autostart
-      dest: "{{ dev_user_home }}/.config/openbox/autostart"
-      owner: "{{ dev_user }}"
-      group: "{{ dev_user }}"
+      dest: "{{ workstation_dev_user_home }}/.config/openbox/autostart"
+      owner: "{{ workstation_dev_user }}"
+      group: "{{ workstation_dev_user }}"
       mode: "0755"
     - backup: /var/lib/curiosity/workstation/byod-kiosk/rc_xml
-      dest: "{{ dev_user_home }}/.config/openbox/rc.xml"
-      owner: "{{ dev_user }}"
-      group: "{{ dev_user }}"
+      dest: "{{ workstation_dev_user_home }}/.config/openbox/rc.xml"
+      owner: "{{ workstation_dev_user }}"
+      group: "{{ workstation_dev_user }}"
       mode: "0644"
     - backup: /var/lib/curiosity/workstation/byod-kiosk/50-autologin_conf
       dest: /etc/lightdm/lightdm.conf.d/50-autologin.conf

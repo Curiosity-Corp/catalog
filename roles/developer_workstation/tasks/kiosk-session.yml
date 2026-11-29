@@ -3,7 +3,7 @@
 # Kiosk Session Lockdown (byod-kiosk profile)
 # =============================================================================
 # Configures the device as a full-screen single-app kiosk:
-#   - Replaces Openbox autostart with Chromium --kiosk to kiosk_target_url
+#   - Replaces Openbox autostart with Chromium --kiosk to workstation_kiosk_target_url
 #   - Disables virtual terminals 2-6 (blocks ctrl+alt+Fx shell escape)
 #   - Removes sudo access for the kiosk user
 #   - Intentionally disables automatic screen locking for the kiosk session
@@ -33,12 +33,12 @@
     owner: root
     group: root
     mode: "0600"
-    content: "{{ {'user': dev_user, 'home': dev_user_home} | to_json }}\n"
+    content: "{{ {'user': workstation_dev_user, 'home': workstation_dev_user_home} | to_json }}\n"
   when: not _kiosk_profile_state.stat.exists
 
 - name: Capture kiosk user's supplementary groups before lockdown
   ansible.builtin.command:
-    argv: [id, -nG, "{{ dev_user }}"]
+    argv: [id, -nG, "{{ workstation_dev_user }}"]
   register: _kiosk_original_groups
   changed_when: false
   when: not _kiosk_profile_state.stat.exists
@@ -112,12 +112,12 @@
 
 - name: Check for an existing per-user sudoers file before kiosk lockdown
   ansible.builtin.stat:
-    path: "/etc/sudoers.d/{{ dev_user }}"
+    path: "/etc/sudoers.d/{{ workstation_dev_user }}"
   register: _kiosk_original_sudoers
 
 - name: Preserve an existing per-user sudoers file for profile cleanup
   ansible.builtin.copy:
-    src: "/etc/sudoers.d/{{ dev_user }}"
+    src: "/etc/sudoers.d/{{ workstation_dev_user }}"
     dest: /var/lib/curiosity/workstation/byod-kiosk/user-sudoers
     remote_src: true
     owner: root
@@ -131,8 +131,8 @@
   ansible.builtin.stat:
     path: "{{ item }}"
   loop:
-    - "{{ dev_user_home }}/.config/openbox/autostart"
-    - "{{ dev_user_home }}/.config/openbox/rc.xml"
+    - "{{ workstation_dev_user_home }}/.config/openbox/autostart"
+    - "{{ workstation_dev_user_home }}/.config/openbox/rc.xml"
     - /etc/lightdm/lightdm.conf.d/50-autologin.conf
   register: _kiosk_original_desktop_files
   when: not _kiosk_profile_state.stat.exists
@@ -174,17 +174,17 @@
 # -----------------------------------------------------------------------------
 - name: Ensure Openbox config directory exists for kiosk user
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/.config/openbox"
+    path: "{{ workstation_dev_user_home }}/.config/openbox"
     state: directory
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0755"
 
 - name: Deploy kiosk Openbox autostart (Chromium --kiosk, no panel, no cursor)
   ansible.builtin.copy:
-    dest: "{{ dev_user_home }}/.config/openbox/autostart"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    dest: "{{ workstation_dev_user_home }}/.config/openbox/autostart"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0755"
     content: |
       #!/usr/bin/env bash
@@ -203,9 +203,9 @@
 # yamllint disable rule:line-length
 - name: Deploy kiosk Openbox rc.xml (no keybindings, no window decorations)
   ansible.builtin.copy:
-    dest: "{{ dev_user_home }}/.config/openbox/rc.xml"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    dest: "{{ workstation_dev_user_home }}/.config/openbox/rc.xml"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0644"
     content: |
       <?xml version="1.0" encoding="UTF-8"?>
@@ -262,17 +262,17 @@
 # -----------------------------------------------------------------------------
 - name: Ensure systemd user service directory exists for kiosk user
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/.config/systemd/user"
+    path: "{{ workstation_dev_user_home }}/.config/systemd/user"
     state: directory
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0755"
 
 - name: Deploy curiosity-kiosk-browser systemd user service
   ansible.builtin.copy:
-    dest: "{{ dev_user_home }}/.config/systemd/user/curiosity-kiosk-browser.service"
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    dest: "{{ workstation_dev_user_home }}/.config/systemd/user/curiosity-kiosk-browser.service"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0644"
     content: |
       [Unit]
@@ -298,7 +298,7 @@
         --no-default-browser-check \
         --check-for-update-interval=31536000 \
         --password-store=basic \
-        --app={{ kiosk_target_url }}
+        --app={{ workstation_kiosk_target_url }}
       Restart=always
       RestartSec=3
 
@@ -308,11 +308,11 @@
 - name: Enable kiosk browser user service for kiosk user  # noqa: command-instead-of-module
   ansible.builtin.command:
     cmd: >-
-      runuser -u {{ dev_user }} --
+      runuser -u {{ workstation_dev_user }} --
       systemctl --user enable curiosity-kiosk-browser.service
   environment:
-    XDG_RUNTIME_DIR: "/run/user/{{ (lookup('pipe', 'id -u ' + dev_user)) }}"
-    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ (lookup('pipe', 'id -u ' + dev_user)) }}/bus"
+    XDG_RUNTIME_DIR: "/run/user/{{ (lookup('pipe', 'id -u ' + workstation_dev_user)) }}"
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ (lookup('pipe', 'id -u ' + workstation_dev_user)) }}/bus"
   register: _kiosk_browser_enable
   changed_when: "'Created symlink' in _kiosk_browser_enable.stdout or 'Created symlink' in _kiosk_browser_enable.stderr"
   failed_when: false
@@ -334,13 +334,13 @@
 # -----------------------------------------------------------------------------
 - name: Read kiosk user's current supplementary groups
   ansible.builtin.command:
-    argv: [id, -nG, "{{ dev_user }}"]
+    argv: [id, -nG, "{{ workstation_dev_user }}"]
   register: _kiosk_current_groups
   changed_when: false
 
 - name: Remove administrative groups while preserving other kiosk groups
   ansible.builtin.user:
-    name: "{{ dev_user }}"
+    name: "{{ workstation_dev_user }}"
     groups: >-
       {{ _kiosk_current_groups.stdout.split()
          | reject('in', ['sudo', 'admin', 'wheel']) | join(',') }}
@@ -348,7 +348,7 @@
 
 - name: Remove kiosk user sudoers file if present
   ansible.builtin.file:
-    path: "/etc/sudoers.d/{{ dev_user }}"
+    path: "/etc/sudoers.d/{{ workstation_dev_user }}"
     state: absent
 
 - name: Remove the legacy ineffective kiosk package-manager sudoers rule

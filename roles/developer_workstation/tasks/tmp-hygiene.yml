@@ -14,75 +14,75 @@
 #   * a tmp.mount drop-in raises the tmpfs inode cap (nr_inodes), sized from
 #     RAM by default, and the running /tmp is remounted with it;
 #   * curiosity-tmp-short-age.{service,timer} age out, hourly, the contents of
-#     known leaky application folders (tmp_hygiene_short_age_paths, by default
+#     known leaky application folders (workstation_tmp_hygiene_short_age_paths, by default
 #     Chromium's /tmp/scoped_dir*) after a short age.
 #
 # Apart from that short-age list, it never deletes by name pattern, and it
 # never touches systemd-private-* directories of running services. When
-# tmp_hygiene_enabled is false (or a sub-feature is off) the files it
+# workstation_tmp_hygiene_enabled is false (or a sub-feature is off) the files it
 # previously managed are removed.
 # =============================================================================
 
 - name: Apply /tmp hygiene policy
-  when: tmp_hygiene_enabled | bool
+  when: workstation_tmp_hygiene_enabled | bool
   block:
     - name: Validate /tmp hygiene inputs
       ansible.builtin.assert:
         that:
-          - tmp_hygiene_max_age is string
-          - tmp_hygiene_max_age is match('^[1-9][0-9]*(m|h|d|w)$')
-          - tmp_hygiene_pressure_threshold | string is match('^[0-9]+$')
-          - tmp_hygiene_pressure_threshold | int >= 1
-          - tmp_hygiene_pressure_threshold | int <= 100
-          - tmp_hygiene_pressure_inode_threshold | string is match('^[0-9]+$')
-          - tmp_hygiene_pressure_inode_threshold | int >= 1
-          - tmp_hygiene_pressure_inode_threshold | int <= 100
-          - tmp_hygiene_nr_inodes | string is match('^(auto|[1-9][0-9]*[kmg]?)?$')
-          - tmp_hygiene_pressure_age is string
-          - tmp_hygiene_pressure_age == '' or tmp_hygiene_pressure_age is match('^[1-9][0-9]*(m|h|d|w)$')
-          - tmp_hygiene_pressure_interval is string
-          - tmp_hygiene_pressure_interval is match('^[1-9][0-9]*(min|m|h|d)$')
-          - tmp_hygiene_exclusions is sequence
-          - tmp_hygiene_exclusions is not string
-          - tmp_hygiene_extra_exclusions is sequence
-          - tmp_hygiene_extra_exclusions is not string
+          - workstation_tmp_hygiene_max_age is string
+          - workstation_tmp_hygiene_max_age is match('^[1-9][0-9]*(m|h|d|w)$')
+          - workstation_tmp_hygiene_pressure_threshold | string is match('^[0-9]+$')
+          - workstation_tmp_hygiene_pressure_threshold | int >= 1
+          - workstation_tmp_hygiene_pressure_threshold | int <= 100
+          - workstation_tmp_hygiene_pressure_inode_threshold | string is match('^[0-9]+$')
+          - workstation_tmp_hygiene_pressure_inode_threshold | int >= 1
+          - workstation_tmp_hygiene_pressure_inode_threshold | int <= 100
+          - workstation_tmp_hygiene_nr_inodes | string is match('^(auto|[1-9][0-9]*[kmg]?)?$')
+          - workstation_tmp_hygiene_pressure_age is string
+          - workstation_tmp_hygiene_pressure_age == '' or workstation_tmp_hygiene_pressure_age is match('^[1-9][0-9]*(m|h|d|w)$')
+          - workstation_tmp_hygiene_pressure_interval is string
+          - workstation_tmp_hygiene_pressure_interval is match('^[1-9][0-9]*(min|m|h|d)$')
+          - workstation_tmp_hygiene_exclusions is sequence
+          - workstation_tmp_hygiene_exclusions is not string
+          - workstation_tmp_hygiene_extra_exclusions is sequence
+          - workstation_tmp_hygiene_extra_exclusions is not string
           - >-
-            (tmp_hygiene_exclusions + tmp_hygiene_extra_exclusions)
+            (workstation_tmp_hygiene_exclusions + workstation_tmp_hygiene_extra_exclusions)
             | reject('match', '^[xX] /tmp/[^ ]+$') | list | length == 0
           - >-
-            (tmp_hygiene_exclusions + tmp_hygiene_extra_exclusions)
+            (workstation_tmp_hygiene_exclusions + workstation_tmp_hygiene_extra_exclusions)
             | select('search', '[.][.]') | list | length == 0
-          - tmp_hygiene_short_age_paths is sequence
-          - tmp_hygiene_short_age_paths is not string
+          - workstation_tmp_hygiene_short_age_paths is sequence
+          - workstation_tmp_hygiene_short_age_paths is not string
           - >-
-            tmp_hygiene_short_age_paths
+            workstation_tmp_hygiene_short_age_paths
             | reject('match', '^/tmp/[A-Za-z0-9_.-]{3,}[^ /]*$') | list | length == 0
           - >-
-            tmp_hygiene_short_age_paths
+            workstation_tmp_hygiene_short_age_paths
             | select('search', '[.][.]') | list | length == 0
-          - tmp_hygiene_short_age is string
-          - tmp_hygiene_short_age is match('^[1-9][0-9]*(m|h|d|w)$')
-          - tmp_hygiene_short_age_interval is string
-          - tmp_hygiene_short_age_interval is match('^[1-9][0-9]*(min|m|h|d)$')
+          - workstation_tmp_hygiene_short_age is string
+          - workstation_tmp_hygiene_short_age is match('^[1-9][0-9]*(m|h|d|w)$')
+          - workstation_tmp_hygiene_short_age_interval is string
+          - workstation_tmp_hygiene_short_age_interval is match('^[1-9][0-9]*(min|m|h|d)$')
         fail_msg: >-
-          tmp_hygiene_max_age and tmp_hygiene_pressure_age must be a systemd
+          workstation_tmp_hygiene_max_age and workstation_tmp_hygiene_pressure_age must be a systemd
           time span such as 3d (units m, h, d, w; the age may be empty only for
-          tmp_hygiene_pressure_age), tmp_hygiene_pressure_threshold and
-          tmp_hygiene_pressure_inode_threshold must be 1-100,
-          tmp_hygiene_nr_inodes must be auto, empty or a count such as 4m,
-          tmp_hygiene_pressure_interval must look like 1h, and every exclusion
+          workstation_tmp_hygiene_pressure_age), workstation_tmp_hygiene_pressure_threshold and
+          workstation_tmp_hygiene_pressure_inode_threshold must be 1-100,
+          workstation_tmp_hygiene_nr_inodes must be auto, empty or a count such as 4m,
+          workstation_tmp_hygiene_pressure_interval must look like 1h, and every exclusion
           must be a tmpfiles.d 'x' or 'X' line for a path under /tmp (no spaces,
-          no '..'). Every tmp_hygiene_short_age_paths entry must be a direct
+          no '..'). Every workstation_tmp_hygiene_short_age_paths entry must be a direct
           child of /tmp whose name starts with at least three literal
-          characters (for example /tmp/scoped_dir*), tmp_hygiene_short_age must
-          be a time span such as 6h and tmp_hygiene_short_age_interval must look
+          characters (for example /tmp/scoped_dir*), workstation_tmp_hygiene_short_age must
+          be a time span such as 6h and workstation_tmp_hygiene_short_age_interval must look
           like 1h.
 
     - name: Install /tmp age-based cleanup drop-in
       # Read by the vendor systemd-tmpfiles-clean.timer; no custom cleaner.
       ansible.builtin.template:
         src: curiosity-tmp-hygiene.tmpfiles.conf.j2
-        dest: "{{ tmp_hygiene_tmpfiles_path }}"
+        dest: "{{ workstation_tmp_hygiene_tmpfiles_path }}"
         owner: root
         group: root
         mode: "0644"
@@ -95,9 +95,9 @@
 
 - name: Remove the /tmp age-based cleanup drop-in when /tmp hygiene is off
   ansible.builtin.file:
-    path: "{{ tmp_hygiene_tmpfiles_path }}"
+    path: "{{ workstation_tmp_hygiene_tmpfiles_path }}"
     state: absent
-  when: not (tmp_hygiene_enabled | bool)
+  when: not (workstation_tmp_hygiene_enabled | bool)
 
 # ---- Inode cap ----
 # systemd mounts /tmp with nr_inodes=1m. Many tiny files (agent session trees,
@@ -110,18 +110,18 @@
 - name: Resolve the /tmp inode cap
   ansible.builtin.set_fact:
     _tmp_hygiene_nr_inodes: >-
-      {%- set requested = tmp_hygiene_nr_inodes | string | trim -%}
+      {%- set requested = workstation_tmp_hygiene_nr_inodes | string | trim -%}
       {%- if requested == 'auto' -%}
       {%- set kib = [((ansible_memtotal_mb | int) * 128 / 1024) | round | int, 16384] | min -%}
       {{- '' if kib <= 1024 else ((kib // 1024) ~ 'm' if kib % 1024 == 0 else kib ~ 'k') -}}
       {%- else -%}
       {{- requested -}}
       {%- endif -%}
-  when: tmp_hygiene_enabled | bool
+  when: workstation_tmp_hygiene_enabled | bool
 
 - name: Derive the tmp.mount options for the inode cap
   when:
-    - tmp_hygiene_enabled | bool
+    - workstation_tmp_hygiene_enabled | bool
     - _tmp_hygiene_nr_inodes | string | length > 0
   block:
     # The unit that defines tmp.mount: the vendor file, an admin override in
@@ -168,25 +168,25 @@
 # A stock host has no tmp.mount.d; the template module does not create it.
 - name: Ensure the tmp.mount drop-in directory exists
   ansible.builtin.file:
-    path: "{{ tmp_hygiene_nr_inodes_dropin_path | dirname }}"
+    path: "{{ workstation_tmp_hygiene_nr_inodes_dropin_path | dirname }}"
     state: directory
     owner: root
     group: root
     mode: "0755"
   when:
-    - tmp_hygiene_enabled | bool
+    - workstation_tmp_hygiene_enabled | bool
     - _tmp_hygiene_nr_inodes | string | length > 0
     - _tmp_hygiene_tmp_mount_derivable | bool
 
 - name: Install the /tmp inode cap drop-in
   ansible.builtin.template:
     src: curiosity-tmp-inodes.mount.conf.j2
-    dest: "{{ tmp_hygiene_nr_inodes_dropin_path }}"
+    dest: "{{ workstation_tmp_hygiene_nr_inodes_dropin_path }}"
     owner: root
     group: root
     mode: "0644"
   when:
-    - tmp_hygiene_enabled | bool
+    - workstation_tmp_hygiene_enabled | bool
     - _tmp_hygiene_nr_inodes | string | length > 0
     - _tmp_hygiene_tmp_mount_derivable | bool
   notify:
@@ -197,10 +197,10 @@
 # live could fail while the inodes are in use.
 - name: Remove the /tmp inode cap drop-in when it is not wanted
   ansible.builtin.file:
-    path: "{{ tmp_hygiene_nr_inodes_dropin_path }}"
+    path: "{{ workstation_tmp_hygiene_nr_inodes_dropin_path }}"
     state: absent
   when: >-
-    not ((tmp_hygiene_enabled | bool)
+    not ((workstation_tmp_hygiene_enabled | bool)
          and (_tmp_hygiene_nr_inodes | default('') | string | length > 0)
          and (_tmp_hygiene_tmp_mount_derivable | default(false) | bool))
   notify: Reload systemd
@@ -209,8 +209,8 @@
 
 - name: Apply /tmp pressure relief
   when:
-    - tmp_hygiene_enabled | bool
-    - tmp_hygiene_pressure_enabled | bool
+    - workstation_tmp_hygiene_enabled | bool
+    - workstation_tmp_hygiene_pressure_enabled | bool
   block:
     - name: Ensure the Curiosity configuration directory exists
       ansible.builtin.file:
@@ -223,7 +223,7 @@
     - name: Install /tmp pressure helper
       ansible.builtin.copy:
         src: curiosity-tmp-pressure
-        dest: "{{ tmp_hygiene_pressure_script_path }}"
+        dest: "{{ workstation_tmp_hygiene_pressure_script_path }}"
         owner: root
         group: root
         mode: "0755"
@@ -232,17 +232,17 @@
     - name: Write the shorter-age pressure pass configuration
       ansible.builtin.template:
         src: curiosity-tmp-pressure.tmpfiles.conf.j2
-        dest: "{{ tmp_hygiene_pressure_config_path }}"
+        dest: "{{ workstation_tmp_hygiene_pressure_config_path }}"
         owner: root
         group: root
         mode: "0644"
-      when: tmp_hygiene_pressure_age | length > 0
+      when: workstation_tmp_hygiene_pressure_age | length > 0
 
     - name: Remove the shorter-age pressure pass configuration when it is disabled
       ansible.builtin.file:
-        path: "{{ tmp_hygiene_pressure_config_path }}"
+        path: "{{ workstation_tmp_hygiene_pressure_config_path }}"
         state: absent
-      when: tmp_hygiene_pressure_age | length == 0
+      when: workstation_tmp_hygiene_pressure_age | length == 0
 
     - name: Install /tmp pressure systemd service
       ansible.builtin.template:
@@ -270,7 +270,7 @@
         daemon_reload: true
 
 - name: Retire /tmp pressure relief when it is not wanted
-  when: not ((tmp_hygiene_enabled | bool) and (tmp_hygiene_pressure_enabled | bool))
+  when: not ((workstation_tmp_hygiene_enabled | bool) and (workstation_tmp_hygiene_pressure_enabled | bool))
   block:
     - name: Check for a previously managed /tmp pressure timer
       ansible.builtin.stat:
@@ -292,8 +292,8 @@
       loop:
         - /etc/systemd/system/curiosity-tmp-pressure.timer
         - /etc/systemd/system/curiosity-tmp-pressure.service
-        - "{{ tmp_hygiene_pressure_script_path }}"
-        - "{{ tmp_hygiene_pressure_config_path }}"
+        - "{{ workstation_tmp_hygiene_pressure_script_path }}"
+        - "{{ workstation_tmp_hygiene_pressure_config_path }}"
       notify: Reload systemd
 
 # ---- Short-age pass for leaky application folders ----
@@ -305,8 +305,8 @@
 
 - name: Apply the /tmp short-age pass
   when:
-    - tmp_hygiene_enabled | bool
-    - tmp_hygiene_short_age_paths | length > 0
+    - workstation_tmp_hygiene_enabled | bool
+    - workstation_tmp_hygiene_short_age_paths | length > 0
   block:
     - name: Ensure the Curiosity configuration directory exists for the short-age pass
       ansible.builtin.file:
@@ -320,7 +320,7 @@
     - name: Write the /tmp short-age pass configuration
       ansible.builtin.template:
         src: curiosity-tmp-short-age.tmpfiles.conf.j2
-        dest: "{{ tmp_hygiene_short_age_config_path }}"
+        dest: "{{ workstation_tmp_hygiene_short_age_config_path }}"
         owner: root
         group: root
         mode: "0644"
@@ -351,7 +351,7 @@
         daemon_reload: true
 
 - name: Retire the /tmp short-age pass when it is not wanted
-  when: not ((tmp_hygiene_enabled | bool) and (tmp_hygiene_short_age_paths | length > 0))
+  when: not ((workstation_tmp_hygiene_enabled | bool) and (workstation_tmp_hygiene_short_age_paths | length > 0))
   block:
     - name: Check for a previously managed /tmp short-age timer
       ansible.builtin.stat:
@@ -373,5 +373,5 @@
       loop:
         - /etc/systemd/system/curiosity-tmp-short-age.timer
         - /etc/systemd/system/curiosity-tmp-short-age.service
-        - "{{ tmp_hygiene_short_age_config_path }}"
+        - "{{ workstation_tmp_hygiene_short_age_config_path }}"
       notify: Reload systemd

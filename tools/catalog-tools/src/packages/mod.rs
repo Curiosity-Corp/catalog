@@ -100,7 +100,7 @@ pub fn role_packages(root: &Path) -> Result<Vec<String>> {
 
 /// The list behind an apt `name` given as a template over one of the task's
 /// own variables, for example
-/// `{{ _apt_packages | reject('in', apt_packages_excluded) | list }}`
+/// `{{ _apt_packages | reject('in', workstation_apt_packages_excluded) | list }}`
 /// (catalog#162). The whole list is returned: filters such as the
 /// per-distribution exclusions are what the probe's evidence is for.
 fn task_list_variable<'a>(task: &'a Value, expression: &str) -> Result<&'a Value> {
@@ -460,7 +460,7 @@ mod tests {
         };
         std::fs::write(
             &path,
-            task("\"{{ _apt_packages | reject('in', apt_packages_excluded) | list }}\""),
+            task("\"{{ _apt_packages | reject('in', workstation_apt_packages_excluded) | list }}\""),
         )
         .unwrap();
         assert_eq!(

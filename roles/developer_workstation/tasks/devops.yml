@@ -62,25 +62,25 @@
 # unverifiable release binary. languages.yml runs first in the transaction.
 - name: Ensure the user's Go binary directory exists
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/go/bin"
+    path: "{{ workstation_dev_user_home }}/go/bin"
     state: directory
-    owner: "{{ dev_user }}"
-    group: "{{ dev_user }}"
+    owner: "{{ workstation_dev_user }}"
+    group: "{{ workstation_dev_user }}"
     mode: "0755"
 
 - name: Update grpcurl from the latest Go module
   ansible.builtin.command: /usr/local/go/bin/go install github.com/fullstorydev/grpcurl/cmd/grpcurl@latest
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
-    GOBIN: "{{ dev_user_home }}/go/bin"
-    PATH: "{{ dev_user_home }}/go/bin:/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin"
+    HOME: "{{ workstation_dev_user_home }}"
+    GOBIN: "{{ workstation_dev_user_home }}/go/bin"
+    PATH: "{{ workstation_dev_user_home }}/go/bin:/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin"
   changed_when: true
 
 - name: Atomically install grpcurl built from the verified Go module
   ansible.builtin.copy:
-    src: "{{ dev_user_home }}/go/bin/grpcurl"
+    src: "{{ workstation_dev_user_home }}/go/bin/grpcurl"
     dest: /usr/local/bin/grpcurl
     remote_src: true
     mode: "0755"
@@ -157,9 +157,9 @@
           - "/var/tmp/curiosity-mmctl-{{ _mmctl_release_version }}-{{ _mmctl_architecture }}/mattermost/bin/mmctl"
           - version
       become: true
-      become_user: "{{ dev_user }}"
+      become_user: "{{ workstation_dev_user }}"
       environment:
-        HOME: "{{ dev_user_home }}"
+        HOME: "{{ workstation_dev_user_home }}"
       register: _mmctl_version_check
       changed_when: false
       failed_when: >-

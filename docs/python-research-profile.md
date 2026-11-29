@@ -6,7 +6,7 @@ default list or the desktop stack.
 
 The profile is a variable file, [`examples/python-research.yml`](../examples/python-research.yml),
 not a separate code path. It selects the `workspace` profile (no desktop) and
-sets `science_python_packages` to a short list; everything else stays at the
+sets `workstation_science_python_packages` to a short list; everything else stays at the
 role default.
 
 ## What you get
@@ -16,8 +16,8 @@ role default.
 | `python3`, `python3-venv`, `python3-dev`, `python3-pip`, `pipx` | the distribution's APT packages | `packages` |
 | Compilers and build tools: `build-essential`, `gcc`, `g++`, `clang`, `cmake`, `meson`, `ninja-build`, `pkg-config` | the distribution's APT packages | `packages` |
 | `uv`, `ruff`, `poetry`, `pre-commit`, JupyterLab, IPython | `pipx`, per user, latest from PyPI | `python` |
-| NumPy, SciPy, pandas, matplotlib, scikit-learn, ipykernel, ipywidgets | `pip`, into `science_python_venv` (`/opt/science-venv`) | `science`, `data-science` |
-| The "Python 3 (Science)" notebook kernel, and the `jupyter` and `ipython` links | registered from `science_python_venv` | `science`, `data-science` |
+| NumPy, SciPy, pandas, matplotlib, scikit-learn, ipykernel, ipywidgets | `pip`, into `workstation_science_python_venv` (`/opt/science-venv`) | `science`, `data-science` |
+| The "Python 3 (Science)" notebook kernel, and the `jupyter` and `ipython` links | registered from `workstation_science_python_venv` | `science`, `data-science` |
 
 The `packages` tag installs the whole `workspace` APT set (it also carries
 Node.js, Java and Ruby); there is no separate APT list for this profile.
@@ -44,10 +44,10 @@ Node.js, Java and Ruby); there is no separate APT list for this profile.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `science_python_packages` | 26 packages (see `roles/developer_workstation/defaults/main.yml`) | pip requirements installed into the venv with `state: latest`. Setting it replaces the default list; it does not add to it. Must include `ipykernel`. |
-| `science_python_upgrade_packages` | 17 of the defaults | The packages every later run upgrades again, so their dependencies stay current. An empty list skips that step. |
-| `science_python_pip_extra_args` | `""` | Extra `pip` arguments: a lab index (`--index-url ...`), a constraints file (`--constraint ...`), or a wheel folder (`--no-index --find-links ...`). |
-| `science_python_venv` | `/opt/science-venv` | Where the shared environment lives. CI points it at a throwaway directory; a machine normally keeps the default. |
+| `workstation_science_python_packages` | 26 packages (see `roles/developer_workstation/defaults/main.yml`) | pip requirements installed into the venv with `state: latest`. Setting it replaces the default list; it does not add to it. Must include `ipykernel`. |
+| `workstation_science_python_upgrade_packages` | 17 of the defaults | The packages every later run upgrades again, so their dependencies stay current. An empty list skips that step. |
+| `workstation_science_python_pip_extra_args` | `""` | Extra `pip` arguments: a lab index (`--index-url ...`), a constraints file (`--constraint ...`), or a wheel folder (`--no-index --find-links ...`). |
+| `workstation_science_python_venv` | `/opt/science-venv` | Where the shared environment lives. CI points it at a throwaway directory; a machine normally keeps the default. |
 
 The role checks these before it touches the venv and stops with a message if
 the package list is empty, is not a list, or has no `ipykernel` (the notebook
@@ -63,7 +63,7 @@ moving software to its latest release at run time.
   operating system (3.14 on Ubuntu 26.04). When a distribution upgrade replaces
   the minor version, the role rebuilds the venv and reinstalls the list.
 - **Science packages** come from PyPI at their latest version on every run
-  (`state: latest`). The channel is PyPI unless `science_python_pip_extra_args`
+  (`state: latest`). The channel is PyPI unless `workstation_science_python_pip_extra_args`
   names another index.
 - **`uv` and the other command-line tools** come from PyPI through `pipx`, at
   their latest version on every run.
@@ -77,7 +77,7 @@ a commented example with synthetic ranges, copy it to the machine as
 `/etc/lab/constraints.txt` with the ranges your lab agreed on, and set:
 
 ```yaml
-science_python_pip_extra_args: "--constraint /etc/lab/constraints.txt"
+workstation_science_python_pip_extra_args: "--constraint /etc/lab/constraints.txt"
 ```
 
 A constraints file only limits versions of packages that are already being
@@ -125,7 +125,7 @@ on Python 3.14 (the Ubuntu 26.04 interpreter the role uses) and on the newest
 CPython release, in a container that is thrown away afterwards. The script:
 
 1. applies the role's own `tasks/science-venv.yml` with
-   `examples/python-research.yml` into a temporary `science_python_venv`, twice,
+   `examples/python-research.yml` into a temporary `workstation_science_python_venv`, twice,
    and fails if the second run changes anything;
 2. runs a sample analysis with that venv (a scikit-learn fit checked against
    the known answer with SciPy, a matplotlib figure, the notebook packages

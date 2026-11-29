@@ -17,8 +17,8 @@ ROLE = ROOT / "roles/developer_workstation"
 TASKS_FILE = ROLE / "tasks/crash-diagnostics.yml"
 SYSCTL_TEMPLATE = ROLE / "templates/curiosity-crash-diagnostics-sysctl.conf.j2"
 DEFAULTS = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-PROFILES = DEFAULTS["hardware_profiles"]
-VARIABLE = "developer_workstation_crash_diagnostics"
+PROFILES = DEFAULTS["workstation_hardware_profiles"]
+VARIABLE = "workstation_crash_diagnostics"
 
 
 def _flatten(tasks: list[dict]) -> list[dict]:
@@ -42,7 +42,7 @@ def _task(name: str) -> dict:
 
 def _derived(profile: str) -> object:
     env = jinja2.Environment()
-    rendered = env.from_string(DEFAULTS[VARIABLE]).render(hardware_profiles=PROFILES, hardware_profile=profile)
+    rendered = env.from_string(DEFAULTS[VARIABLE]).render(workstation_hardware_profiles=PROFILES, workstation_hardware_profile=profile)
     return yaml.safe_load(rendered)
 
 
@@ -155,7 +155,7 @@ def test_dropping_the_key_removes_every_file_and_disarms() -> None:
         "/etc/systemd/system.conf.d/60-curiosity-watchdog.conf",
     ):
         assert path in install and path in removed
-    assert removal["when"] == "developer_workstation_crash_diagnostics | length == 0"
+    assert removal["when"] == "workstation_crash_diagnostics | length == 0"
     assert "RuntimeWatchdogUSec t 0" in _task("Disarm the systemd hardware watchdog")["ansible.builtin.command"]
     assert "kernel.hardlockup_panic=0" in _task("Restore the kernel's lockup defaults")["ansible.builtin.command"]
 

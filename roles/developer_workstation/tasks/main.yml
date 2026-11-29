@@ -6,35 +6,26 @@
 #   /etc/ansible/local-vars.yml
 #
 # Example:
-#   dev_user: researcher
-#   hardware_profile: t460
-#   user_dotfiles_repo: https://git.example.edu/researcher/dotfiles.git
+#   workstation_dev_user: researcher
+#   workstation_hardware_profile: t460
+#   workstation_user_dotfiles_repo: https://git.example.edu/researcher/dotfiles.git
 #
 # Extra vars still win over this file, so Coder workspace sync can keep passing
-# dev_user=coder/dev_user_home=/home/coder explicitly.
+# workstation_dev_user=coder/workstation_dev_user_home=/home/coder explicitly.
 #
 # Tagged `always` like the pre-flight checks below, which read the users it
 # sets: a run with --tags still loads it (catalog#165).
 # =============================================================================
 - name: Check for local workstation vars file
   ansible.builtin.stat:
-    path: "{{ developer_workstation_local_vars_file }}"
+    path: "{{ workstation_local_vars_file }}"
   register: _local_workstation_vars
   tags: [always]
 
 - name: Load local workstation vars
   ansible.builtin.include_vars:
-    file: "{{ developer_workstation_local_vars_file }}"
+    file: "{{ workstation_local_vars_file }}"
   when: _local_workstation_vars.stat.exists
-  tags: [always]
-
-- name: Derive dev_user_home when only dev_user was locally overridden
-  ansible.builtin.set_fact:
-    dev_user_home: "/home/{{ dev_user }}"
-  when:
-    - dev_user | default('') | length > 0
-    - dev_user != 'curiosity'
-    - dev_user_home == '/home/curiosity'
   tags: [always]
 
 # =============================================================================
@@ -50,6 +41,17 @@
     apply:
       tags: [always, validate]
   tags: [always, validate]
+
+# After the deprecated names are carried over, so a host that still sets
+# workstation_dev_user under its old name gets its home derived too.
+- name: Derive workstation_dev_user_home when only workstation_dev_user was locally overridden
+  ansible.builtin.set_fact:
+    workstation_dev_user_home: "/home/{{ workstation_dev_user }}"
+  when:
+    - workstation_dev_user | default('') | length > 0
+    - workstation_dev_user != 'curiosity'
+    - workstation_dev_user_home == '/home/curiosity'
+  tags: [always]
 
 # =============================================================================
 # Public Configuration Validation
@@ -87,18 +89,18 @@
 - name: Validate the managed user list
   ansible.builtin.assert:
     that:
-      - dev_users is sequence
-      - dev_users is not string
-      - dev_users | length > 0
-      - dev_users | selectattr('name', 'defined') | selectattr('home', 'defined') | list | length == dev_users | length
-      - dev_users | map(attribute='name') | map('string') | map('length') | select('gt', 0) | list | length == dev_users | length
-      - dev_users | map(attribute='home') | select('match', '^/[^ ]+$') | list | length == dev_users | length
-      - dev_users | map(attribute='name') | unique | list | length == dev_users | length
-      - dev_user in (dev_users | map(attribute='name') | list)
+      - workstation_dev_users is sequence
+      - workstation_dev_users is not string
+      - workstation_dev_users | length > 0
+      - workstation_dev_users | selectattr('name', 'defined') | selectattr('home', 'defined') | list | length == workstation_dev_users | length
+      - workstation_dev_users | map(attribute='name') | map('string') | map('length') | select('gt', 0) | list | length == workstation_dev_users | length
+      - workstation_dev_users | map(attribute='home') | select('match', '^/[^ ]+$') | list | length == workstation_dev_users | length
+      - workstation_dev_users | map(attribute='name') | unique | list | length == workstation_dev_users | length
+      - workstation_dev_user in (workstation_dev_users | map(attribute='name') | list)
     fail_msg: >-
-      dev_users must be a non-empty list of unique {name, home} items with
+      workstation_dev_users must be a non-empty list of unique {name, home} items with
       non-empty user names and absolute home paths, and it must include the primary
-      account dev_user ({{ dev_user }}).
+      account workstation_dev_user ({{ workstation_dev_user }}).
   tags: [always, preflight]
 
 - name: Verify every managed user exists and has a home directory
@@ -106,7 +108,7 @@
     file: user-preflight.yml
     apply:
       tags: [always, preflight]
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"
@@ -164,9 +166,9 @@
       _focuspass_installed_digest_stamp.stat.exists
     - >-
       not (
-        (focuspass_screenlock_enabled | default(false) | bool) and
+        (workstation_focuspass_screenlock_enabled | default(false) | bool) and
         workstation_profile in ['desktop', 'thin-client'] and
-        (workstation_profile != 'desktop' or (minimal_desktop_enabled | default(false) | bool))
+        (workstation_profile != 'desktop' or (workstation_minimal_desktop_enabled | default(false) | bool))
       )
 
 - name: Remove stale FocusPass artifact digest when integration is inactive
@@ -179,9 +181,9 @@
     - ansible_os_family == 'Debian'
     - >-
       not (
-        (focuspass_screenlock_enabled | default(false) | bool) and
+        (workstation_focuspass_screenlock_enabled | default(false) | bool) and
         workstation_profile in ['desktop', 'thin-client'] and
-        (workstation_profile != 'desktop' or (minimal_desktop_enabled | default(false) | bool))
+        (workstation_profile != 'desktop' or (workstation_minimal_desktop_enabled | default(false) | bool))
       )
 
 - name: Remove stale FocusPass ownership marker when integration is inactive
@@ -194,9 +196,9 @@
     - ansible_os_family == 'Debian'
     - >-
       not (
-        (focuspass_screenlock_enabled | default(false) | bool) and
+        (workstation_focuspass_screenlock_enabled | default(false) | bool) and
         workstation_profile in ['desktop', 'thin-client'] and
-        (workstation_profile != 'desktop' or (minimal_desktop_enabled | default(false) | bool))
+        (workstation_profile != 'desktop' or (workstation_minimal_desktop_enabled | default(false) | bool))
       )
 
 # =============================================================================
@@ -209,7 +211,7 @@
 # Repair ownership here, once, idempotently, before any user-scope tasks run.
 - name: Ensure every managed user owns their home directory
   ansible.builtin.include_tasks: user-home-ownership.yml
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"
@@ -239,7 +241,7 @@
     file: user-systemd.yml
     apply:
       tags: [systemd, user-systemd]
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"
@@ -380,7 +382,7 @@
   tags: [accessibility, packages]
   when:
     - "'packages' in _workstation_capabilities_active"
-    - accessibility_packages | length > 0
+    - workstation_accessibility_packages | length > 0
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
 
 - name: Refresh user-scoped npm packages before upstream release discovery
@@ -497,7 +499,7 @@
   when:
     - "'system' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
-    - system_tuning_enabled | default(false)
+    - workstation_system_tuning_enabled | default(false)
 
 - name: Include Git configuration
   ansible.builtin.include_tasks:
@@ -524,9 +526,9 @@
 # tags of both includes that read the result (not `always`, which is reserved
 # for the pre-flight checks, catalog#165), so a run limited to either still
 # sees it.
-- name: Detect an existing chezmoi source for dev_user
+- name: Detect an existing chezmoi source for workstation_dev_user
   ansible.builtin.stat:
-    path: "{{ dev_user_home }}/.local/share/chezmoi/.git"
+    path: "{{ workstation_dev_user_home }}/.local/share/chezmoi/.git"
     get_checksum: false
   register: _dev_user_chezmoi_source
   when: "'system' in _workstation_capabilities_active"
@@ -558,9 +560,9 @@
   tags: [t460, console, display]
   when:
     - "'hardware' in _workstation_capabilities_active"
-    - hardware_profile in ['t460', 'x86-byod-laptop']
-    - hardware_profiles[hardware_profile].console_diagnostics | default(false) | bool
-    - t460_console_diagnostics_enabled | default(true) | bool
+    - workstation_hardware_profile in ['t460', 'x86-byod-laptop']
+    - workstation_hardware_profiles[workstation_hardware_profile].console_diagnostics | default(false) | bool
+    - workstation_t460_console_diagnostics_enabled | default(true) | bool
 
 - name: Include console tuning (full-screen fbcon, bitmap font, soft palette)
   ansible.builtin.include_tasks:
@@ -573,7 +575,7 @@
   # exits 0 with a message when /dev/fb0 is absent.
   when:
     - "'hardware' in _workstation_capabilities_active"
-    - console_tuning_enabled | default(false) | bool
+    - workstation_console_tuning_enabled | default(false) | bool
     - workstation_profile in ['desktop', 'thin-client']
     - ansible_system == 'Linux'
     - ansible_virtualization_type | default('') not in ['docker', 'podman', 'lxc', 'lxd', 'container', 'systemd-nspawn', 'openvz']
@@ -589,7 +591,7 @@
   # no /etc/default/grub.
   when:
     - "'hardware' in _workstation_capabilities_active"
-    - grub_autoboot_enabled | default(true) | bool
+    - workstation_grub_autoboot_enabled | default(true) | bool
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
     - ansible_system == 'Linux'
     - ansible_architecture == 'x86_64'
@@ -617,7 +619,7 @@
       tags: [grub, boot, console, display]
   tags: [grub, boot, console, display]
   # Same machine-level scope as GRUB autoboot. Always included on these hosts so
-  # a profile that stops setting console_video has its drop-in removed.
+  # a profile that stops setting workstation_console_video has its drop-in removed.
   when:
     - "'hardware' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
@@ -633,11 +635,11 @@
   tags: [hhtest, system]
   # Opt-in per machine through the hardware profile's `hhtest_host`, and only on
   # that exact hostname. Adds one new account and its own units; never edits
-  # dev_user or any other existing account or unit.
+  # workstation_dev_user or any other existing account or unit.
   when:
     - "'developer' in _workstation_capabilities_active"
-    - hhtest_enabled | bool
-    - ansible_facts['hostname'] == hhtest_required_hostname
+    - workstation_hhtest_enabled | bool
+    - ansible_facts['hostname'] == workstation_hhtest_required_hostname
     - ansible_system == 'Linux'
     - ansible_virtualization_type | default('') not in ['docker', 'podman', 'lxc', 'lxd', 'container', 'systemd-nspawn', 'openvz']
 
@@ -649,7 +651,7 @@
   tags: [tmp-hygiene, system]
   # Machine-level systemd policy: skip the container-safe workspace profile and
   # containers. The task file itself retires the managed files when the feature
-  # is off, so switching tmp_hygiene_enabled to false converges.
+  # is off, so switching workstation_tmp_hygiene_enabled to false converges.
   when:
     - "'system' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
@@ -663,7 +665,7 @@
     apply:
       tags: [agent-cpu-policy, system]
   tags: [agent-cpu-policy, system]
-  # Machine-level systemd policy, opt-in (agent_cpu_policy_enabled). Skip the
+  # Machine-level systemd policy, opt-in (workstation_agent_cpu_policy_enabled). Skip the
   # container-safe workspace profile and containers. The task file retires what
   # it installed when the switch is off, so setting it to false converges.
   when:
@@ -682,7 +684,7 @@
   when:
     - "'system' in _workstation_capabilities_active"
     - workstation_profile != 'thin-client'
-    - user_dotfiles_repo | default('') | length == 0
+    - workstation_user_dotfiles_repo | default('') | length == 0
     - not (_dev_user_chezmoi_source.stat.exists | default(false))
 
 - name: Include chezmoi dotfiles bootstrap
@@ -693,7 +695,7 @@
   tags: [dotfiles, user]
   when:
     - "'system' in _workstation_capabilities_active"
-    - user_dotfiles_repo | default('') | length > 0
+    - workstation_user_dotfiles_repo | default('') | length > 0
 
 - name: Restore saved workstation state when leaving the kiosk profile
   ansible.builtin.include_tasks:
@@ -714,8 +716,8 @@
   when:
     - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
-    - display_config_enabled | default(false)
-    - not (minimal_desktop_enabled | default(false))
+    - workstation_display_config_enabled | default(false)
+    - not (workstation_minimal_desktop_enabled | default(false))
 
 - name: Include minimal desktop (Openbox, LightDM, Firefox)
   ansible.builtin.include_tasks:
@@ -730,10 +732,10 @@
       workstation_profile == 'byod-kiosk' or
       (
         workstation_profile == 'desktop' and
-        (minimal_desktop_enabled | default(false))
+        (workstation_minimal_desktop_enabled | default(false))
       )
 
-# Runs on every desktop: with media_folder_enabled off it removes what an
+# Runs on every desktop: with workstation_media_folder_enabled off it removes what an
 # earlier run placed.
 - name: Include the Media folder (media server launchers)
   ansible.builtin.include_tasks:
@@ -745,7 +747,7 @@
     - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
 
-- name: Include keyboard layout enforcement (US unless keyboard_layout says otherwise)
+- name: Include keyboard layout enforcement (US unless workstation_keyboard_layout says otherwise)
   ansible.builtin.include_tasks:
     file: keyboard.yml
     apply:
@@ -753,7 +755,7 @@
   tags: [keyboard, system]
   when:
     - "'system' in _workstation_capabilities_active"
-    - keyboard_manage | bool
+    - workstation_keyboard_manage | bool
 
 - name: Include system locale management (opt-in)
   ansible.builtin.include_tasks:
@@ -763,7 +765,7 @@
   tags: [locale, system]
   when:
     - "'system' in _workstation_capabilities_active"
-    - locale_manage | bool
+    - workstation_locale_manage | bool
 
 - name: Include free Ubuntu-Pro equivalents (origins, ssh, MOTD, kernel, display)
   ansible.builtin.include_tasks:
@@ -796,7 +798,7 @@
   when:
     - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
-    - sunshine_enabled | default(false)
+    - workstation_sunshine_enabled | default(false)
 
 - name: Include firewall (UFW)
   ansible.builtin.include_tasks:
@@ -811,8 +813,8 @@
       (
         workstation_profile == 'desktop' and
         (
-          (firewall_enabled | default(false) | bool) or
-          (hardware_profiles[hardware_profile].firewall | default(false) | bool)
+          (workstation_firewall_enabled | default(false) | bool) or
+          (workstation_hardware_profiles[workstation_hardware_profile].firewall | default(false) | bool)
         )
       )
 
@@ -825,7 +827,7 @@
   when:
     - "'security' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
-    - keycloak_sso_enabled | default(false)
+    - workstation_keycloak_sso_enabled | default(false)
     - ansible_distribution == 'Ubuntu'
 
 - name: Include Ziti edge tunnel + OIDC session hooks
@@ -837,13 +839,13 @@
   when:
     - "'security' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
-    - ziti_enabled | default(false)
+    - workstation_ziti_enabled | default(false)
 
-# A tunnel managed by hand (ziti_enabled: false) still gets the health guard when
+# A tunnel managed by hand (workstation_ziti_enabled: false) still gets the health guard when
 # its unit exists on the host; a host without Ziti is left alone.
 - name: Look for the configured Ziti tunnel unit  # noqa: command-instead-of-module
   ansible.builtin.command:
-    cmd: "systemctl list-unit-files --no-legend -- {{ ziti_service_name }}"
+    cmd: "systemctl list-unit-files --no-legend -- {{ workstation_ziti_service_name }}"
   register: _ziti_unit_files
   changed_when: false
   failed_when: false
@@ -851,8 +853,8 @@
   when:
     - "'security' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
-    - ziti_health_check_enabled | bool
-    - not (ziti_enabled | default(false) | bool)
+    - workstation_ziti_health_check_enabled | bool
+    - not (workstation_ziti_enabled | default(false) | bool)
   tags: [ziti, networking]
 
 - name: Include Ziti tunnel health check
@@ -865,8 +867,8 @@
     - "'security' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
     - >-
-      (ziti_enabled | default(false) | bool)
-      or (ziti_health_check_enabled | bool
+      (workstation_ziti_enabled | default(false) | bool)
+      or (workstation_ziti_health_check_enabled | bool
       and (_ziti_unit_files.stdout | default('') | trim | length > 0))
 
 - name: Include Ziti split-DNS configuration (dual-stack resolver)
@@ -878,11 +880,11 @@
   when:
     - "'security' in _workstation_capabilities_active"
     - workstation_profile in ['thin-client', 'byod-kiosk']
-    - ziti_enabled | default(false)
-    - ziti_intercept_domains | default([]) | length > 0
+    - workstation_ziti_enabled | default(false)
+    - workstation_ziti_intercept_domains | default([]) | length > 0
 
 # After the ziti task group, which owns the tunnel this one only checks. Always
-# included: with hypersystem_desktop_enabled false it removes what an earlier run
+# included: with workstation_hypersystem_desktop_enabled false it removes what an earlier run
 # installed and otherwise does nothing.
 - name: Include hypersystem-desktop (suite web apps, launchers, suite browser profile)
   ansible.builtin.include_tasks:
@@ -901,7 +903,7 @@
   when:
     - "'system' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
-    - profile_cleanup_enabled | default(false)
+    - workstation_profile_cleanup_enabled | default(false)
 
 - name: Include hardware-specific drivers
   ansible.builtin.include_tasks:
@@ -966,7 +968,7 @@
   when:
     - "'hardware' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
-    - wifi_ssid | length > 0
+    - workstation_wifi_ssid | length > 0
 
 - name: Include the pointer speed for named mice
   ansible.builtin.include_tasks:
@@ -990,7 +992,7 @@
   when:
     - "'hardware' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
-    - logitech_g604_enabled | bool
+    - workstation_logitech_g604_enabled | bool
 
 - name: Include the mouse button debounce
   ansible.builtin.include_tasks:
@@ -1012,7 +1014,7 @@
   when:
     - "'hardware' in _workstation_capabilities_active"
     - workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']
-    - samsung_tv_cli_enabled | bool
+    - workstation_samsung_tv_cli_enabled | bool
 
 - name: Configure the StreamStack call and stream studio
   ansible.builtin.include_tasks:
@@ -1023,7 +1025,7 @@
   when:
     - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
-    - streamstack_enabled | bool
+    - workstation_streamstack_enabled | bool
 
 # Separate include so `--tags streamstack-low-latency` applies only the tuning.
 - name: Tune the StreamStack host for low latency
@@ -1035,8 +1037,8 @@
   when:
     - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
-    - streamstack_enabled | bool
-    - streamstack_low_latency | bool
+    - workstation_streamstack_enabled | bool
+    - workstation_streamstack_low_latency | bool
 
 # Separate includes so `--tags streamstack-framing` and `--tags streamstack-deepfilter`
 # apply only the AI helper dependencies.
@@ -1049,8 +1051,8 @@
   when:
     - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
-    - streamstack_enabled | bool
-    - streamstack_framing_enabled | bool
+    - workstation_streamstack_enabled | bool
+    - workstation_streamstack_framing_enabled | bool
 
 - name: Install the StreamStack DeepFilterNet noise remover library
   ansible.builtin.include_tasks:
@@ -1061,8 +1063,8 @@
   when:
     - "'desktop' in _workstation_capabilities_active"
     - workstation_profile == 'desktop'
-    - streamstack_enabled | bool
-    - streamstack_deepfilter_enabled | bool
+    - workstation_streamstack_enabled | bool
+    - workstation_streamstack_deepfilter_enabled | bool
 
 - name: Include the patched i915 module for an HDMI 2.1 PCON
   ansible.builtin.include_tasks:
@@ -1092,7 +1094,7 @@
   tags: [fleetd]
   when:
     - "'updates' in _workstation_capabilities_active"
-    - fleetd_enabled | bool
+    - workstation_fleetd_enabled | bool
 
 - name: Include ansible-pull timer
   ansible.builtin.include_tasks:

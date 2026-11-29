@@ -71,7 +71,7 @@ def _select_release(releases: list[dict], status: int = 200) -> dict | None:
     task = _task(LATEST, "Index newest stable GitHub release for each tag prefix")
     env = _environment()
     context = {
-        "latest_github_release_tag_prefixes": DEFAULTS["latest_github_release_tag_prefixes"],
+        "workstation_latest_github_release_tag_prefixes": DEFAULTS["workstation_latest_github_release_tag_prefixes"],
         "latest_github_releases": {},
         "item": {"item": {"key": "bitwarden_desktop"}, "json": releases, "status": status},
     }
@@ -236,26 +236,26 @@ def test_skipped_for_non_desktop_profiles_including_byod_kiosk(profile) -> None:
 
 def test_skipped_on_other_architectures_and_when_disabled_or_held() -> None:
     assert not _installs(ansible_architecture="aarch64")
-    assert not _installs(bitwarden_desktop_enabled=False)
+    assert not _installs(workstation_bitwarden_desktop_enabled=False)
     assert not _installs(workstation_update_install_allowed=False)
 
 
 def test_discovery_tracks_the_monorepo_without_using_releases_latest() -> None:
-    assert DEFAULTS["latest_github_repositories"]["bitwarden_desktop"] == "bitwarden/clients"
-    assert DEFAULTS["latest_github_release_tag_prefixes"] == {"bitwarden_desktop": "desktop-v"}
+    assert DEFAULTS["workstation_latest_github_repositories"]["bitwarden_desktop"] == "bitwarden/clients"
+    assert DEFAULTS["workstation_latest_github_release_tag_prefixes"] == {"bitwarden_desktop": "desktop-v"}
     primary = _task(LATEST, "Query latest GitHub releases for binary applications")
-    assert "latest_github_release_tag_prefixes" in primary["loop"]
+    assert "workstation_latest_github_release_tag_prefixes" in primary["loop"]
     tagged = _task(LATEST, "Query recent GitHub releases for tag-prefixed monorepo sources")
     assert "releases?per_page=50" in tagged["ansible.builtin.uri"]["url"]
     assert "releases/latest" not in tagged["ansible.builtin.uri"]["url"]
 
 
 def test_contract_participates_in_health_rollback_and_tags() -> None:
-    contract = DEFAULTS["latest_release_contracts"]["bitwarden_desktop"]
+    contract = DEFAULTS["workstation_latest_release_contracts"]["bitwarden_desktop"]
     assert contract["installer"] == "github-deb"
     assert contract["verification"] == "github-asset-digest"
-    assert contract["enabled_when"] == "bitwarden_desktop_enabled"
-    assert DEFAULTS["bitwarden_desktop_enabled"] is True
+    assert contract["enabled_when"] == "workstation_bitwarden_desktop_enabled"
+    assert DEFAULTS["workstation_bitwarden_desktop_enabled"] is True
     # Never launch the Electron app from the root, display-less health gate.
     assert contract["healthcheck"][0] == "/opt/Bitwarden/chrome_crashpad_handler"
     assert "/usr/bin/bitwarden" in DEFAULTS["workstation_update_managed_paths"]

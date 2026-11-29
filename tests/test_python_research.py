@@ -1,6 +1,6 @@
 """The Python research profile is a real, validated variable set, not a code edit.
 
-`science_python_packages` and friends replace the package lists that were
+`workstation_science_python_packages` and friends replace the package lists that were
 hardcoded in science-tools.yml. These tests run without network access: they
 execute the role's own validation task with synthetic lists, check that the
 example only uses real role variables and keeps ipykernel, preview the
@@ -59,37 +59,37 @@ def _validator():
 def test_example_uses_only_real_variables_and_keeps_ipykernel() -> None:
     unknown = sorted(set(EXAMPLE) - set(DEFAULTS))
     assert not unknown, unknown
-    assert "ipykernel" in EXAMPLE["science_python_packages"]
+    assert "ipykernel" in EXAMPLE["workstation_science_python_packages"]
     assert EXAMPLE["workstation_profile"] == "workspace", "the profile must not pull in the desktop stack"
-    assert len(EXAMPLE["science_python_packages"]) < len(DEFAULTS["science_python_packages"]), "the example is the small baseline"
-    assert set(EXAMPLE["science_python_upgrade_packages"]) <= set(EXAMPLE["science_python_packages"])
+    assert len(EXAMPLE["workstation_science_python_packages"]) < len(DEFAULTS["workstation_science_python_packages"]), "the example is the small baseline"
+    assert set(EXAMPLE["workstation_science_python_upgrade_packages"]) <= set(EXAMPLE["workstation_science_python_packages"])
 
 
 def test_example_pins_nothing() -> None:
-    for requirement in EXAMPLE["science_python_packages"] + EXAMPLE["science_python_upgrade_packages"]:
+    for requirement in EXAMPLE["workstation_science_python_packages"] + EXAMPLE["workstation_science_python_upgrade_packages"]:
         assert re.fullmatch(r"[A-Za-z0-9._-]+", requirement), f"{requirement} pins a version; use a constraints file"
 
 
 def test_default_package_list_is_unchanged_so_existing_fleets_see_no_difference() -> None:
-    packages = DEFAULTS["science_python_packages"]
+    packages = DEFAULTS["workstation_science_python_packages"]
     for expected in ("numpy", "scipy", "pandas", "matplotlib", "ipykernel", "ipywidgets", "qutip", "astropy", "pybullet"):
         assert expected in packages
     assert len(packages) == 26
-    assert len(DEFAULTS["science_python_upgrade_packages"]) == 17
-    assert set(DEFAULTS["science_python_upgrade_packages"]) <= set(packages)
-    assert DEFAULTS["science_python_pip_extra_args"] == ""
-    assert DEFAULTS["science_python_venv"] == "/opt/science-venv"
+    assert len(DEFAULTS["workstation_science_python_upgrade_packages"]) == 17
+    assert set(DEFAULTS["workstation_science_python_upgrade_packages"]) <= set(packages)
+    assert DEFAULTS["workstation_science_python_pip_extra_args"] == ""
+    assert DEFAULTS["workstation_science_python_venv"] == "/opt/science-venv"
 
 
 def test_both_pip_tasks_read_the_variables_and_no_package_is_hardcoded() -> None:
     venv = tasks("science-venv.yml")
     install = task_named(venv, "Install/upgrade scientific Python packages into venv")
     upgrade = task_named(venv, "Upgrade all pip packages in science-venv (periodic)")
-    assert install["ansible.builtin.pip"]["name"] == "{{ science_python_packages }}"
-    assert upgrade["ansible.builtin.pip"]["name"] == "{{ science_python_upgrade_packages }}"
+    assert install["ansible.builtin.pip"]["name"] == "{{ workstation_science_python_packages }}"
+    assert upgrade["ansible.builtin.pip"]["name"] == "{{ workstation_science_python_upgrade_packages }}"
     for step in (install, upgrade):
-        assert step["ansible.builtin.pip"]["extra_args"] == "{{ science_python_pip_extra_args | default(omit, true) }}"
-        assert step["ansible.builtin.pip"]["virtualenv"] == "{{ science_python_venv }}"
+        assert step["ansible.builtin.pip"]["extra_args"] == "{{ workstation_science_python_pip_extra_args | default(omit, true) }}"
+        assert step["ansible.builtin.pip"]["virtualenv"] == "{{ workstation_science_python_venv }}"
         assert step["ansible.builtin.pip"]["state"] == "latest"
     text = (ROLE / "tasks/science-tools.yml").read_text() + (ROLE / "tasks/science-venv.yml").read_text()
     for package in ("numpy", "scipy", "pybullet", "qutip"):
@@ -104,24 +104,24 @@ def test_system_paths_follow_the_venv_variable() -> None:
 
 # --- the validation task, executed -------------------------------------------
 
-BASE = {"science_python_venv": "/tmp/unused", "science_python_upgrade_packages": [], "science_python_pip_extra_args": ""}
+BASE = {"workstation_science_python_venv": "/tmp/unused", "workstation_science_python_upgrade_packages": [], "workstation_science_python_pip_extra_args": ""}
 LISTS_ACCEPTED = {
-    "small": {"science_python_packages": ["numpy", "ipykernel"]},
-    "specifiers": {"science_python_packages": ["numpy>=2", "IPyKernel==6.29.5", "ipykernel_x"]},
-    "extras": {"science_python_packages": ["ipykernel[all]>=6"], "science_python_upgrade_packages": ["ipykernel"]},
-    "example": {k: EXAMPLE[k] for k in ("science_python_packages", "science_python_upgrade_packages", "science_python_pip_extra_args")},
-    "defaults": {"science_python_packages": DEFAULTS["science_python_packages"],
-                 "science_python_upgrade_packages": DEFAULTS["science_python_upgrade_packages"]},
+    "small": {"workstation_science_python_packages": ["numpy", "ipykernel"]},
+    "specifiers": {"workstation_science_python_packages": ["numpy>=2", "IPyKernel==6.29.5", "ipykernel_x"]},
+    "extras": {"workstation_science_python_packages": ["ipykernel[all]>=6"], "workstation_science_python_upgrade_packages": ["ipykernel"]},
+    "example": {k: EXAMPLE[k] for k in ("workstation_science_python_packages", "workstation_science_python_upgrade_packages", "workstation_science_python_pip_extra_args")},
+    "defaults": {"workstation_science_python_packages": DEFAULTS["workstation_science_python_packages"],
+                 "workstation_science_python_upgrade_packages": DEFAULTS["workstation_science_python_upgrade_packages"]},
 }
 LISTS_REJECTED = {
-    "empty": {"science_python_packages": []},
-    "no_ipykernel": {"science_python_packages": ["numpy", "scipy"]},
-    "lookalike": {"science_python_packages": ["ipykernel-helpers", "numpy"]},
-    "string": {"science_python_packages": "numpy ipykernel"},
-    "mapping": {"science_python_packages": {"ipykernel": "latest"}},
-    "upgrade_not_list": {"science_python_packages": ["ipykernel"], "science_python_upgrade_packages": "ipykernel"},
-    "extra_args_list": {"science_python_packages": ["ipykernel"], "science_python_pip_extra_args": ["--no-index"]},
-    "relative_venv": {"science_python_packages": ["ipykernel"], "science_python_venv": "science-venv"},
+    "empty": {"workstation_science_python_packages": []},
+    "no_ipykernel": {"workstation_science_python_packages": ["numpy", "scipy"]},
+    "lookalike": {"workstation_science_python_packages": ["ipykernel-helpers", "numpy"]},
+    "string": {"workstation_science_python_packages": "numpy ipykernel"},
+    "mapping": {"workstation_science_python_packages": {"ipykernel": "latest"}},
+    "upgrade_not_list": {"workstation_science_python_packages": ["ipykernel"], "workstation_science_python_upgrade_packages": "ipykernel"},
+    "extra_args_list": {"workstation_science_python_packages": ["ipykernel"], "workstation_science_python_pip_extra_args": ["--no-index"]},
+    "relative_venv": {"workstation_science_python_packages": ["ipykernel"], "workstation_science_python_venv": "science-venv"},
 }
 
 
@@ -203,7 +203,7 @@ def test_guide_links_resolve() -> None:
 
 def test_guide_lists_the_example_packages() -> None:
     assert "examples/python-research.yml" in GUIDE
-    for package in EXAMPLE["science_python_packages"]:
+    for package in EXAMPLE["workstation_science_python_packages"]:
         assert package.lower() in GUIDE.lower(), package
 
 
@@ -216,13 +216,13 @@ def test_constraints_example_parses_holds_ranges_and_is_linked() -> None:
     lines = [line.strip() for line in CONSTRAINTS.read_text().splitlines()]
     requirements = [Requirement(line) for line in lines if line and not line.startswith("#")]
     assert requirements, "the constraints example has no requirement lines"
-    listed = {package.lower() for package in EXAMPLE["science_python_packages"]}
+    listed = {package.lower() for package in EXAMPLE["workstation_science_python_packages"]}
     for req in requirements:
         assert req.specifier, f"{req.name}: a constraint needs a version range"
         assert not any(spec.operator in ("==", "===") for spec in req.specifier), f"{req.name}: use a range, not a freeze"
         assert req.name.lower() in listed, f"{req.name} is not in examples/python-research.yml"
     assert "](../examples/python-research-constraints.txt)" in GUIDE
-    pip_line = 'science_python_pip_extra_args: "--constraint /etc/lab/constraints.txt"'
+    pip_line = 'workstation_science_python_pip_extra_args: "--constraint /etc/lab/constraints.txt"'
     assert pip_line in GUIDE
     assert pip_line in CONSTRAINTS.read_text()
 
@@ -246,5 +246,5 @@ def test_ci_runs_the_disposable_install() -> None:
 def test_validation_playbook_refuses_the_real_venv_path() -> None:
     play = yaml.safe_load((ROOT / "tests/research_profile/apply-science-venv.yml").read_text())[0]
     guard = play["tasks"][0]["ansible.builtin.assert"]["that"]
-    assert "science_python_venv != '/opt/science-venv'" in guard
+    assert "workstation_science_python_venv != '/opt/science-venv'" in guard
     assert play["tasks"][1]["ansible.builtin.include_role"] == {"name": "developer_workstation", "tasks_from": "science-venv.yml"}

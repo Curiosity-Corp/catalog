@@ -47,13 +47,13 @@ def render_expr(expression: str, **variables) -> str:
 
 
 def test_keyboard_and_locale_variables_are_explicit_and_not_forced() -> None:
-    for name in ("keyboard_manage", "keyboard_layout", "keyboard_model", "keyboard_variant", "keyboard_options",
-                 "locale_manage", "locale_lang", "locale_extra"):
+    for name in ("workstation_keyboard_manage", "workstation_keyboard_layout", "workstation_keyboard_model", "workstation_keyboard_variant", "workstation_keyboard_options",
+                 "workstation_locale_manage", "workstation_locale_lang", "workstation_locale_extra"):
         assert name in DEFAULTS, name
-    assert DEFAULTS["keyboard_layout"] == "us"
-    assert DEFAULTS["locale_manage"] is False
-    assert DEFAULTS["locale_lang"] == ""
-    assert DEFAULTS["locale_extra"] == []
+    assert DEFAULTS["workstation_keyboard_layout"] == "us"
+    assert DEFAULTS["workstation_locale_manage"] is False
+    assert DEFAULTS["workstation_locale_lang"] == ""
+    assert DEFAULTS["workstation_locale_extra"] == []
 
 
 @pytest.mark.parametrize(
@@ -61,15 +61,15 @@ def test_keyboard_and_locale_variables_are_explicit_and_not_forced() -> None:
     [("desktop", "False"), ("workspace", "False"), ("thin-client", "True"), ("byod-kiosk", "True")],
 )
 def test_keyboard_is_forced_only_where_a_profile_requests_it(profile: str, expected: str) -> None:
-    assert render_expr(DEFAULTS["keyboard_manage"], workstation_profile=profile) == expected
+    assert render_expr(DEFAULTS["workstation_keyboard_manage"], workstation_profile=profile) == expected
 
 
 def test_main_gates_keyboard_and_locale_on_their_manage_flags() -> None:
     main = load("main.yml")
     keyboard = next(t for t in main if t["name"].startswith("Include keyboard layout"))
     locale = next(t for t in main if t["name"].startswith("Include system locale"))
-    assert keyboard["when"] == ["'system' in _workstation_capabilities_active", "keyboard_manage | bool"]
-    assert locale["when"] == ["'system' in _workstation_capabilities_active", "locale_manage | bool"]
+    assert keyboard["when"] == ["'system' in _workstation_capabilities_active", "workstation_keyboard_manage | bool"]
+    assert locale["when"] == ["'system' in _workstation_capabilities_active", "workstation_locale_manage | bool"]
     assert keyboard["tags"] == ["keyboard", "system"] and locale["tags"] == ["locale", "system"]
     assert locale["ansible.builtin.include_tasks"]["apply"]["tags"] == ["locale", "system"]
     assert keyboard["name"].startswith("Include keyboard layout enforcement")  # name other tests and docs rely on
@@ -79,7 +79,7 @@ def test_keyboard_file_is_no_longer_hardcoded() -> None:
     keyboard = (TASKS / "keyboard.yml").read_text()
     assert 'XKBLAYOUT="us"' not in keyboard
     template = (ROLE / "templates/default-keyboard.j2").read_text()
-    for var in ("keyboard_model", "keyboard_layout", "keyboard_variant", "keyboard_options"):
+    for var in ("workstation_keyboard_model", "workstation_keyboard_layout", "workstation_keyboard_variant", "workstation_keyboard_options"):
         assert "{{ " + var + " }}" in template
     assert "ansible.builtin.template" in keyboard
 
@@ -113,31 +113,31 @@ def scenario_play(name: str, variables: dict, out: Path, kind: str) -> dict:
 
 
 KEYBOARD_CASES = {
-    "kiosk_default": ({"keyboard_manage": True, "keyboard_layout": "us", "keyboard_model": "pc105", "keyboard_variant": "", "keyboard_options": ""}, 'XKBLAYOUT="us"'),
-    "german": ({"keyboard_manage": True, "keyboard_layout": "de", "keyboard_model": "pc105", "keyboard_variant": "nodeadkeys", "keyboard_options": "compose:ralt"}, 'XKBLAYOUT="de"'),
-    "two_layouts": ({"keyboard_manage": True, "keyboard_layout": "us,ru", "keyboard_model": "pc105", "keyboard_variant": ",", "keyboard_options": "grp:alt_shift_toggle"}, 'XKBLAYOUT="us,ru"'),
+    "kiosk_default": ({"workstation_keyboard_manage": True, "workstation_keyboard_layout": "us", "workstation_keyboard_model": "pc105", "workstation_keyboard_variant": "", "workstation_keyboard_options": ""}, 'XKBLAYOUT="us"'),
+    "german": ({"workstation_keyboard_manage": True, "workstation_keyboard_layout": "de", "workstation_keyboard_model": "pc105", "workstation_keyboard_variant": "nodeadkeys", "workstation_keyboard_options": "compose:ralt"}, 'XKBLAYOUT="de"'),
+    "two_layouts": ({"workstation_keyboard_manage": True, "workstation_keyboard_layout": "us,ru", "workstation_keyboard_model": "pc105", "workstation_keyboard_variant": ",", "workstation_keyboard_options": "grp:alt_shift_toggle"}, 'XKBLAYOUT="us,ru"'),
     # Rows of the "Common layouts" table in docs/accessibility-and-localization.md;
     # test_common_layouts_table_matches_keyboard_cases keeps the two in step.
-    "uk_compose": ({"keyboard_manage": True, "keyboard_layout": "gb", "keyboard_model": "pc105", "keyboard_variant": "", "keyboard_options": "compose:ralt"}, 'XKBLAYOUT="gb"'),
-    "french": ({"keyboard_manage": True, "keyboard_layout": "fr", "keyboard_model": "pc105", "keyboard_variant": "", "keyboard_options": ""}, 'XKBLAYOUT="fr"'),
-    "spanish": ({"keyboard_manage": True, "keyboard_layout": "es", "keyboard_model": "pc105", "keyboard_variant": "", "keyboard_options": ""}, 'XKBLAYOUT="es"'),
-    "us_dvorak": ({"keyboard_manage": True, "keyboard_layout": "us", "keyboard_model": "pc105", "keyboard_variant": "dvorak", "keyboard_options": ""}, 'XKBVARIANT="dvorak"'),
-    "us_international": ({"keyboard_manage": True, "keyboard_layout": "us", "keyboard_model": "pc105", "keyboard_variant": "intl", "keyboard_options": ""}, 'XKBVARIANT="intl"'),
+    "uk_compose": ({"workstation_keyboard_manage": True, "workstation_keyboard_layout": "gb", "workstation_keyboard_model": "pc105", "workstation_keyboard_variant": "", "workstation_keyboard_options": "compose:ralt"}, 'XKBLAYOUT="gb"'),
+    "french": ({"workstation_keyboard_manage": True, "workstation_keyboard_layout": "fr", "workstation_keyboard_model": "pc105", "workstation_keyboard_variant": "", "workstation_keyboard_options": ""}, 'XKBLAYOUT="fr"'),
+    "spanish": ({"workstation_keyboard_manage": True, "workstation_keyboard_layout": "es", "workstation_keyboard_model": "pc105", "workstation_keyboard_variant": "", "workstation_keyboard_options": ""}, 'XKBLAYOUT="es"'),
+    "us_dvorak": ({"workstation_keyboard_manage": True, "workstation_keyboard_layout": "us", "workstation_keyboard_model": "pc105", "workstation_keyboard_variant": "dvorak", "workstation_keyboard_options": ""}, 'XKBVARIANT="dvorak"'),
+    "us_international": ({"workstation_keyboard_manage": True, "workstation_keyboard_layout": "us", "workstation_keyboard_model": "pc105", "workstation_keyboard_variant": "intl", "workstation_keyboard_options": ""}, 'XKBVARIANT="intl"'),
 }
 ACCESSIBILITY_DOC = ROOT / "docs/accessibility-and-localization.md"
 KEYBOARD_REJECTED = {
-    "uppercase": {"keyboard_manage": True, "keyboard_layout": "US", "keyboard_model": "pc105", "keyboard_variant": "", "keyboard_options": ""},
-    "injection": {"keyboard_manage": True, "keyboard_layout": "de\"; touch /tmp/x; \"", "keyboard_model": "pc105", "keyboard_variant": "", "keyboard_options": ""},
-    "quote_in_options": {"keyboard_manage": True, "keyboard_layout": "de", "keyboard_model": "pc105", "keyboard_variant": "", "keyboard_options": 'a"b'},
+    "uppercase": {"workstation_keyboard_manage": True, "workstation_keyboard_layout": "US", "workstation_keyboard_model": "pc105", "workstation_keyboard_variant": "", "workstation_keyboard_options": ""},
+    "injection": {"workstation_keyboard_manage": True, "workstation_keyboard_layout": "de\"; touch /tmp/x; \"", "workstation_keyboard_model": "pc105", "workstation_keyboard_variant": "", "workstation_keyboard_options": ""},
+    "quote_in_options": {"workstation_keyboard_manage": True, "workstation_keyboard_layout": "de", "workstation_keyboard_model": "pc105", "workstation_keyboard_variant": "", "workstation_keyboard_options": 'a"b'},
 }
 LOCALE_CASES = {
-    "gb": ({"locale_manage": True, "locale_lang": "en_GB.UTF-8", "locale_extra": ["de_DE.UTF-8"]}, "LANG=en_GB.UTF-8"),
-    "c": ({"locale_manage": True, "locale_lang": "C.UTF-8", "locale_extra": []}, "LANG=C.UTF-8"),
+    "gb": ({"workstation_locale_manage": True, "workstation_locale_lang": "en_GB.UTF-8", "workstation_locale_extra": ["de_DE.UTF-8"]}, "LANG=en_GB.UTF-8"),
+    "c": ({"workstation_locale_manage": True, "workstation_locale_lang": "C.UTF-8", "workstation_locale_extra": []}, "LANG=C.UTF-8"),
 }
 LOCALE_REJECTED = {
-    "no_encoding": {"locale_manage": True, "locale_lang": "en_GB", "locale_extra": []},
-    "word": {"locale_manage": True, "locale_lang": "english", "locale_extra": []},
-    "bad_extra": {"locale_manage": True, "locale_lang": "en_GB.UTF-8", "locale_extra": ["fr_FR"]},
+    "no_encoding": {"workstation_locale_manage": True, "workstation_locale_lang": "en_GB", "workstation_locale_extra": []},
+    "word": {"workstation_locale_manage": True, "workstation_locale_lang": "english", "workstation_locale_extra": []},
+    "bad_extra": {"workstation_locale_manage": True, "workstation_locale_lang": "en_GB.UTF-8", "workstation_locale_extra": ["fr_FR"]},
 }
 
 
@@ -150,19 +150,19 @@ def test_keyboard_and_locale_scenarios(tmp_path: Path) -> None:
     for name, variables in KEYBOARD_REJECTED.items():
         plays.append(scenario_play(f"k_{name}", variables, out, "keyboard"))
     # Unmanaged: garbage values are never validated or written.
-    plays.append(scenario_play("k_unmanaged", {"keyboard_manage": False, "keyboard_layout": "!!", "keyboard_model": "", "keyboard_variant": "", "keyboard_options": ""}, out, "keyboard"))
+    plays.append(scenario_play("k_unmanaged", {"workstation_keyboard_manage": False, "workstation_keyboard_layout": "!!", "workstation_keyboard_model": "", "workstation_keyboard_variant": "", "workstation_keyboard_options": ""}, out, "keyboard"))
     for name, (variables, _) in LOCALE_CASES.items():
         plays.append(scenario_play(f"l_{name}", variables, out, "locale"))
     for name, variables in LOCALE_REJECTED.items():
         plays.append(scenario_play(f"l_{name}", variables, out, "locale"))
-    plays.append(scenario_play("l_unmanaged", {"locale_manage": False, "locale_lang": "garbage", "locale_extra": []}, out, "locale"))
+    plays.append(scenario_play("l_unmanaged", {"workstation_locale_manage": False, "workstation_locale_lang": "garbage", "workstation_locale_extra": []}, out, "locale"))
     result = run_playbook(tmp_path / "kl.yml", plays)
     assert result.returncode == 0, result.stdout + result.stderr
 
     for name, (variables, needle) in KEYBOARD_CASES.items():
         text = (out / f"k_{name}.keyboard").read_text()
         assert needle in text, name
-        for var, key in (("keyboard_layout", "XKBLAYOUT"), ("keyboard_variant", "XKBVARIANT"), ("keyboard_options", "XKBOPTIONS")):
+        for var, key in (("workstation_keyboard_layout", "XKBLAYOUT"), ("workstation_keyboard_variant", "XKBVARIANT"), ("workstation_keyboard_options", "XKBOPTIONS")):
             assert f'{key}="{variables[var]}"' in text, (name, key)
         assert not (out / f"k_{name}.rejected").exists()
     german = (out / "k_german.keyboard").read_text()
@@ -206,7 +206,7 @@ def test_common_layouts_table_matches_keyboard_cases() -> None:
     rows = common_layout_rows()
     assert len(rows) >= 6
     assert len(set(rows)) == len(rows), "duplicate row in the common layouts table"
-    tested = {(v["keyboard_layout"], v["keyboard_variant"], v["keyboard_options"]) for v, _ in KEYBOARD_CASES.values()}
+    tested = {(v["workstation_keyboard_layout"], v["workstation_keyboard_variant"], v["workstation_keyboard_options"]) for v, _ in KEYBOARD_CASES.values()}
     untested = [row for row in rows if row not in tested]
     assert not untested, f"documented layouts missing from KEYBOARD_CASES: {untested}"
 
@@ -246,7 +246,7 @@ def test_display_scale_paths(tmp_path: Path) -> None:
         rejected = {"ansible.builtin.copy": {"dest": str(tmp_path / f"{name}.rejected"), "content": "{{ ansible_failed_result.msg }}"}}
         plays.append({
             "hosts": "localhost", "connection": "local", "gather_facts": False,
-            "vars": {"minimal_desktop_display_scale": scale, "dw_user": {"name": user, "home": str(home)}},
+            "vars": {"workstation_minimal_desktop_display_scale": scale, "dw_user": {"name": user, "home": str(home)}},
             "tasks": [{"name": "scenario", "block": copy.deepcopy(tasks), "rescue": [rejected]}],
         })
     result = run_playbook(tmp_path / "scale.yml", plays)
@@ -266,9 +266,9 @@ def test_display_scale_paths(tmp_path: Path) -> None:
 
 
 def test_display_scale_override_is_a_plain_variable() -> None:
-    assert "minimal_desktop_display_scale" in DEFAULTS
-    assert "hardware_profiles" in DEFAULTS["minimal_desktop_display_scale"]
-    assert json.dumps(DEFAULTS["keyboard_manage"])  # serialisable default expression
+    assert "workstation_minimal_desktop_display_scale" in DEFAULTS
+    assert "workstation_hardware_profiles" in DEFAULTS["workstation_minimal_desktop_display_scale"]
+    assert json.dumps(DEFAULTS["workstation_keyboard_manage"])  # serialisable default expression
 
 
 # --- opt-in assistive technology packages (decision record 0003, catalog#173) --
@@ -295,11 +295,11 @@ def record_package_names() -> list[str]:
 
 
 def test_accessibility_packages_default_to_nothing() -> None:
-    assert DEFAULTS["accessibility_packages"] == []
+    assert DEFAULTS["workstation_accessibility_packages"] == []
 
 
 def test_accessibility_packages_accept_only_the_records_list() -> None:
-    spec = SPEC["accessibility_packages"]
+    spec = SPEC["workstation_accessibility_packages"]
     assert spec["type"] == "list" and spec["elements"] == "str"
     assert spec["choices"] == record_package_names() == ["orca", "espeak-ng", "brltty", "onboard", "xkbset"]
 
@@ -312,7 +312,7 @@ def test_main_includes_accessibility_packages_only_when_asked_on_a_desktop() -> 
     include = next(t for t in load("main.yml") if t["name"].startswith("Include assistive technology packages"))
     assert include["ansible.builtin.include_tasks"]["file"] == "accessibility-packages.yml"
     assert include["when"] == ["'packages' in _workstation_capabilities_active",
-                               "accessibility_packages | length > 0",
+                               "workstation_accessibility_packages | length > 0",
                                "workstation_profile in ['desktop', 'thin-client', 'byod-kiosk']"]
     assert include["tags"] == ["accessibility", "packages"]
     assert include["ansible.builtin.include_tasks"]["apply"]["tags"] == ["accessibility", "packages"]
@@ -332,7 +332,7 @@ def test_accessibility_packages_install_packages_only() -> None:
     # Refresh the lists, look up candidates, stop on a missing one, then the one install.
     assert modules == ["ansible.builtin.apt", "ansible.builtin.command", "ansible.builtin.assert", "ansible.builtin.apt"]
     assert "name" not in tasks[0]["ansible.builtin.apt"]
-    assert tasks[-1]["ansible.builtin.apt"]["name"] == "{{ accessibility_packages | unique }}"
+    assert tasks[-1]["ansible.builtin.apt"]["name"] == "{{ workstation_accessibility_packages | unique }}"
 
 
 def accessibility_include(variables: dict, marker: Path) -> dict:
@@ -348,7 +348,7 @@ def test_empty_accessibility_packages_change_nothing(tmp_path: Path, profile: st
     """The default list skips the whole file: no package list refresh, lookup or install."""
     marker = tmp_path / "after"
     result = run_playbook(tmp_path / "empty.yml",
-                          [accessibility_include({"accessibility_packages": [], "workstation_profile": profile,
+                          [accessibility_include({"workstation_accessibility_packages": [], "workstation_profile": profile,
                                                    "_workstation_capabilities_active": ["packages"]}, marker)])
     assert result.returncode == 0, result.stdout + result.stderr
     assert marker.exists()
@@ -369,19 +369,19 @@ def validate_play(variables: dict, out: Path, name: str) -> dict:
 
 
 ACCESSIBILITY_ACCEPTED = {
-    "empty_desktop": {"workstation_profile": "desktop", "accessibility_packages": []},
-    "empty_workspace": {"workstation_profile": "workspace", "accessibility_packages": []},
-    "all_desktop": {"workstation_profile": "desktop", "accessibility_packages": ["orca", "espeak-ng", "brltty", "onboard", "xkbset"]},
-    "screen_reader_kiosk": {"workstation_profile": "byod-kiosk", "kiosk_target_url": "https://portal.example.org/",
-                            "accessibility_packages": ["orca"]},
+    "empty_desktop": {"workstation_profile": "desktop", "workstation_accessibility_packages": []},
+    "empty_workspace": {"workstation_profile": "workspace", "workstation_accessibility_packages": []},
+    "all_desktop": {"workstation_profile": "desktop", "workstation_accessibility_packages": ["orca", "espeak-ng", "brltty", "onboard", "xkbset"]},
+    "screen_reader_kiosk": {"workstation_profile": "byod-kiosk", "workstation_kiosk_target_url": "https://portal.example.org/",
+                            "workstation_accessibility_packages": ["orca"]},
 }
 ACCESSIBILITY_REFUSED = {
-    "unknown_name": ({"workstation_profile": "desktop", "accessibility_packages": ["orca", "nvda"]},
-                     ["accessibility_packages", "orca, espeak-ng, brltty, onboard, xkbset", "nvda"]),
-    "typo": ({"workstation_profile": "desktop", "accessibility_packages": ["Orca"]}, ["accessibility_packages", "Orca"]),
-    "string_not_list": ({"workstation_profile": "desktop", "accessibility_packages": "orca"},
-                        ["accessibility_packages must be a list"]),
-    "workspace": ({"workstation_profile": "workspace", "accessibility_packages": ["orca"]},
+    "unknown_name": ({"workstation_profile": "desktop", "workstation_accessibility_packages": ["orca", "nvda"]},
+                     ["workstation_accessibility_packages", "orca, espeak-ng, brltty, onboard, xkbset", "nvda"]),
+    "typo": ({"workstation_profile": "desktop", "workstation_accessibility_packages": ["Orca"]}, ["workstation_accessibility_packages", "Orca"]),
+    "string_not_list": ({"workstation_profile": "desktop", "workstation_accessibility_packages": "orca"},
+                        ["workstation_accessibility_packages must be a list"]),
+    "workspace": ({"workstation_profile": "workspace", "workstation_accessibility_packages": ["orca"]},
                   ["workstation_profile workspace has no desktop session"]),
 }
 

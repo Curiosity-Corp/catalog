@@ -1,15 +1,15 @@
 ---
-# Included once per item of dev_users with loop_var dw_user (see
+# Included once per item of workstation_dev_users with loop_var dw_user (see
 # ai-assistants.yml). The official native installer owns
 # ~/.local/bin/claude; the npm package and older launchers are removed, the
-# install follows claude_native_channel, and a second `claude` on the
+# install follows workstation_claude_native_channel, and a second `claude` on the
 # user's PATH fails the run.
 - name: Remove npm-managed Claude Code
   community.general.npm:
     name: "@anthropic-ai/claude-code"
     global: true
     state: absent
-    executable: "{{ npm_global_executable }}"
+    executable: "{{ workstation_npm_global_executable }}"
   become: true
   become_user: "{{ dw_user.name }}"
   environment:
@@ -25,7 +25,7 @@
     state: absent
   become: true
   become_user: "{{ dw_user.name }}"
-  loop: "{{ claude_retired_user_launchers }}"
+  loop: "{{ workstation_claude_retired_user_launchers }}"
 
 - name: Check native Claude Code launcher
   ansible.builtin.command: "{{ dw_user.home }}/.local/bin/claude --version"
@@ -63,7 +63,7 @@
     argv:
       - "{{ verified_download_path }}"
       - install
-      - "{{ claude_native_channel }}"
+      - "{{ workstation_claude_native_channel }}"
     chdir: "{{ dw_user.home }}/.claude/downloads"
   environment:
     HOME: "{{ dw_user.home }}"
@@ -78,7 +78,7 @@
   # `claude install <channel>` is a no-op when the newest release of the
   # channel is already linked, so compare versions to report a change.
   ansible.builtin.command:
-    cmd: "{{ dw_user.home }}/.local/bin/claude install {{ claude_native_channel }}"
+    cmd: "{{ dw_user.home }}/.local/bin/claude install {{ workstation_claude_native_channel }}"
   environment:
     HOME: "{{ dw_user.home }}"
   register: _claude_native_update

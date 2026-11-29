@@ -7,13 +7,13 @@
 # convenience, compliance content). This plane converges the free
 # equivalents idempotently via ansible-pull instead of attaching machines to
 # Pro. Wired into main.yml with tags [pro-mimic, security] after the
-# minimal-desktop include so display_manager_mode wins over LightDM's
+# minimal-desktop include so workstation_display_manager_mode wins over LightDM's
 # unconditional graphical.target (see pro-mimic-display-manager.yml).
 #
 # Explicit NON-GOALS (enforced by tests/test_pro_mimic.py):
 #   - No kpatch/livepatch DIY and no `pro attach` outside the pre-existing
-#     ubuntu_pro_token gate in maintenance.yml (token default stays "").
-#   - No CIS auto-remediation: pro_mimic_cis_remediate defaults false, and any
+#     workstation_ubuntu_pro_token gate in maintenance.yml (token default stays "").
+#   - No CIS auto-remediation: workstation_pro_mimic_cis_remediate defaults false, and any
 #     future remediation requires an explicit per-profile rule-ID allowlist.
 #   - No automatic reboots: Unattended-Upgrade::Automatic-Reboot is "false";
 #     pending reboots surface via MOTD and the pull-status record only.

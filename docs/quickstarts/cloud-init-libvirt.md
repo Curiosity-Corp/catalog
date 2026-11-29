@@ -76,19 +76,19 @@ containers do run in a VM with another profile.
 
 | Needs | Task files | Runs when |
 | --- | --- | --- |
-| A graphical session (X11 desktop) | `minimal-desktop.yml` and its `minimal-desktop-*.yml` parts, `kiosk-session.yml` | `thin-client` or `byod-kiosk` profile, or `desktop` with `minimal_desktop_enabled` |
-| | `display-config.yml` (GDM, VNC, GNOME) | `desktop` with `display_config_enabled` |
+| A graphical session (X11 desktop) | `minimal-desktop.yml` and its `minimal-desktop-*.yml` parts, `kiosk-session.yml` | `thin-client` or `byod-kiosk` profile, or `desktop` with `workstation_minimal_desktop_enabled` |
+| | `display-config.yml` (GDM, VNC, GNOME) | `desktop` with `workstation_display_config_enabled` |
 | | `media-folder.yml` (desktop launchers) | `desktop` profile |
-| | `streaming.yml` (Sunshine) | `desktop` with `sunshine_enabled`; also wants a GPU |
-| A physical monitor or console | `console-video.yml`, `monitor-sleep.yml`, `grub-autoboot.yml`, `console-tuning.yml` | `desktop`, `thin-client` or `byod-kiosk` on x86_64 (`console-tuning.yml` only with `console_tuning_enabled`) |
+| | `streaming.yml` (Sunshine) | `desktop` with `workstation_sunshine_enabled`; also wants a GPU |
+| A physical monitor or console | `console-video.yml`, `monitor-sleep.yml`, `grub-autoboot.yml`, `console-tuning.yml` | `desktop`, `thin-client` or `byod-kiosk` on x86_64 (`console-tuning.yml` only with `workstation_console_tuning_enabled`) |
 | | `t460-console.yml` | `t460` or `x86-byod-laptop` hardware profile |
 | | `i915-pcon-frl-444.yml` | an Intel GPU driving an HDMI 2.1 adapter; on the three non-workspace profiles |
-| | `samsung-tv-cli.yml` | `samsung_tv_cli_enabled`: a TV on the local network used as the monitor |
+| | `samsung-tv-cli.yml` | `workstation_samsung_tv_cli_enabled`: a TV on the local network used as the monitor |
 | Physical input or capture devices | `pointer-accel.yml`, `mouse-debounce.yml`, `logitech-g604.yml` | named mice in the hardware profile; on the three non-workspace profiles |
-| | `streamstack.yml` and its `streamstack-*.yml` parts | `desktop` with `streamstack_enabled`: camera, capture card and microphone |
+| | `streamstack.yml` and its `streamstack-*.yml` parts | `desktop` with `workstation_streamstack_enabled`: camera, capture card and microphone |
 | Physical hardware: CPU, GPU, radio | `hardware-drivers.yml`, `browser-video-decode.yml` | non-workspace profiles; what they install comes from the hardware profile |
-| | `cpu-thermal-guard.yml` | `developer_workstation_cpu_max_perf_pct` set: caps a physical Intel CPU |
-| | `wifi-netplan.yml` | `wifi_ssid` set: needs a wireless adapter |
+| | `cpu-thermal-guard.yml` | `workstation_cpu_max_perf_pct` set: caps a physical Intel CPU |
+| | `wifi-netplan.yml` | `workstation_wifi_ssid` set: needs a wireless adapter |
 
 The `desktop` profile's own package list (`packages.yml`, `fonts.yml`) assumes
 a desktop but installs without one. The `workspace` profile installs the

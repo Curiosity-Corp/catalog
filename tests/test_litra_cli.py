@@ -41,11 +41,11 @@ def _environment() -> jinja2.Environment:
     return env
 
 
-def _enabled(profiles: dict, hardware_profile: str) -> bool:
-    """Evaluate the shipped litra_cli_enabled default for a profile set."""
-    template = DEFAULTS["litra_cli_enabled"]
+def _enabled(profiles: dict, workstation_hardware_profile: str) -> bool:
+    """Evaluate the shipped workstation_litra_cli_enabled default for a profile set."""
+    template = DEFAULTS["workstation_litra_cli_enabled"]
     rendered = _environment().from_string(template).render(
-        hardware_profiles=profiles, hardware_profile=hardware_profile
+        workstation_hardware_profiles=profiles, workstation_hardware_profile=workstation_hardware_profile
     )
     return rendered.strip() == "True"
 
@@ -68,7 +68,7 @@ def _selected_asset(architecture: str) -> dict:
 
 
 def test_only_the_deskmeet_b760_profile_opts_in() -> None:
-    profiles = DEFAULTS["hardware_profiles"]
+    profiles = DEFAULTS["workstation_hardware_profiles"]
     opted_in = {name for name, profile in profiles.items() if profile.get("litra_cli")}
     assert opted_in == {"deskmeet-b760"}
     for name, profile in profiles.items():
@@ -80,7 +80,7 @@ def test_only_the_deskmeet_b760_profile_opts_in() -> None:
 
 
 def test_litra_cli_enabled_derives_from_the_hardware_profile() -> None:
-    profiles = DEFAULTS["hardware_profiles"]
+    profiles = DEFAULTS["workstation_hardware_profiles"]
     assert _enabled(profiles, "deskmeet-b760") is True
     for name in profiles:
         if name != "deskmeet-b760":
@@ -92,21 +92,21 @@ def test_litra_cli_enabled_derives_from_the_hardware_profile() -> None:
 
 
 def test_repository_contract_and_managed_path_are_declared() -> None:
-    assert DEFAULTS["latest_github_repositories"]["litra"] == "timrogers/litra-rs"
-    contract = DEFAULTS["latest_release_contracts"]["litra"]
+    assert DEFAULTS["workstation_latest_github_repositories"]["litra"] == "timrogers/litra-rs"
+    contract = DEFAULTS["workstation_latest_release_contracts"]["litra"]
     assert contract["installer"] == "github-binary"
     assert contract["verification"] == "github-asset-digest"
-    assert contract["enabled_when"] == "litra_cli_enabled"
+    assert contract["enabled_when"] == "workstation_litra_cli_enabled"
     assert contract["healthcheck"] == ["/usr/local/bin/litra", "--version"]
     assert "/usr/local/bin/litra" in DEFAULTS["workstation_update_managed_paths"]
     assert "litra" in DEFAULTS["workstation_update_transaction_tags"]
-    assert set(DEFAULTS["latest_github_repositories"]) == set(DEFAULTS["latest_release_contracts"])
+    assert set(DEFAULTS["workstation_latest_github_repositories"]) == set(DEFAULTS["workstation_latest_release_contracts"])
 
 
 def test_litra_is_an_opt_in_install_that_is_never_unconditional() -> None:
     include = _task(MANAGED_UPDATES, "Include Litra CLI")
     assert include["ansible.builtin.include_tasks"]["file"] == "litra-cli.yml"
-    assert "litra_cli_enabled | default(false) | bool" in include["when"]
+    assert "workstation_litra_cli_enabled | default(false) | bool" in include["when"]
     assert "workstation_update_install_allowed | default(true)" in include["when"]
     # No other task file pulls in the installer, so a disabled host never runs it.
     for path in (ROLE / "tasks").glob("*.yml"):
@@ -118,16 +118,16 @@ def test_litra_is_an_opt_in_install_that_is_never_unconditional() -> None:
 def test_disabled_hosts_only_warn_about_a_stale_litra_binary() -> None:
     task = _task(HEALTH, "Build healthcheck definitions from application contracts")
     template = task["ansible.builtin.set_fact"]["workstation_update_healthcheck_definitions"]
-    contract = DEFAULTS["latest_release_contracts"]["litra"]
+    contract = DEFAULTS["workstation_latest_release_contracts"]["litra"]
 
     def definition(enabled: bool) -> dict:
         variables = {
             "workstation_update_healthcheck_definitions": [],
             "item": {"key": "litra", "value": contract},
-            "dev_user_home": "/home/dev",
+            "workstation_dev_user_home": "/home/dev",
         }
         env = jinja2.Environment()
-        env.globals["lookup"] = lambda plugin, name, default=None: enabled if name == "litra_cli_enabled" else default
+        env.globals["lookup"] = lambda plugin, name, default=None: enabled if name == "workstation_litra_cli_enabled" else default
         env.tests["match"] = lambda value, pattern: re.match(pattern, value) is not None
         env.filters["bool"] = lambda value: bool(value)
         (entry,) = yaml.safe_load(env.from_string(template).render(**variables))

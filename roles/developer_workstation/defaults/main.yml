@@ -1,15 +1,15 @@
 ---
-dev_user: curiosity
-dev_user_home: /home/curiosity
+workstation_dev_user: curiosity
+workstation_dev_user_home: /home/curiosity
 # Interactive accounts that receive per-user desktop and systemd convergence.
-# `dev_user` stays the primary account for every other user-scoped task and must
-# be listed here. The default derives from dev_user/dev_user_home, so an
-# `-e dev_user=...` override (extra-vars beat everything) keeps single-user hosts
+# `workstation_dev_user` stays the primary account for every other user-scoped task and must
+# be listed here. The default derives from workstation_dev_user/workstation_dev_user_home, so an
+# `-e workstation_dev_user=...` override (extra-vars beat everything) keeps single-user hosts
 # unchanged. Per-user task files loop with `loop_var: dw_user`; never set
-# dev_user itself to address several accounts.
-dev_users:
-  - name: "{{ dev_user }}"
-    home: "{{ dev_user_home }}"
+# workstation_dev_user itself to address several accounts.
+workstation_dev_users:
+  - name: "{{ workstation_dev_user }}"
+    home: "{{ workstation_dev_user_home }}"
 # Accounts whose systemd user manager must keep running without a login session
 # (`loginctl enable-linger`). Empty leaves lingering untouched.
 workstation_user_linger: []
@@ -19,50 +19,50 @@ workstation_user_linger: []
 # and swap are below their levels. 8,4 / 15,8 act before the kernel OOM killer
 # on a host whose swap fills fast (zram), which 5 / 50 did not (catalog#95);
 # docs/memory-resilience.md.
-earlyoom_mem_percent: "8,4"
-earlyoom_swap_percent: "15,8"
+workstation_earlyoom_mem_percent: "8,4"
+workstation_earlyoom_swap_percent: "15,8"
 # Seconds between earlyoom's memory reports in the journal; 0 turns them off.
-earlyoom_report_interval: 300
+workstation_earlyoom_report_interval: 300
 # Process-name regexes (POSIX extended, matched against the kernel comm name,
 # at most 15 characters). Empty adds no --prefer / --avoid flag. The defaults
 # make a browser the first choice and keep agent sessions, terminals, the
 # desktop session and the media and streaming services (so a live call) out of
 # earlyoom's choice; docs/memory-resilience.md lists every name.
-earlyoom_prefer_regex: "^(brave|chrome|chromium|msedge|vivaldi-bin|opera|firefox|firefox-bin|\
+workstation_earlyoom_prefer_regex: "^(brave|chrome|chromium|msedge|vivaldi-bin|opera|firefox|firefox-bin|\
   Web Content|WebExtensions|Isolated Web Co|Privileged Cont|RDD Process|Utility Process|headless_shell)$"
-earlyoom_avoid_regex: "^(claude|codex|hyperharness.*|hh-.*|tmux.*|screen|sshd.*|mosh-server|alacritty|kitty|\
+workstation_earlyoom_avoid_regex: "^(claude|codex|hyperharness.*|hh-.*|tmux.*|screen|sshd.*|mosh-server|alacritty|kitty|\
   foot|wezterm.*|gnome-terminal.*|xfce4-terminal|konsole|xterm|urxvt|terminator|tilix|ptyxis.*|\
   systemd.*|dbus-.*|Xorg|Xwayland|gnome-shell|openbox|lightdm|gdm.*|sddm.*|tint2|\
   picom|dunst|pipewire.*|wireplumber|pulseaudio|streamstack.*|sunshine|gst-launch-1.0|ffmpeg|mediamtx|\
   obs|zoom|ZoomWebviewHost|teams-for-linux|ziti-edge-tunn.*|earlyoom)$"
 # IANA time zone for the system clock (`timedatectl`), e.g. America/New_York.
 # Empty leaves the host's zone untouched. StreamStack's light schedule takes its
-# sunrise and sunset from this zone unless streamstack_latitude/longitude are set.
+# sunrise and sunset from this zone unless workstation_streamstack_latitude/longitude are set.
 workstation_timezone: ""
 
 # Keyboard layout and system locale (tasks/keyboard.yml, tasks/locale.yml).
 # Nothing is forced on an unrelated machine: the keyboard is written only on
 # the thin-client and byod-kiosk profiles (kiosks have no one to fix a wrong
-# layout at the login prompt) or when keyboard_manage is true, and the locale
-# only when locale_manage is true. A thin-client lab with a non-US keyboard
-# sets keyboard_layout; see docs/accessibility-and-localization.md.
-keyboard_manage: "{{ workstation_profile in ['thin-client', 'byod-kiosk'] }}"
-keyboard_layout: us
-keyboard_model: pc105
-keyboard_variant: ""
-keyboard_options: ""
-locale_manage: false
-locale_lang: ""
-locale_extra: []
+# layout at the login prompt) or when workstation_keyboard_manage is true, and the locale
+# only when workstation_locale_manage is true. A thin-client lab with a non-US keyboard
+# sets workstation_keyboard_layout; see docs/accessibility-and-localization.md.
+workstation_keyboard_manage: "{{ workstation_profile in ['thin-client', 'byod-kiosk'] }}"
+workstation_keyboard_layout: us
+workstation_keyboard_model: pc105
+workstation_keyboard_variant: ""
+workstation_keyboard_options: ""
+workstation_locale_manage: false
+workstation_locale_lang: ""
+workstation_locale_extra: []
 # Assistive technology to install, by package name (decision record 0003,
 # docs/accessibility-and-localization.md). Empty installs nothing. Accepted
 # names: orca, espeak-ng, brltty, onboard, xkbset; any other name stops the run
 # before anything changes. Packages only: no user configuration, service or
 # autostart entry is written, and removing a name never uninstalls it.
-accessibility_packages: []
+workstation_accessibility_packages: []
 # Optional machine-local override file. Keep per-person/user values here on the
 # target host instead of committing host-specific maps to this repo.
-developer_workstation_local_vars_file: /etc/ansible/local-vars.yml
+workstation_local_vars_file: /etc/ansible/local-vars.yml
 
 # User-scoped systemd units that must remain masked on this workstation. This
 # is intentionally empty for the public baseline: site operators can declare
@@ -119,24 +119,24 @@ workstation_capabilities: [packages, system, security, updates, developer, scien
 
 # Default editor command written to shell rc files.
 # Workspace/thin-client profiles should override this to terminal-friendly editors.
-preferred_editor: "code --wait"
+workstation_preferred_editor: "code --wait"
 
 # Tool group toggles. Integrations that require an organization's service or
 # identity provider remain opt-in; installable CLI baselines do not imply a
 # login or credential session.
-coder_cli_enabled: false
+workstation_coder_cli_enabled: false
 # Full desktop/workspace profiles include the cloud control-plane CLIs used by
 # the managed workstation baseline (Azure, AWS, and GitLab). Credentials and
 # account sessions remain host-local.
-cloud_clis_enabled: true
-thin_client_playwright_enabled: false
+workstation_cloud_clis_enabled: true
+workstation_thin_client_playwright_enabled: false
 
-# Optional external thin-client TUI. Set missionctl_install_url to a direct
+# Optional external thin-client TUI. Set workstation_missionctl_install_url to a direct
 # binary URL and checksum before enabling it.
-missionctl_enabled: false
-missionctl_install_url: ""
-missionctl_install_sha256: ""
-missionctl_install_path: /usr/local/bin/missionctl
+workstation_missionctl_enabled: false
+workstation_missionctl_install_url: ""
+workstation_missionctl_install_sha256: ""
+workstation_missionctl_install_path: /usr/local/bin/missionctl
 
 # catalog-tools, the catalog's own diagnostics binary (catalog#18,
 # docs/troubleshooting.md): `catalog-tools diagnostics summary` tells a
@@ -146,44 +146,44 @@ missionctl_install_path: /usr/local/bin/missionctl
 # services (read only, never started or stopped) and file systems it checks.
 # With hypersystem-desktop on (and Ziti required) it also reports the Ziti
 # tunnel unit, which every suite app on the laptop is reached through.
-catalog_tools_enabled: false
-catalog_tools_install_url: ""
-catalog_tools_install_sha256: ""
-catalog_tools_install_path: /usr/local/bin/catalog-tools
-catalog_tools_diagnostics_checks_path: /etc/curiosity/diagnostics-checks.json
-catalog_tools_diagnostics_services: >-
+workstation_catalog_tools_enabled: false
+workstation_catalog_tools_install_url: ""
+workstation_catalog_tools_install_sha256: ""
+workstation_catalog_tools_install_path: /usr/local/bin/catalog-tools
+workstation_catalog_tools_diagnostics_checks_path: /etc/curiosity/diagnostics-checks.json
+workstation_catalog_tools_diagnostics_services: >-
   {{ (['ansible-pull.timer', 'ansible-pull.service']
       if workstation_profile in ['desktop', 'thin-client', 'byod-kiosk'] else [])
      + ['logrotate.timer', 'systemd-tmpfiles-clean.timer']
-     + ([ziti_service_name]
-        if hypersystem_desktop_enabled | bool and hypersystem_desktop_require_ziti | bool else []) }}
-catalog_tools_diagnostics_disk_paths: [/, /var, /usr/local, /tmp]
+     + ([workstation_ziti_service_name]
+        if workstation_hypersystem_desktop_enabled | bool and workstation_hypersystem_desktop_require_ziti | bool else []) }}
+workstation_catalog_tools_diagnostics_disk_paths: [/, /var, /usr/local, /tmp]
 # Free space below which a file system is reported, in MiB.
-catalog_tools_diagnostics_min_free_mib: 2048
+workstation_catalog_tools_diagnostics_min_free_mib: 2048
 # Days after which the last update's record counts as stale.
-catalog_tools_diagnostics_stale_after_days: 14
+workstation_catalog_tools_diagnostics_stale_after_days: 14
 # `catalog-tools gpu-status` (catalog#33, docs/gpu-accelerators.md) says which
 # GPU or accelerator the machine has (NVIDIA, AMD, Intel or none), whether its
 # kernel driver and the vendor's user-space tools are present, and what to do
 # when they are not. It only reads /sys, /dev and PATH; the catalog installs no
 # GPU driver, CUDA, ROCm or oneAPI. With this on, the role also installs the
-# short command at catalog_tools_gpu_status_command_path; off removes it.
-catalog_tools_gpu_status_enabled: true
+# short command at workstation_catalog_tools_gpu_status_command_path; off removes it.
+workstation_catalog_tools_gpu_status_enabled: true
 # Where the role installs the short command that runs `catalog-tools gpu-status`.
-catalog_tools_gpu_status_command_path: /usr/local/bin/curiosity-gpu-status
+workstation_catalog_tools_gpu_status_command_path: /usr/local/bin/curiosity-gpu-status
 
 # Coder CLI tracks the deployment's own server version at install time
 # (see tasks/coder-cli.yml) rather than a static pin — the client must match
 # the server exactly for `coder ssh` and other RPC-driven commands to work.
-coder_deployment_url: ""
-coder_cli_install_script_url: "{{ coder_deployment_url ~ '/install.sh' if coder_deployment_url else '' }}"
-coder_cli_buildinfo_url: "{{ coder_deployment_url ~ '/api/v2/buildinfo' if coder_deployment_url else '' }}"
+workstation_coder_deployment_url: ""
+workstation_coder_cli_install_script_url: "{{ workstation_coder_deployment_url ~ '/install.sh' if workstation_coder_deployment_url else '' }}"
+workstation_coder_cli_buildinfo_url: "{{ workstation_coder_deployment_url ~ '/api/v2/buildinfo' if workstation_coder_deployment_url else '' }}"
 
 # Upstream release metadata used by the binary installers. These are repository
 # identities, not release pins: the tasks query each upstream's latest release
 # during every ansible-pull and install the matching current Linux asset.
-github_api_token: ""
-latest_github_repositories:
+workstation_github_api_token: ""
+workstation_latest_github_repositories:
   lazygit: jesseduffield/lazygit
   delta: dandavison/delta
   zoxide: ajeetdsouza/zoxide
@@ -237,16 +237,16 @@ latest_github_repositories:
 # Sources whose repository publishes several products as separate releases
 # (bitwarden/clients tags desktop-v*, cli-v*, browser-v* and web-v*), so
 # /releases/latest is not the product this role installs. Each entry maps a
-# latest_github_repositories key to the tag prefix of the newest stable release
+# workstation_latest_github_repositories key to the tag prefix of the newest stable release
 # to use; discovery lists releases and picks the newest non-draft,
 # non-prerelease release with that prefix.
-latest_github_release_tag_prefixes:
+workstation_latest_github_release_tag_prefixes:
   bitwarden_desktop: desktop-v
 
 # Install the official Bitwarden desktop app (.deb) system-wide on desktop
 # workstations. Each user signs in to their own vault; the role never touches
 # credentials or vault data.
-bitwarden_desktop_enabled: true
+workstation_bitwarden_desktop_enabled: true
 
 # Install the official Slack desktop app (the `slack` snap: publisher Slack,
 # verified; strict confinement) system-wide on desktop workstations
@@ -254,9 +254,9 @@ bitwarden_desktop_enabled: true
 # turns it on. The role never touches a user's Slack data or sign-in. The
 # snap-id pins the store identity, so another snap published as `slack` is
 # refused; updates come from `snap refresh` in system-updates.yml.
-slack_desktop_enabled: false
-slack_desktop_snap_channel: latest/stable
-slack_desktop_snap_id: JUJH91Ved74jd4ZgJCpzMBtYbPOzTlsD
+workstation_slack_desktop_enabled: false
+workstation_slack_desktop_snap_channel: latest/stable
+workstation_slack_desktop_snap_id: JUJH91Ved74jd4ZgJCpzMBtYbPOzTlsD
 
 # Flathub, the system Flatpak remote of every opt-in Flatpak app
 # (tasks/flatpak.yml). Flatpak itself is installed only when such an app is
@@ -266,48 +266,48 @@ workstation_flatpak_flathub_url: https://dl.flathub.org/repo/flathub.flatpakrepo
 
 # Install Jellyfin Desktop (Flathub org.jellyfin.JellyfinDesktop, developer
 # Jellyfin, verified) system-wide on x86_64 desktop workstations, plus a
-# "Jellyfin (web)" menu entry that opens jellyfin_web_url with xdg-open
+# "Jellyfin (web)" menu entry that opens workstation_jellyfin_web_url with xdg-open
 # (tasks/jellyfin-desktop.yml, Curiosity-Corp/catalog#157). Off by default; a
-# host or an internal overlay turns it on and sets jellyfin_web_url (the
+# host or an internal overlay turns it on and sets workstation_jellyfin_web_url (the
 # server's address is site configuration, so it has no public default; the
 # run fails while it is empty). The ref and origin are asserted, so an app of
 # the same id from another remote is refused; updates come from
 # `flatpak update` in system-updates.yml. No browser policy or profile is
 # written.
-jellyfin_desktop_enabled: false
-jellyfin_desktop_flatpak_id: org.jellyfin.JellyfinDesktop
-jellyfin_desktop_flatpak_ref: app/org.jellyfin.JellyfinDesktop/x86_64/stable
-jellyfin_web_url: ""
-jellyfin_web_desktop_entry: /usr/local/share/applications/curiosity-jellyfin-web.desktop
+workstation_jellyfin_desktop_enabled: false
+workstation_jellyfin_desktop_flatpak_id: org.jellyfin.JellyfinDesktop
+workstation_jellyfin_desktop_flatpak_ref: app/org.jellyfin.JellyfinDesktop/x86_64/stable
+workstation_jellyfin_web_url: ""
+workstation_jellyfin_web_desktop_entry: /usr/local/share/applications/curiosity-jellyfin-web.desktop
 
 # One "Media" folder in the desktop's app list that holds only the media
 # server entries (tasks/media-folder.yml, Curiosity-Corp/catalog#158): Jellyfin
-# Desktop when jellyfin_desktop_enabled is on, plus one launcher per entry of
-# media_folder_web_entries that opens its address with xdg-open in the user's
+# Desktop when workstation_jellyfin_desktop_enabled is on, plus one launcher per entry of
+# workstation_media_folder_web_entries that opens its address with xdg-open in the user's
 # default browser. On the minimal desktop the folder is a "Media" submenu of
 # the Openbox Applications menu; where GNOME Shell is installed it is also a
 # GNOME app-grid folder (a system dconf default the user can still change).
 # No browser policy or profile is written. Off by default.
-media_folder_enabled: false
-media_folder_name: Media
+workstation_media_folder_enabled: false
+workstation_media_folder_name: Media
 # Site domain of the media server's web apps: example.org gives
 # https://watch.example.org and so on. Site configuration, so it has no public
 # default; while it is empty the entry addresses are invalid and the run fails.
-# An overlay may instead replace media_folder_web_entries with literal URLs.
-media_folder_web_domain: ""
+# An overlay may instead replace workstation_media_folder_web_entries with literal URLs.
+workstation_media_folder_web_domain: ""
 # Names follow the media server's viewer guide; ids name the launcher files
-# (curiosity-media-<id>.desktop in media_folder_desktop_dir).
-media_folder_web_entries:
-  - {id: watch, name: Watch, comment: Watch films and shows (Jellyfin), icon: video-x-generic, url: "https://watch.{{ media_folder_web_domain }}"}
-  - {id: request, name: Request, comment: Ask for a film or show (Seerr), icon: system-search, url: "https://request.{{ media_folder_web_domain }}"}
-  - {id: books, name: Books, comment: Audiobooks and podcasts (Audiobookshelf), icon: audio-x-generic, url: "https://books.{{ media_folder_web_domain }}"}
-  - {id: music, name: Music, comment: Music (Navidrome), icon: audio-x-generic, url: "https://music.{{ media_folder_web_domain }}"}
-media_folder_desktop_dir: /usr/local/share/applications
-media_folder_flatpak_exports: /var/lib/flatpak/exports/share/applications
-media_folder_gnome_shell: /usr/bin/gnome-shell
-media_folder_dconf_profile: /etc/dconf/profile/user
-media_folder_dconf_file: /etc/dconf/db/local.d/50-curiosity-media-folder
-media_folder_check_helper: /usr/local/sbin/curiosity-media-folder-check
+# (curiosity-media-<id>.desktop in workstation_media_folder_desktop_dir).
+workstation_media_folder_web_entries:
+  - {id: watch, name: Watch, comment: Watch films and shows (Jellyfin), icon: video-x-generic, url: "https://watch.{{ workstation_media_folder_web_domain }}"}
+  - {id: request, name: Request, comment: Ask for a film or show (Seerr), icon: system-search, url: "https://request.{{ workstation_media_folder_web_domain }}"}
+  - {id: books, name: Books, comment: Audiobooks and podcasts (Audiobookshelf), icon: audio-x-generic, url: "https://books.{{ workstation_media_folder_web_domain }}"}
+  - {id: music, name: Music, comment: Music (Navidrome), icon: audio-x-generic, url: "https://music.{{ workstation_media_folder_web_domain }}"}
+workstation_media_folder_desktop_dir: /usr/local/share/applications
+workstation_media_folder_flatpak_exports: /var/lib/flatpak/exports/share/applications
+workstation_media_folder_gnome_shell: /usr/bin/gnome-shell
+workstation_media_folder_dconf_profile: /etc/dconf/profile/user
+workstation_media_folder_dconf_file: /etc/dconf/db/local.d/50-curiosity-media-folder
+workstation_media_folder_check_helper: /usr/local/sbin/curiosity-media-folder-check
 
 # Force-install the Bitwarden browser extension into the Chromium-family
 # browsers, the way the Firefox policy already does for Firefox
@@ -316,8 +316,8 @@ media_folder_check_helper: /usr/local/sbin/curiosity-media-folder-check
 # entry and never touches a user's profile, vault or credentials. Set false on a
 # host whose Chromium-family browsers are driven by automation that must not see
 # a first-run Bitwarden tab.
-bitwarden_browser_extensions_enabled: true
-bitwarden_chromium_extension_targets:
+workstation_bitwarden_browser_extensions_enabled: true
+workstation_bitwarden_chromium_extension_targets:
   - name: chrome
     binary: /opt/google/chrome/chrome
     policy_dir: /etc/opt/chrome/policies/managed
@@ -337,19 +337,19 @@ bitwarden_chromium_extension_targets:
 # Chromium-family extensions a host removes from every profile, by store id
 # (32 letters a-p). The role writes a managed ExtensionSettings policy
 # (installation_mode: removed) as 25-removed-extensions.json for each installed
-# browser in bitwarden_chromium_extension_targets; running browsers apply it
+# browser in workstation_bitwarden_chromium_extension_targets; running browsers apply it
 # without a restart, uninstall the extension and refuse to reinstall it. Empty
 # by default; a host or an overlay lists ids, for example a second password
 # manager beside Bitwarden. With an empty list the policy file is deleted,
 # which allows the extensions again. A browser keeps only the last policy file
 # that sets ExtensionSettings, so no other Chromium policy file may set it.
-chromium_removed_extensions: []
+workstation_chromium_removed_extensions: []
 
 # Set true on a slow, metered or offline-leaning link to skip the release API
 # call for any source whose application contract has an `enabled_when` flag that
 # is false on this host (see docs/low-bandwidth-and-offline.md). Default false:
 # every source is resolved on every run.
-latest_release_skip_disabled_sources: false
+workstation_latest_release_skip_disabled_sources: false
 
 # Every API-backed release source also has an explicit application contract.
 # The contract is inventory/provenance data, not a release pin: it says how an
@@ -361,7 +361,7 @@ latest_release_skip_disabled_sources: false
 # (`healthcheck_warnings` in the run manifest) instead of rolling the update
 # transaction back. A missing key, an undefined variable, or a true value keeps
 # the healthcheck a hard gate.
-latest_release_contracts:
+workstation_latest_release_contracts:
   lazygit: {installer: github-archive, verification: github-asset-digest, healthcheck: [/usr/local/bin/lazygit, --version]}
   delta: {installer: github-archive, verification: github-asset-digest, healthcheck: [/usr/local/bin/delta, --version]}
   zoxide: {installer: github-archive, verification: github-asset-digest, healthcheck: [/usr/local/bin/zoxide, --version]}
@@ -383,8 +383,8 @@ latest_release_contracts:
   kubeseal: {installer: github-archive, verification: github-asset-digest, healthcheck: [/usr/local/bin/kubeseal, --version]}
   sops: {installer: github-binary, verification: github-asset-digest, healthcheck: [/usr/local/bin/sops, --version]}
   age: {installer: github-archive, verification: github-asset-digest, healthcheck: [/usr/local/bin/age, --version]}
-  litra: {installer: github-binary, verification: github-asset-digest, enabled_when: litra_cli_enabled, healthcheck: [/usr/local/bin/litra, --version]}
-  sunshine: {installer: github-deb, verification: github-asset-digest, enabled_when: sunshine_enabled, healthcheck: [/usr/bin/sunshine, --version]}
+  litra: {installer: github-binary, verification: github-asset-digest, enabled_when: workstation_litra_cli_enabled, healthcheck: [/usr/local/bin/litra, --version]}
+  sunshine: {installer: github-deb, verification: github-asset-digest, enabled_when: workstation_sunshine_enabled, healthcheck: [/usr/bin/sunshine, --version]}
   deno: {installer: github-archive, verification: github-asset-digest, healthcheck: [/usr/local/bin/deno, --version]}
   bun: {installer: github-archive, verification: github-asset-digest, healthcheck: [/usr/local/bin/bun, --version]}
   starship: {installer: github-archive, verification: github-asset-digest, healthcheck: [/usr/local/bin/starship, --version]}
@@ -404,30 +404,30 @@ latest_release_contracts:
   flux: {installer: github-archive, verification: github-asset-digest, healthcheck: [/usr/local/bin/flux, --version]}
   mattermost: {installer: mattermost-release, verification: mattermost-package-sha256, healthcheck: [/usr/local/bin/mmctl, version]}
   mattermost_desktop: {installer: github-archive, verification: github-asset-digest, scope: user, healthcheck: [/opt/mattermost-desktop/mattermost-desktop, --version]}
-  bitwarden_desktop: {installer: github-deb, verification: github-asset-digest, enabled_when: bitwarden_desktop_enabled, healthcheck: [/opt/Bitwarden/chrome_crashpad_handler, --version]}
+  bitwarden_desktop: {installer: github-deb, verification: github-asset-digest, enabled_when: workstation_bitwarden_desktop_enabled, healthcheck: [/opt/Bitwarden/chrome_crashpad_handler, --version]}
   nerd_fonts: {installer: github-archive, verification: github-asset-digest, healthcheck: [fc-cache, -V]}
-  codex: {installer: codex-standalone, verification: github-asset-digest, scope: user, enabled_when: codex_standalone_enabled, healthcheck: [.local/bin/codex, --version]}
+  codex: {installer: codex-standalone, verification: github-asset-digest, scope: user, enabled_when: workstation_codex_standalone_enabled, healthcheck: [.local/bin/codex, --version]}
 
 # Applications whose native update channel is not a GitHub release API. They
 # still participate in the same health, provenance, and rollback contract.
 workstation_application_contracts:
-  coder: {installer: deployment-buildinfo, verification: deployment-version, enabled_when: coder_cli_enabled, healthcheck: [/usr/local/bin/coder, version, --output, json]}
+  coder: {installer: deployment-buildinfo, verification: deployment-version, enabled_when: workstation_coder_cli_enabled, healthcheck: [/usr/local/bin/coder, version, --output, json]}
   go: {installer: go-release, verification: go-sha256, healthcheck: [/usr/local/go/bin/go, version]}
   kubectl: {installer: kubectl-release, verification: kubectl-sha256, healthcheck: [/usr/local/bin/kubectl, version, --client=true]}
   composer: {installer: composer-installer, verification: composer-sha384, healthcheck: [/usr/local/bin/composer, --version]}
   grpcurl: {installer: go-module, verification: go-module-sumdb, healthcheck: [/usr/local/bin/grpcurl, -version]}
   mkcert: {installer: apt, verification: apt-signature, healthcheck: [/usr/bin/mkcert, -version]}
-  aws: {installer: aws-cli-pgp, verification: aws-cli-signing-key, enabled_when: cloud_clis_enabled, healthcheck: [/usr/local/bin/aws, --version]}
-  glab: {installer: gitlab-release, verification: gitlab-checksum, enabled_when: cloud_clis_enabled, healthcheck: [/usr/local/bin/glab, version]}
+  aws: {installer: aws-cli-pgp, verification: aws-cli-signing-key, enabled_when: workstation_cloud_clis_enabled, healthcheck: [/usr/local/bin/aws, --version]}
+  glab: {installer: gitlab-release, verification: gitlab-checksum, enabled_when: workstation_cloud_clis_enabled, healthcheck: [/usr/local/bin/glab, version]}
   rclone: {installer: rclone-release, verification: rclone-sha256, healthcheck: [/usr/local/bin/rclone, version]}
   terraform: {installer: hashicorp-release, verification: hashicorp-sha256, healthcheck: [/usr/local/bin/terraform, version]}
   vault: {installer: hashicorp-release, verification: hashicorp-sha256, healthcheck: [/usr/local/bin/vault, version]}
   packer: {installer: hashicorp-release, verification: hashicorp-sha256, healthcheck: [/usr/local/bin/packer, version]}
-  m365-cli: {installer: npm, verification: npm-registry-integrity, scope: user, healthcheck: ["{{ npm_global_prefix }}/bin/m365", --version]}
-  claude: {installer: claude-native, verification: signed-manifest-sha256, scope: user, enabled_when: claude_native_enabled, healthcheck: [.local/bin/claude, --version]}
+  m365-cli: {installer: npm, verification: npm-registry-integrity, scope: user, healthcheck: ["{{ workstation_npm_global_prefix }}/bin/m365", --version]}
+  claude: {installer: claude-native, verification: signed-manifest-sha256, scope: user, enabled_when: workstation_claude_native_enabled, healthcheck: [.local/bin/claude, --version]}
   uv: {installer: pipx, verification: pypi-integrity, scope: user, healthcheck: [.local/bin/uv, --version]}
-  slack_desktop: {installer: snap-store, verification: snap-assertions, enabled_when: slack_desktop_enabled, healthcheck: [/usr/local/sbin/curiosity-slack-desktop-check]}
-  jellyfin_desktop: {installer: flathub, verification: flatpak-gpg-ref-origin, enabled_when: jellyfin_desktop_enabled, healthcheck: [/usr/local/sbin/curiosity-jellyfin-desktop-check]}
+  slack_desktop: {installer: snap-store, verification: snap-assertions, enabled_when: workstation_slack_desktop_enabled, healthcheck: [/usr/local/sbin/curiosity-slack-desktop-check]}
+  jellyfin_desktop: {installer: flathub, verification: flatpak-gpg-ref-origin, enabled_when: workstation_jellyfin_desktop_enabled, healthcheck: [/usr/local/sbin/curiosity-jellyfin-desktop-check]}
 
 # Dynamic includes are entered only when their include task carries the
 # selected tag. These tags cover the managed update transaction and its
@@ -520,7 +520,7 @@ workstation_update_managed_paths:
   - /usr/local/bin/kubectl
   - /usr/local/bin/kubectx
   - /usr/local/bin/kubens
-  - "{{ dev_user_home }}/.krew/bin/kubectl-krew"
+  - "{{ workstation_dev_user_home }}/.krew/bin/kubectl-krew"
   - /usr/local/bin/stern
   - /usr/local/bin/velero
   - /usr/local/bin/kubeseal
@@ -551,30 +551,30 @@ workstation_update_managed_paths:
   - /usr/local/bin/glab
   - /usr/local/bin/rclone
   - /usr/local/bin/composer
-  - "{{ dev_user_home }}/.local/bin/uv"
+  - "{{ workstation_dev_user_home }}/.local/bin/uv"
   - /usr/bin/sunshine
   - /usr/bin/bitwarden
   - /usr/local/bin/litra
   - /usr/local/bin/terraform
   - /usr/local/bin/vault
   - /usr/local/bin/packer
-  - "{{ npm_global_prefix }}/bin/npm"
-  - "{{ npm_global_prefix }}/bin/m365"
-  - "{{ dev_user_home }}/.local/bin/codex"
-  - "{{ dev_user_home }}/.local/bin/claude"
-  - "{{ npm_global_prefix }}/bin/pnpm"
-  - "{{ npm_global_prefix }}/bin/yarn"
-  - "{{ npm_global_prefix }}/bin/tsc"
-  - "{{ npm_global_prefix }}/bin/ts-node"
-  - "{{ npm_global_prefix }}/bin/tsx"
-  - "{{ npm_global_prefix }}/bin/turbo"
-  - "{{ npm_global_prefix }}/bin/eslint"
-  - "{{ npm_global_prefix }}/bin/prettier"
-  - "{{ npm_global_prefix }}/bin/mmdc"
-  - "{{ npm_global_prefix }}/bin/playwright"
-  - "{{ npm_global_prefix }}/bin/gemini"
-  - "{{ npm_global_prefix }}/bin/qwen"
-  - "{{ npm_global_prefix }}/bin/codewhale"
+  - "{{ workstation_npm_global_prefix }}/bin/npm"
+  - "{{ workstation_npm_global_prefix }}/bin/m365"
+  - "{{ workstation_dev_user_home }}/.local/bin/codex"
+  - "{{ workstation_dev_user_home }}/.local/bin/claude"
+  - "{{ workstation_npm_global_prefix }}/bin/pnpm"
+  - "{{ workstation_npm_global_prefix }}/bin/yarn"
+  - "{{ workstation_npm_global_prefix }}/bin/tsc"
+  - "{{ workstation_npm_global_prefix }}/bin/ts-node"
+  - "{{ workstation_npm_global_prefix }}/bin/tsx"
+  - "{{ workstation_npm_global_prefix }}/bin/turbo"
+  - "{{ workstation_npm_global_prefix }}/bin/eslint"
+  - "{{ workstation_npm_global_prefix }}/bin/prettier"
+  - "{{ workstation_npm_global_prefix }}/bin/mmdc"
+  - "{{ workstation_npm_global_prefix }}/bin/playwright"
+  - "{{ workstation_npm_global_prefix }}/bin/gemini"
+  - "{{ workstation_npm_global_prefix }}/bin/qwen"
+  - "{{ workstation_npm_global_prefix }}/bin/codewhale"
 workstation_update_non_removable_paths:
   # These are package-owned files. Removing a newly-created binary on
   # rollback would leave dpkg's ownership database inconsistent.
@@ -583,19 +583,19 @@ workstation_update_non_removable_paths:
 
 # Fail-closed is available as soon as the catalog signing key is provisioned.
 # Current public history is not uniformly signed, so warn is the safe bootstrap
-# default; set `catalog_integrity_mode: enforce` on signed installations.
-catalog_integrity_mode: warn
-catalog_signing_key_fingerprint: ""
+# default; set `workstation_catalog_integrity_mode: enforce` on signed installations.
+workstation_catalog_integrity_mode: warn
+workstation_catalog_signing_key_fingerprint: ""
 
 # Scientific Python (tasks/science-tools.yml and science-venv.yml, tags science
 # and data-science); see docs/python-research-profile.md. The packages go into
-# science_python_venv from PyPI at "latest" on every run: nothing here is a
+# workstation_science_python_venv from PyPI at "latest" on every run: nothing here is a
 # release pin, and the channel is PyPI or the index named in
-# science_python_pip_extra_args. The interpreter is the distribution's python3.
-# A researcher who wants a small baseline overrides science_python_packages with
+# workstation_science_python_pip_extra_args. The interpreter is the distribution's python3.
+# A researcher who wants a small baseline overrides workstation_science_python_packages with
 # a short list that keeps ipykernel (examples/python-research.yml).
-science_python_venv: /opt/science-venv
-science_python_packages:
+workstation_science_python_venv: /opt/science-venv
+workstation_science_python_packages:
   - numpy
   - scipy
   - pandas
@@ -624,7 +624,7 @@ science_python_packages:
   - astropy
 # The subset every later run upgrades again so its transitive dependencies
 # stay current too.
-science_python_upgrade_packages:
+workstation_science_python_upgrade_packages:
   - numpy
   - scipy
   - pandas
@@ -644,17 +644,17 @@ science_python_upgrade_packages:
   - h5py
 # Extra pip arguments, for example a lab mirror and a constraints file:
 #   --index-url https://pypi.example.edu/simple --constraint /etc/lab/constraints.txt
-science_python_pip_extra_args: ""
+workstation_science_python_pip_extra_args: ""
 
 # Interpreter used to rebuild pipx virtualenvs whose base Python was removed
 # (distro upgrade or a home copied from another host).
-pipx_repair_python: /usr/bin/python3
+workstation_pipx_repair_python: /usr/bin/python3
 
 # npm globals are user-facing applications. They always follow the registry's
 # latest dist-tag; there is deliberately no compatibility-pin mode.
-npm_global_prefix: "{{ dev_user_home }}/.npm-global"
-npm_global_executable: "/usr/bin/npm"
-npm_global_packages:
+workstation_npm_global_prefix: "{{ workstation_dev_user_home }}/.npm-global"
+workstation_npm_global_executable: "/usr/bin/npm"
+workstation_npm_global_packages:
   - npm
   - pnpm
   - yarn
@@ -672,7 +672,7 @@ npm_global_packages:
 # from the prefix's bin directory and fail at runtime. Recreate the canonical
 # links after every package refresh so user commands resolve from their actual
 # package roots.
-npm_global_command_links:
+workstation_npm_global_command_links:
   - {package: npm, command: npm, relative_path: bin/npm-cli.js}
   - {package: npm, command: npx, relative_path: bin/npx-cli.js}
   - {package: pnpm, command: pnpm, relative_path: bin/pnpm.mjs}
@@ -687,14 +687,14 @@ npm_global_command_links:
 # codex_standalone_* and claude_native_* below). A nightly npm copy created a
 # second command whose PATH order decided which install ran, and Claude Code
 # reported the pair as a duplicate installation on every launch.
-ai_assistant_packages:
+workstation_ai_assistant_packages:
   - "@google/gemini-cli"
   - "@qwen-code/qwen-code"
 
 # npm considers an already-installed package current even when an interrupted
 # image build left its global command shim absent. Keep the command contract
 # explicit so the Ansible run repairs the user-facing launchers idempotently.
-ai_assistant_command_links:
+workstation_ai_assistant_command_links:
   - {package: "@google/gemini-cli", command: gemini, relative_path: bundle/gemini.js}
   - {package: "@qwen-code/qwen-code", command: qwen, relative_path: cli-entry.js}
 
@@ -702,59 +702,59 @@ ai_assistant_command_links:
 # present at the user-scoped launcher path and migrates machines away from the
 # legacy npm-managed install. A user-level auto-update timer (codex-auto-update)
 # keeps the release current between ansible-pull runs.
-codex_standalone_enabled: true
-codex_standalone_release: latest
-codex_standalone_install_dir: "{{ dev_user_home }}/.local/bin"
-codex_standalone_home_dir: "{{ dev_user_home }}/.codex"
+workstation_codex_standalone_enabled: true
+workstation_codex_standalone_release: latest
+workstation_codex_standalone_install_dir: "{{ workstation_dev_user_home }}/.local/bin"
+workstation_codex_standalone_home_dir: "{{ workstation_dev_user_home }}/.codex"
 
-# Native Claude Code, for every dev_users account. The official installer owns
+# Native Claude Code, for every workstation_dev_users account. The official installer owns
 # ~/.local/bin/claude (a link into ~/.local/share/claude/versions). Every run
 # removes the npm package and any other launcher, moves the native install to
-# claude_native_channel ("latest" or "stable", matching Claude Code's
+# workstation_claude_native_channel ("latest" or "stable", matching Claude Code's
 # autoUpdatesChannel), and fails if more than one `claude` remains on the
 # user's PATH.
-claude_native_enabled: true
+workstation_claude_native_enabled: true
 # Accounts that get native Claude Code and nothing else of the desktop, in
-# the dev_users shape ({name, home}): a person who works on this host over
-# ssh and has no seat at its screen (a dev_users entry also gets the screen
+# the workstation_dev_users shape ({name, home}): a person who works on this host over
+# ssh and has no seat at its screen (a workstation_dev_users entry also gets the screen
 # lock, which refuses an account with no password). The account must exist;
-# an account also in dev_users is converged once.
-claude_native_users: []
+# an account also in workstation_dev_users is converged once.
+workstation_claude_native_users: []
 # Claude Code releases: the channel file names a version whose manifest.json
 # (SHA-256 per platform binary) is signed with the Claude Code release signing
 # key. The role pins that key (files/claude-code-release-key.asc, fingerprint
 # below, as published at https://code.claude.com/docs/en/setup) and installs
 # only a binary whose checksum is in a manifest it signed (catalog#171).
-claude_native_release_base_url: https://downloads.claude.ai/claude-code-releases
-claude_native_release_key_file: claude-code-release-key.asc
-claude_native_release_key_fingerprint: 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
-claude_native_release_cache_dir: "{{ workstation_update_artifact_cache_dir }}/claude-code"
-claude_native_platform_map:
+workstation_claude_native_release_base_url: https://downloads.claude.ai/claude-code-releases
+workstation_claude_native_release_key_file: claude-code-release-key.asc
+workstation_claude_native_release_key_fingerprint: 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+workstation_claude_native_release_cache_dir: "{{ workstation_update_artifact_cache_dir }}/claude-code"
+workstation_claude_native_platform_map:
   x86_64: linux-x64
   aarch64: linux-arm64
 # Decided 2026-10-23 (decision log D910, instarlab/connections): workstations
 # follow the "latest" channel under the standing rule of always running the
 # latest versions. tests/test_update_policy.py fails on any other value.
-claude_native_channel: latest
-# Launchers left by earlier install methods, relative to each dev_users
+workstation_claude_native_channel: latest
+# Launchers left by earlier install methods, relative to each workstation_dev_users
 # home: the npm global shim and the retired ~/.claude/local "local" install.
 # Root-prefix npm copies are removed by node-packages.yml.
-claude_retired_user_launchers:
+workstation_claude_retired_user_launchers:
   - .npm-global/bin/claude
   - .claude/local
-claude_retired_system_launchers:
+workstation_claude_retired_system_launchers:
   - /usr/local/bin/claude
 
 # Microsoft 365 CLI is kept in its own user-scoped package list (installed by
-# tasks/m365-cli.yml, tag: m365) rather than folded into npm_global_packages,
+# tasks/m365-cli.yml, tag: m365) rather than folded into workstation_npm_global_packages,
 # so a capability-gated consumer can opt it in on the `m365` Ansible tag
 # instead of getting it unconditionally with every other npm global.
-m365_cli_packages:
+workstation_m365_cli_packages:
   - "@pnp/cli-microsoft365"
 
 # The published tarball ships these entry points as 0644 and npm 12.2 installs
 # them unchanged, so the role restores the execute bit (see m365-cli.yml).
-m365_cli_command_links:
+workstation_m365_cli_command_links:
   - {package: "@pnp/cli-microsoft365", command: m365, relative_path: dist/index.js}
   - {package: "@pnp/cli-microsoft365", command: m365_comp, relative_path: dist/autocomplete.js}
   - {package: "@pnp/cli-microsoft365", command: m365_chili, relative_path: dist/chili/index.js}
@@ -764,51 +764,51 @@ m365_cli_command_links:
 # later binary installer fails, rollback must not restore an older npm CLI over
 # the successful registry refresh.
 workstation_update_rollback_excluded_paths:
-  - "{{ npm_global_prefix }}/bin/npm"
-  - "{{ npm_global_prefix }}/bin/m365"
-  - "{{ dev_user_home }}/.local/bin/codex"
-  - "{{ dev_user_home }}/.local/bin/claude"
-  - "{{ npm_global_prefix }}/bin/pnpm"
-  - "{{ npm_global_prefix }}/bin/yarn"
-  - "{{ npm_global_prefix }}/bin/tsc"
-  - "{{ npm_global_prefix }}/bin/ts-node"
-  - "{{ npm_global_prefix }}/bin/tsx"
-  - "{{ npm_global_prefix }}/bin/turbo"
-  - "{{ npm_global_prefix }}/bin/eslint"
-  - "{{ npm_global_prefix }}/bin/prettier"
-  - "{{ npm_global_prefix }}/bin/mmdc"
-  - "{{ npm_global_prefix }}/bin/playwright"
-  - "{{ npm_global_prefix }}/bin/gemini"
-  - "{{ npm_global_prefix }}/bin/qwen"
-  - "{{ npm_global_prefix }}/bin/codewhale"
+  - "{{ workstation_npm_global_prefix }}/bin/npm"
+  - "{{ workstation_npm_global_prefix }}/bin/m365"
+  - "{{ workstation_dev_user_home }}/.local/bin/codex"
+  - "{{ workstation_dev_user_home }}/.local/bin/claude"
+  - "{{ workstation_npm_global_prefix }}/bin/pnpm"
+  - "{{ workstation_npm_global_prefix }}/bin/yarn"
+  - "{{ workstation_npm_global_prefix }}/bin/tsc"
+  - "{{ workstation_npm_global_prefix }}/bin/ts-node"
+  - "{{ workstation_npm_global_prefix }}/bin/tsx"
+  - "{{ workstation_npm_global_prefix }}/bin/turbo"
+  - "{{ workstation_npm_global_prefix }}/bin/eslint"
+  - "{{ workstation_npm_global_prefix }}/bin/prettier"
+  - "{{ workstation_npm_global_prefix }}/bin/mmdc"
+  - "{{ workstation_npm_global_prefix }}/bin/playwright"
+  - "{{ workstation_npm_global_prefix }}/bin/gemini"
+  - "{{ workstation_npm_global_prefix }}/bin/qwen"
+  - "{{ workstation_npm_global_prefix }}/bin/codewhale"
 
 # Optional provider configuration. The role never embeds a lab's secret-store
 # name or API key lookup. Set the command in protected host/group variables if
 # a local provider should be configured.
-qwen_provider_enabled: false
-qwen_provider_secret_command: ""
-qwen_provider_base_url: "https://integrate.api.nvidia.com/v1"
-qwen_provider_model: "qwen/qwen3.5-397b-a17b"
+workstation_qwen_provider_enabled: false
+workstation_qwen_provider_secret_command: ""
+workstation_qwen_provider_base_url: "https://integrate.api.nvidia.com/v1"
+workstation_qwen_provider_model: "qwen/qwen3.5-397b-a17b"
 
 # Package-manager updates are enabled by default for every profile. This is a
 # safe APT upgrade (no removals); reboot-sensitive changes remain pending until
 # the user reboots.
-apt_upgrade_enabled: true
+workstation_apt_upgrade_enabled: true
 # NodeSource repository trust anchor. This authenticates the repository key,
 # not an application release, so it does not constrain bleeding-edge versions.
-nodesource_key_fingerprint: "6F71F525282841EEDAF851B42F59B5F99B1BE0B4"
-openziti_key_fingerprint: "34CBCF18427D8814B5BDBB0DDE3623EF08C996E5"
+workstation_nodesource_key_fingerprint: "6F71F525282841EEDAF851B42F59B5F99B1BE0B4"
+workstation_openziti_key_fingerprint: "34CBCF18427D8814B5BDBB0DDE3623EF08C996E5"
 # Vendor APT signing keys are re-downloaded here on every run and installed to
 # their signed-by path only when the vendor content differs (apt-keyring.yml).
-apt_keyring_staging_dir: /var/lib/curiosity/apt-keyrings
+workstation_apt_keyring_staging_dir: /var/lib/curiosity/apt-keyrings
 # Release that third-party APT repos are pinned to, chosen per distribution
 # (catalog#163). Ubuntu and its derivatives use noble, because third-party
 # vendors lag bleeding-edge Ubuntu releases.
 # Debian uses its own codename: each vendor's Debian channel is keyed by it.
-apt_fallback_release_by_distribution:
+workstation_apt_fallback_release_by_distribution:
   Debian: "{{ ansible_distribution_release | default('') }}"
-apt_fallback_release: >-
-  {{ apt_fallback_release_by_distribution.get(ansible_distribution | default(''), 'noble') }}
+workstation_apt_fallback_release: >-
+  {{ workstation_apt_fallback_release_by_distribution.get(ansible_distribution | default(''), 'noble') }}
 # Vendor repositories whose path differs between Ubuntu and Debian
 # (catalog#163). The family is debian on Debian and ubuntu everywhere else, so
 # Ubuntu hosts keep exactly their noble lines. Vendor listings checked on
@@ -821,87 +821,87 @@ apt_fallback_release: >-
 # On Debian, apt-vendor-repo.yml checks the vendor's Release file and skips the
 # repository with that reason when the vendor publishes none for the release,
 # so a release added or dropped upstream needs no change here.
-apt_vendor_family: "{{ 'debian' if (ansible_distribution | default('')) == 'Debian' else 'ubuntu' }}"
-apt_vendor_repos:
+workstation_apt_vendor_family: "{{ 'debian' if (ansible_distribution | default('')) == 'Debian' else 'ubuntu' }}"
+workstation_apt_vendor_repos:
   dotnet:
     ubuntu:
       uri: "https://packages.microsoft.com/ubuntu/24.04/prod"
-      suite: "{{ apt_fallback_release }}"
+      suite: "{{ workstation_apt_fallback_release }}"
       components: main
     debian:
       uri: "https://packages.microsoft.com/debian/{{ ansible_distribution_major_version | default('') }}/prod"
-      suite: "{{ apt_fallback_release }}"
+      suite: "{{ workstation_apt_fallback_release }}"
       components: main
   azure_cli:
     ubuntu:
       uri: "https://packages.microsoft.com/repos/azure-cli/"
-      suite: "{{ apt_fallback_release }}"
+      suite: "{{ workstation_apt_fallback_release }}"
       components: main
     debian:
       uri: "https://packages.microsoft.com/repos/azure-cli/"
-      suite: "{{ apt_fallback_release }}"
+      suite: "{{ workstation_apt_fallback_release }}"
       components: main
   mongodb:
     ubuntu:
       uri: "https://repo.mongodb.org/apt/ubuntu"
-      suite: "{{ apt_fallback_release }}/mongodb-org/{{ latest_mongodb_channel | default('') }}"
+      suite: "{{ workstation_apt_fallback_release }}/mongodb-org/{{ latest_mongodb_channel | default('') }}"
       components: multiverse
     debian:
       uri: "https://repo.mongodb.org/apt/debian"
-      suite: "{{ apt_fallback_release }}/mongodb-org/{{ latest_mongodb_channel | default('') }}"
+      suite: "{{ workstation_apt_fallback_release }}/mongodb-org/{{ latest_mongodb_channel | default('') }}"
       components: main
 # Packages in the role's APT lists that a distribution does not ship
 # (catalog#162). software-properties-common is gone from Debian 13, and nothing
 # in the role needs it (apt_repository uses python3-apt).
-apt_packages_not_in_distribution:
+workstation_apt_packages_not_in_distribution:
   Debian:
     - software-properties-common
 # Names removed from the APT package lists on this host: the distribution's
 # missing packages, plus mongodb-mongosh when repos.yml skipped the MongoDB
 # repository because MongoDB publishes no channel for the release.
-apt_packages_excluded: >-
-  {{ apt_packages_not_in_distribution.get(ansible_distribution | default(''), [])
+workstation_apt_packages_excluded: >-
+  {{ workstation_apt_packages_not_in_distribution.get(ansible_distribution | default(''), [])
      + ([] if (apt_mongodb_repo_enabled | default(true)) else ['mongodb-mongosh']) }}
 # Chezmoi dotfiles (per-user, zero-PII bootstrap)
-# Set `user_dotfiles_repo` to the user's fork URL to enable; empty = skip.
+# Set `workstation_user_dotfiles_repo` to the user's fork URL to enable; empty = skip.
 # Keep private repositories and personal identity values in host/group vars,
 # Ansible Vault, or another secret store; never commit them here.
 #
-# Values for chezmoi_user_name / chezmoi_user_email MUST be set in
+# Values for workstation_chezmoi_user_name / workstation_chezmoi_user_email MUST be set in
 # host_vars or group_vars per engineer — NEVER committed to this repo.
-user_dotfiles_repo: ""
-chezmoi_user_name: ""
-chezmoi_user_email: ""
-chezmoi_editor: ""
-# How the role applies user_dotfiles_repo (catalog#151):
+workstation_user_dotfiles_repo: ""
+workstation_chezmoi_user_name: ""
+workstation_chezmoi_user_email: ""
+workstation_chezmoi_editor: ""
+# How the role applies workstation_user_dotfiles_repo (catalog#151):
 #   force  - chezmoi update/apply --force; the repo wins over every local edit.
-#   review - run the repo's own review gate (user_dotfiles_review_argv) as the
+#   review - run the repo's own review gate (workstation_user_dotfiles_review_argv) as the
 #            user instead. The role only clones a missing source (chezmoi init,
 #            no apply); the gate decides what may change and reports the rest.
-user_dotfiles_apply: force
-# The gate as an argv list starting with an absolute path, run as dev_user with
-# HOME set, e.g. ["{{ dev_user_home }}/.local/bin/dotfiles-review", "sync"].
-user_dotfiles_review_argv: []
+workstation_user_dotfiles_apply: force
+# The gate as an argv list starting with an absolute path, run as workstation_dev_user with
+# HOME set, e.g. ["{{ workstation_dev_user_home }}/.local/bin/dotfiles-review", "sync"].
+workstation_user_dotfiles_review_argv: []
 
 # ansible-pull settings
-ansible_pull_repo: "https://github.com/Curiosity-Corp/catalog.git"
-ansible_pull_branch: "main"
-ansible_pull_playbook: "playbooks/site.yml"
-ansible_pull_dir: "/opt/curiosity-catalog"
-ansible_pull_extra_vars: ""
+workstation_ansible_pull_repo: "https://github.com/Curiosity-Corp/catalog.git"
+workstation_ansible_pull_branch: "main"
+workstation_ansible_pull_playbook: "playbooks/site.yml"
+workstation_ansible_pull_dir: "/opt/curiosity-catalog"
+workstation_ansible_pull_extra_vars: ""
 # Some managed hosts carry a reviewed local compatibility commit while the
 # public catalog catches up. Those hosts may still run that known-good checkout
 # when ansible-pull cannot update it; leave this disabled by default.
 # Otherwise a failed fetch fails the run (catalog#116): it never re-applies the
 # old checkout silently.
-ansible_pull_force_on_update_failure: false
-# A private ansible_pull_repo: path of a root-only (0600/0400)
+workstation_ansible_pull_force_on_update_failure: false
+# A private workstation_ansible_pull_repo: path of a root-only (0600/0400)
 # git-credential-store file that the site's bootstrap writes from its secret
 # manager. The wrapper reads it through a get-only helper scoped to the repo
 # URL, so a 401 can never erase it. The role checks it, never reads or writes
 # it. Empty: git's own configuration (a public repository needs none).
-ansible_pull_credentials_file: ""
-ansible_pull_verify_commit: "{{ catalog_integrity_mode == 'enforce' }}"
+workstation_ansible_pull_credentials_file: ""
+workstation_ansible_pull_verify_commit: "{{ workstation_catalog_integrity_mode == 'enforce' }}"
 # Soft memory limit for ansible-pull.service. Above it the kernel reclaims the
 # run's page cache (update snapshots, downloads) instead of letting it press on
 # the rest of the host; there is deliberately no MemoryMax, so a run is never
@@ -914,74 +914,74 @@ workstation_ansible_pull_memory_high: 8G
 # the host within one poll instead of at the next 02:00 run. Rings other than
 # canary wait until the commit is workstation_update_ring_min_age_seconds old.
 # false stops the timer and removes its units; the 02:00 run stays.
-ansible_pull_poll_enabled: true
-ansible_pull_poll_schedule: "*:0/15"
+workstation_ansible_pull_poll_enabled: true
+workstation_ansible_pull_poll_schedule: "*:0/15"
 # Holds applied-commit (the last successful run) and poll-started-commit.
-ansible_pull_state_dir: /var/lib/curiosity/ansible-pull
-authd_archive_distribution: "{{ ansible_distribution_release }}"
-authd_archive_key_fingerprint: "155D766F2E771AED"
-authd_archive_key_url: "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x{{ authd_archive_key_fingerprint }}"
-authd_archive_key_asc_path: "/etc/apt/keyrings/ubuntu-enterprise-desktop-authd.asc"
-authd_archive_keyring_path: "/etc/apt/keyrings/ubuntu-enterprise-desktop-authd.gpg"
-authd_archive_repo_url: "https://ppa.launchpadcontent.net/ubuntu-enterprise-desktop/authd/ubuntu"
+workstation_ansible_pull_state_dir: /var/lib/curiosity/ansible-pull
+workstation_authd_archive_distribution: "{{ ansible_distribution_release }}"
+workstation_authd_archive_key_fingerprint: "155D766F2E771AED"
+workstation_authd_archive_key_url: "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x{{ workstation_authd_archive_key_fingerprint }}"
+workstation_authd_archive_key_asc_path: "/etc/apt/keyrings/ubuntu-enterprise-desktop-authd.asc"
+workstation_authd_archive_keyring_path: "/etc/apt/keyrings/ubuntu-enterprise-desktop-authd.gpg"
+workstation_authd_archive_repo_url: "https://ppa.launchpadcontent.net/ubuntu-enterprise-desktop/authd/ubuntu"
 
-# Log rotation hardening. Collection-scoped names (catalog#32, decision 0008):
-# each default falls back to the old logrotate_* or rsyslog_* name, which still
-# works, with a warning, until 1.0.0 (docs/variable-names.md).
+# Log rotation hardening. The old logrotate_* and rsyslog_* names still work,
+# with a warning, until 1.0.0 (catalog#32, decision 0010,
+# docs/variable-names.md).
 
 # Largest a log the role rotates (rsyslog's files) may grow before logrotate rotates it.
-workstation_logrotate_maxsize: "{{ logrotate_maxsize | default('100M') }}"
+workstation_logrotate_maxsize: 100M
 # Rotated logs kept per file.
-workstation_logrotate_rotate_count: "{{ logrotate_rotate_count | default(7) }}"
+workstation_logrotate_rotate_count: 7
 # Largest the Ziti tunnel log may grow before logrotate rotates it.
-workstation_logrotate_ziti_maxsize: "{{ logrotate_ziti_maxsize | default('50M') }}"
+workstation_logrotate_ziti_maxsize: 50M
 # rsyslog local-socket rate limit window in seconds (SysSock.RateLimit.Interval).
-workstation_rsyslog_ratelimit_interval: "{{ rsyslog_ratelimit_interval | default(5) }}"
+workstation_rsyslog_ratelimit_interval: 5
 # Messages accepted per window before rsyslog drops them (SysSock.RateLimit.Burst).
-workstation_rsyslog_ratelimit_burst: "{{ rsyslog_ratelimit_burst | default(1000) }}"
+workstation_rsyslog_ratelimit_burst: 1000
 
 # WeeChat TUI chat client (wee-slack + wee-most plugins)
-weechat_enabled: false
-weechat_teams_enabled: false
-weechat_teams_client_id: ""
+workstation_weechat_enabled: false
+workstation_weechat_teams_enabled: false
+workstation_weechat_teams_client_id: ""
 
 # System tuning (swap, swappiness, earlyoom OOM protection)
-system_tuning_enabled: true
-swap_size_gb: 16
+workstation_system_tuning_enabled: true
+workstation_swap_size_gb: 16
 # zram swap: a compressed swap device in RAM (systemd-zram-generator), used
 # before the swap file (its priority is higher than the file's -1). Opt-in;
 # false leaves any zram set up by other means untouched. Size is a
 # zram-generator expression over `ram` (MemTotal in MiB) with min/max and
 # + - * /; the result is in MiB.
-zram_swap_enabled: false
-zram_swap_size_expression: "min(ram / 2, 32768)"
-zram_swap_algorithm: zstd
-zram_swap_priority: 100
+workstation_zram_swap_enabled: false
+workstation_zram_swap_size_expression: "min(ram / 2, 32768)"
+workstation_zram_swap_algorithm: zstd
+workstation_zram_swap_priority: 100
 # With swap compressed in RAM, anonymous pages are as cheap to reclaim as page
 # cache, so 100 weighs them equally; 10 keeps a disk swap file mostly idle.
-vm_swappiness: "{{ 100 if zram_swap_enabled | bool else 10 }}"
+workstation_vm_swappiness: "{{ 100 if workstation_zram_swap_enabled | bool else 10 }}"
 # vm.page-cluster: swap-in readahead of 2^n pages. zram has no seek cost, and
 # readahead only decompresses pages nobody asked for, so 0 with zram. Empty
 # leaves the kernel default (3) and writes no line.
-vm_page_cluster: "{{ 0 if zram_swap_enabled | bool else '' }}"
+workstation_vm_page_cluster: "{{ 0 if workstation_zram_swap_enabled | bool else '' }}"
 # Memory-capped browser launcher (opt-in; docs/memory-resilience.md). For each
-# of dev_users and each installed browser below, writes
+# of workstation_dev_users and each installed browser below, writes
 # ~/.local/bin/<name>-capped, which starts the browser in its own systemd user
 # scope with MemoryHigh (the kernel slows it with reclaim) and MemoryMax (the
 # kernel stops it inside the scope, nothing else), and a
 # ~/.local/share/applications/<desktop_id> override whose Exec lines use it.
-# A browser that the PIA tunnel routes (pia_tunnel_apps) is skipped: the
+# A browser that the PIA tunnel routes (workstation_pia_tunnel_apps) is skipped: the
 # tunnel launcher already caps it and owns its entries. false removes the
 # launchers and overrides this role wrote. Per launch, BROWSER_MEMORY_HIGH and
 # BROWSER_MEMORY_MAX override the two limits.
-browser_memory_cap_enabled: false
-browser_memory_cap_slice: app-browser.slice
+workstation_browser_memory_cap_enabled: false
+workstation_browser_memory_cap_slice: app-browser.slice
 # Each entry: name (launcher name), command (absolute path of the browser's
 # own launcher), desktop_id (the system .desktop file to override),
 # memory_high and memory_max (systemd sizes such as 16G, a percentage of RAM
 # such as 25%, or infinity). Snap browsers start in a scope of their own, so
 # a cap around them does not hold; list deb or tarball installs.
-browser_memory_cap_browsers:
+workstation_browser_memory_cap_browsers:
   - name: brave-browser
     command: /usr/bin/brave-browser-stable
     desktop_id: brave-browser.desktop
@@ -989,21 +989,21 @@ browser_memory_cap_browsers:
     memory_max: 24G
 
 # Entra ID SSO — SUNSET, replaced by Keycloak SSO
-entra_id_enabled: false
+workstation_entra_id_enabled: false
 
 # Keycloak SSO (authd + authd-oidc broker). Configure these in host/group
 # variables for a research lab's own identity provider.
-keycloak_sso_enabled: false
-keycloak_host: ""
-keycloak_realm: ""
-keycloak_desktop_client_id: ""
-keycloak_allowed_users: "ALL"
+workstation_keycloak_sso_enabled: false
+workstation_keycloak_host: ""
+workstation_keycloak_realm: ""
+workstation_keycloak_desktop_client_id: ""
+workstation_keycloak_allowed_users: "ALL"
 
 # OpenZiti ZTNA (ziti-edge-tunnel + OIDC session hooks)
-ziti_enabled: false
-ziti_service_name: "ziti-edge-tunnel.service"
-ziti_manage_service: true
-ziti_oidc_provider: ""
+workstation_ziti_enabled: false
+workstation_ziti_service_name: "ziti-edge-tunnel.service"
+workstation_ziti_manage_service: true
+workstation_ziti_oidc_provider: ""
 
 # Ziti-only hostnames pinned in /etc/hosts.
 #
@@ -1017,90 +1017,90 @@ ziti_oidc_provider: ""
 #
 # Pins are PRIVATE, per-host data: set them in host_vars / group_vars / -e on
 # the machine that needs them, never here and never in a public inventory.
-ziti_etc_hosts_pins: []
-ziti_intercept_domains: []
+workstation_ziti_etc_hosts_pins: []
+workstation_ziti_intercept_domains: []
 
 # Keep the pins correct across tunnel restarts (curiosity-ziti-pins).
 #
 # ziti-edge-tunnel can reallocate its overlay addresses whenever it restarts, so
 # a pin written earlier can point at nothing or at a different service. With
-# ziti_pin_lifecycle_enabled (and a non-empty ziti_etc_hosts_pins) the role adds
-# a drop-in to ziti_service_name whose ExecStartPost starts
+# workstation_ziti_pin_lifecycle_enabled (and a non-empty workstation_ziti_etc_hosts_pins) the role adds
+# a drop-in to workstation_ziti_service_name whose ExecStartPost starts
 # curiosity-ziti-pins.service on every start, crash restarts included. That
 # oneshot invalidates pins the resolver cannot answer and rewrites the rest,
-# polling for up to ziti_pin_wait seconds while the identities load. It never
+# polling for up to workstation_ziti_pin_wait seconds while the identities load. It never
 # delays or fails the tunnel (--no-block, "-" prefix) and never restarts it.
-# Set ziti_pin_lifecycle_enabled: false for an operator-managed tunnel unit that
+# Set workstation_ziti_pin_lifecycle_enabled: false for an operator-managed tunnel unit that
 # must keep its own drop-ins: the role then removes only its own drop-in and
 # service, and still refreshes the pins during each run.
-ziti_pin_lifecycle_enabled: true
+workstation_ziti_pin_lifecycle_enabled: true
 # The tunnel's own DNS listener, which answers each pinned name with its
 # overlay address (ziti-edge-tunnel's default; split DNS uses the same one).
-ziti_pin_resolver: "100.64.0.2"
+workstation_ziti_pin_resolver: "100.64.0.2"
 # Seconds the refresh after a tunnel start waits for the identities to load
 # and answer before it drops the pins that still do not resolve.
-ziti_pin_wait: 120
+workstation_ziti_pin_wait: 120
 # Where the role installs the pin helper and the host-local pin list.
-ziti_pin_script_path: /usr/local/sbin/curiosity-ziti-pins
-ziti_pin_env_path: /etc/curiosity/ziti-pins.env
+workstation_ziti_pin_script_path: /usr/local/sbin/curiosity-ziti-pins
+workstation_ziti_pin_env_path: /etc/curiosity/ziti-pins.env
 
 # Tunnel health check (curiosity-ziti-health.service + timer, root).
 #
 # After a crash ziti-edge-tunnel can restart with an identity Active but not
 # Loaded, which silently kills ziti0 DNS until the unit is restarted by hand.
-# The timer restarts ziti_service_name when a watched identity stays
-# Active-but-not-Loaded for ziti_health_check_grace seconds, or when the tunnel
+# The timer restarts workstation_ziti_service_name when a watched identity stays
+# Active-but-not-Loaded for workstation_ziti_health_check_grace seconds, or when the tunnel
 # has a Loaded identity yet a probe host does not resolve. At most one restart
-# per ziti_health_check_min_interval seconds. It queries only the system
+# per workstation_ziti_health_check_min_interval seconds. It queries only the system
 # tunnel's default IPC socket and never touches a hand-started tunneler that
 # uses its own IPC prefix.
-ziti_health_check_enabled: true
-ziti_health_check_interval: "2min"
+workstation_ziti_health_check_enabled: true
+workstation_ziti_health_check_interval: "2min"
 # Identity names to watch; empty watches every identity the system tunnel reports.
-ziti_health_check_identities: []
+workstation_ziti_health_check_identities: []
 # Hostnames that must resolve while an identity is loaded; empty disables the
 # probe. The public role knows no private service names, so set this per host
 # (host_vars) to a name the host's identity can reach.
-ziti_health_check_probe_hosts: []
-ziti_health_check_grace: 60
-ziti_health_check_min_interval: 600
-ziti_health_check_timeout: 15
+workstation_ziti_health_check_probe_hosts: []
+workstation_ziti_health_check_grace: 60
+workstation_ziti_health_check_min_interval: 600
+workstation_ziti_health_check_timeout: 15
 # The tunneler the check queries. The OpenZiti package installs it under /opt,
 # which is not on systemd's PATH, so the unit is given the full path. Empty lets
 # the script search PATH and then this same package path.
-ziti_health_check_tunnel_bin: /opt/openziti/bin/ziti-edge-tunnel
-ziti_health_check_script_path: /usr/local/sbin/curiosity-ziti-health
+workstation_ziti_health_check_tunnel_bin: /opt/openziti/bin/ziti-edge-tunnel
+workstation_ziti_health_check_script_path: /usr/local/sbin/curiosity-ziti-health
 
 # hypersystem-desktop: a suite's web apps on a laptop (tasks/hypersystem-desktop.yml,
 # tag hypersystem-desktop, docs/hypersystem-desktop.md). OFF by default. When on, the
 # role reads a suite app catalog, keeps the apps whose `roles` share one with
-# hypersystem_desktop_roles (an app with no roles is for everyone) and whose status
-# is in hypersystem_desktop_statuses, force-installs each as a web app (PWA) in one
+# workstation_hypersystem_desktop_roles (an app with no roles is for everyone) and whose status
+# is in workstation_hypersystem_desktop_statuses, force-installs each as a web app (PWA) in one
 # Chromium-family browser through managed policy (WebAppInstallForceList), and writes
 # one menu launcher per app that opens it in a dedicated suite browser profile, plus
 # `ssh <app>` entries for apps with a terminal UI. The apps are reached through the
-# Ziti tunnel of the ziti task group, which this group checks (ziti_enabled or a
-# hand-managed tunnel unit, and every app host inside ziti_intercept_domains); it
+# Ziti tunnel of the ziti task group, which this group checks (workstation_ziti_enabled or a
+# hand-managed tunnel unit, and every app host inside workstation_ziti_intercept_domains); it
 # never installs the tunnel or changes its DNS. It can enrol the laptop's device
 # identity from a supplied one-time token and checks that the tunnel offers the
 # suite services (hypersystem_desktop_ziti_*). Turning it off removes the policy
 # file, the launchers, the ssh entries, the helper and its configuration.
 # Supported on the desktop and thin-client profiles of Debian and Ubuntu.
-hypersystem_desktop_enabled: false
+workstation_hypersystem_desktop_enabled: false
 # Exactly one source of apps. The catalog is the compiled `hypersystem-catalog/v1`
 # document ({"schema": "hypersystem-catalog/v1", "apps": [...]}), given as an https
 # URL or an absolute path on the managed host. The public role names no catalog.
-hypersystem_desktop_catalog_src: ""
+workstation_hypersystem_desktop_catalog_src: ""
 # Optional SHA-256 (64 hex characters) the fetched document must match.
-hypersystem_desktop_catalog_sha256: ""
+workstation_hypersystem_desktop_catalog_sha256: ""
 # Extra request headers for a URL source, for example a registry token read from
 # Ansible Vault. Never logged.
-hypersystem_desktop_catalog_headers: {}
+workstation_hypersystem_desktop_catalog_headers: {}
 # Seconds the catalog GET may take.
-hypersystem_desktop_catalog_timeout: 30
+workstation_hypersystem_desktop_catalog_timeout: 30
 # The catalog source already filtered the apps by the person's realm roles (HyperSystem
 # Home's GET /suite/v1/catalog with the person's token): skip the role test.
-hypersystem_desktop_catalog_prefiltered: false
+workstation_hypersystem_desktop_catalog_prefiltered: false
 # Or the apps themselves, in the catalog entry shape: id, name, urls.web (http or
 # https; only https and loopback addresses install as web apps) required; roles (default [] = everyone), status (default ga), purpose, icon,
 # urls.local and ssh optional. Example:
@@ -1109,55 +1109,55 @@ hypersystem_desktop_catalog_prefiltered: false
 #     purpose: Shared research notebooks.
 #     roles: [researchers]
 #     urls: {web: "https://notebooks.lab.example.edu/"}
-hypersystem_desktop_apps: []
+workstation_hypersystem_desktop_apps: []
 # Fail on any malformed or duplicate catalog entry (true), or skip it with a warning.
-hypersystem_desktop_catalog_strict: true
+workstation_hypersystem_desktop_catalog_strict: true
 # The person's suite roles on this laptop.
-hypersystem_desktop_roles: []
+workstation_hypersystem_desktop_roles: []
 # Statuses that get installed. planned and retired apps are never usable.
-hypersystem_desktop_statuses: [beta, ga]
+workstation_hypersystem_desktop_statuses: [beta, ga]
 # An install that selects no app is almost always a roles typo; fail unless allowed.
-hypersystem_desktop_allow_empty: false
+workstation_hypersystem_desktop_allow_empty: false
 # Ids of per-machine apps (urls.web on the loopback, such as hyperharness on the
 # person's own laptop) to install. Others are skipped: their service is not here.
-hypersystem_desktop_local_apps: "{{ ['hyperharness'] if hypersystem_desktop_hyperharness_enabled | bool else [] }}"
-# Require the Ziti tunnel and that ziti_intercept_domains covers every app host.
+workstation_hypersystem_desktop_local_apps: "{{ ['hyperharness'] if workstation_hypersystem_desktop_hyperharness_enabled | bool else [] }}"
+# Require the Ziti tunnel and that workstation_ziti_intercept_domains covers every app host.
 # Set false only for apps that are reachable without Ziti.
-hypersystem_desktop_require_ziti: true
+workstation_hypersystem_desktop_require_ziti: true
 # ziti-edge-tunnel's DNS range; `hypersystem-desktop doctor` fails an app host
 # that resolves outside it while Ziti is required.
-hypersystem_desktop_ziti_dns_ip_range: 100.64.0.0/10
+workstation_hypersystem_desktop_ziti_dns_ip_range: 100.64.0.0/10
 # The laptop's Ziti device identity: <identity_dir>/<identity_name>.json. When the
-# file is missing, the run enrols it from hypersystem_desktop_ziti_enrollment_jwt, a
+# file is missing, the run enrols it from workstation_hypersystem_desktop_ziti_enrollment_jwt, a
 # one-time token the Ziti administrator issues for this laptop; supply it from Ansible
 # Vault or `-e @file`, never from Git. Empty name: the tunnel's identities are managed
 # elsewhere (OIDC identities of the ziti task group, or by hand).
-hypersystem_desktop_ziti_identity_name: ""
+workstation_hypersystem_desktop_ziti_identity_name: ""
 # One-time Ziti enrollment token for that identity; a secret, never logged and never in Git.
-hypersystem_desktop_ziti_enrollment_jwt: ""
+workstation_hypersystem_desktop_ziti_enrollment_jwt: ""
 # Where ziti-edge-tunnel loads identities from (the ziti task group's directory).
-hypersystem_desktop_ziti_identity_dir: /opt/openziti/etc/identities
+workstation_hypersystem_desktop_ziti_identity_dir: /opt/openziti/etc/identities
 # Group that owns an enrolled identity file (root:<group> 0660), as the tunnel expects.
-hypersystem_desktop_ziti_group: ziti
+workstation_hypersystem_desktop_ziti_group: ziti
 # The tunnel's command, a name on PATH or an absolute path; used for enroll and tunnel_status.
-hypersystem_desktop_ziti_tunnel_command: ziti-edge-tunnel
+workstation_hypersystem_desktop_ziti_tunnel_command: ziti-edge-tunnel
 # Ziti service names the identity must offer (the suite catalog's ziti_services of the
 # selected apps). The run asks the running tunnel and fails when one is missing, unless
-# hypersystem_desktop_ziti_require_services is false; `hypersystem-desktop doctor`
+# workstation_hypersystem_desktop_ziti_require_services is false; `hypersystem-desktop doctor`
 # checks them on the laptop either way.
-hypersystem_desktop_ziti_services: []
+workstation_hypersystem_desktop_ziti_services: []
 # Fail the run when the tunnel does not offer a listed service; false only warns.
-hypersystem_desktop_ziti_require_services: true
+workstation_hypersystem_desktop_ziti_require_services: true
 # Seconds to wait for the tunnel to offer the services (it may still be loading).
-hypersystem_desktop_ziti_service_wait: 30
+workstation_hypersystem_desktop_ziti_service_wait: 30
 # Browser: auto picks chromium (Debian's .deb) on Debian and chromium-snap on Ubuntu,
 # where Chromium ships only as a snap. google-chrome uses an existing Chrome install.
-hypersystem_desktop_browser: auto
+workstation_hypersystem_desktop_browser: auto
 # Install the chosen browser (apt or snap) when it is missing.
-hypersystem_desktop_install_browser: true
+workstation_hypersystem_desktop_install_browser: true
 # user_data_dir is the suite profile, relative to each user's home. The snap can
 # write only below ~/snap/chromium, so its profile lives there.
-hypersystem_desktop_browser_targets:
+workstation_hypersystem_desktop_browser_targets:
   chromium:
     install: apt
     package: chromium
@@ -1178,43 +1178,43 @@ hypersystem_desktop_browser_targets:
     policy_dir: /etc/opt/chrome/policies/managed
     user_data_dir: .config/hypersystem-desktop/google-chrome
 # The managed policy file in the browser's policy_dir (WebAppInstallForceList only).
-hypersystem_desktop_policy_file_name: 30-hypersystem-desktop.json
+workstation_hypersystem_desktop_policy_file_name: 30-hypersystem-desktop.json
 # The helper's configuration (the selected apps); its presence marks an install to retire.
-hypersystem_desktop_config_dir: /etc/hypersystem-desktop
+workstation_hypersystem_desktop_config_dir: /etc/hypersystem-desktop
 # The helper: hypersystem-desktop open|browser|list|doctor.
-hypersystem_desktop_helper_path: /usr/local/bin/hypersystem-desktop
+workstation_hypersystem_desktop_helper_path: /usr/local/bin/hypersystem-desktop
 # Where the per-app and suite launchers (hypersystem-desktop*.desktop) go.
-hypersystem_desktop_applications_dir: /usr/local/share/applications
+workstation_hypersystem_desktop_applications_dir: /usr/local/share/applications
 # ssh_config fragment with `Host <app id>` for every selected app with an `ssh` host;
 # empty disables it. Debian and Ubuntu include /etc/ssh/ssh_config.d/*.conf.
-hypersystem_desktop_ssh_config_path: /etc/ssh/ssh_config.d/30-hypersystem-desktop.conf
+workstation_hypersystem_desktop_ssh_config_path: /etc/ssh/ssh_config.d/30-hypersystem-desktop.conf
 # Menu name of the launcher that opens the suite browser profile itself.
-hypersystem_desktop_suite_name: HyperSystem
+workstation_hypersystem_desktop_suite_name: HyperSystem
 # Catalog `icon` names are the bar's symbolic names; map them to icon theme names
 # or absolute image paths. Unmapped icons use the default.
-hypersystem_desktop_icon_map: {}
-# Icon of an app whose catalog icon is not in hypersystem_desktop_icon_map.
-hypersystem_desktop_default_icon: web-browser
-# Optional hyperharness install for dev_user, off by default. The public role knows
+workstation_hypersystem_desktop_icon_map: {}
+# Icon of an app whose catalog icon is not in workstation_hypersystem_desktop_icon_map.
+workstation_hypersystem_desktop_default_icon: web-browser
+# Optional hyperharness install for workstation_dev_user, off by default. The public role knows
 # no installer, so supply the command as an argv list and a path that exists once
 # it is installed (the install runs only while that path is missing), for example
-#   hypersystem_desktop_hyperharness_install_argv: [/opt/hyperharness/install.sh, --release]
-#   hypersystem_desktop_hyperharness_creates: "{{ dev_user_home }}/.local/bin/hyperharness"
-hypersystem_desktop_hyperharness_enabled: false
+#   workstation_hypersystem_desktop_hyperharness_install_argv: [/opt/hyperharness/install.sh, --release]
+#   workstation_hypersystem_desktop_hyperharness_creates: "{{ workstation_dev_user_home }}/.local/bin/hyperharness"
+workstation_hypersystem_desktop_hyperharness_enabled: false
 # The install command as an argv list; its first item is an absolute path.
-hypersystem_desktop_hyperharness_install_argv: []
+workstation_hypersystem_desktop_hyperharness_install_argv: []
 # Absolute path the install creates; the install runs only while it is missing.
-hypersystem_desktop_hyperharness_creates: ""
+workstation_hypersystem_desktop_hyperharness_creates: ""
 
 # Optional certificates for private lab services. `src` is read from the
 # Ansible controller, which is also the target when using ansible-pull.
 # Example (keep the source outside this repository):
-# custom_ca_certificates:
+# workstation_custom_ca_certificates:
 #   - name: lab-registry
 #     src: /etc/ansible/private/lab-registry.crt
 #     nss_name: Lab registry
-custom_ca_certificates: []
-custom_ca_bundle_path: /etc/ssl/certs/ca-certificates.crt
+workstation_custom_ca_certificates: []
+workstation_custom_ca_bundle_path: /etc/ssl/certs/ca-certificates.crt
 
 # Remote workspace helpers (tasks/workspace-helpers.yml, workspace profile
 # only; docs/workspace-providers.md). Nothing here names a deployment, host or
@@ -1224,53 +1224,53 @@ custom_ca_bundle_path: /etc/ssl/certs/ca-certificates.crt
 
 # Install a git credential helper that asks the workspace service (Coder, or a
 # service whose client takes the same arguments) for a short-lived token for
-# workspace_git_host on every git request, so no personal access token is
-# handed out or stored. true needs workspace_git_host and
-# workspace_external_auth_provider; false removes the helper again.
-workspace_git_auth_helper_enabled: false
+# workstation_workspace_git_host on every git request, so no personal access token is
+# handed out or stored. true needs workstation_workspace_git_host and
+# workstation_workspace_external_auth_provider; false removes the helper again.
+workstation_workspace_git_auth_helper_enabled: false
 # The git host the helper answers for, as host or host:port, such as
 # git.example.org (no scheme, no path). The helper is wired for https:// only.
-workspace_git_host: ""
+workstation_workspace_git_host: ""
 # The workspace service's id of the external-auth provider for that git host,
-# such as primary-git. The helper runs `<workspace_external_auth_binary>
-# external-auth access-token <workspace_external_auth_provider>`.
-workspace_external_auth_provider: ""
+# such as primary-git. The helper runs `<workstation_workspace_external_auth_binary>
+# external-auth access-token <workstation_workspace_external_auth_provider>`.
+workstation_workspace_external_auth_provider: ""
 # Command that prints the token: a name on PATH or an absolute path. It must
 # accept the arguments above.
-workspace_external_auth_binary: coder
+workstation_workspace_external_auth_binary: coder
 # HTTPS Basic-auth user name sent with the token. oauth2 suits OAuth tokens of
 # GitLab and most other forges.
-workspace_git_auth_username: oauth2
+workstation_workspace_git_auth_username: oauth2
 # Login-shell environment for every user of the workspace, written to
 # /etc/profile.d/curiosity-workspace-env.sh, such as {GITLAB_HOST:
 # git.example.org} for the GitLab CLI. Empty, with
-# workspace_login_env_unset, removes the file.
-workspace_login_env: {}
+# workstation_workspace_login_env_unset, removes the file.
+workstation_workspace_login_env: {}
 # Environment variable names that login shells unset, such as [GITLAB_TOKEN].
-workspace_login_env_unset: []
+workstation_workspace_login_env_unset: []
 # Where the role installs the credential helper.
-workspace_git_auth_helper_script_path: /usr/local/bin/git-credential-workspace
+workstation_workspace_git_auth_helper_script_path: /usr/local/bin/git-credential-workspace
 # Where the role writes the login-shell environment.
-workspace_login_env_config_path: /etc/profile.d/curiosity-workspace-env.sh
+workstation_workspace_login_env_config_path: /etc/profile.d/curiosity-workspace-env.sh
 # The GitLab-named helper of earlier releases, removed on every run.
-workspace_legacy_git_auth_helper_script_path: /usr/local/bin/git-credential-coder-gitlab
+workstation_workspace_legacy_git_auth_helper_script_path: /usr/local/bin/git-credential-coder-gitlab
 # The GitLab-named profile.d file of earlier releases, removed on every run.
-workspace_legacy_login_env_config_path: /etc/profile.d/coder-gitlab.sh
+workstation_workspace_legacy_login_env_config_path: /etc/profile.d/coder-gitlab.sh
 
 # Display configuration (GDM auto-login, x11vnc, dconf no-lock)
 # Enable on iGPU passthrough VMs that need physical display + VNC
-display_config_enabled: false
+workstation_display_config_enabled: false
 
 # Lenovo T460 raw-console support. The status command is a harmless diagnostic
 # for the two T460 hardware profiles. The horizontal fbcon mode remains
 # explicitly disabled: it requires a separately built/signed kernel containing
 # the experimental patch documented in the T460 image repository.
-t460_console_diagnostics_enabled: true
-t460_console_status_path: /usr/local/bin/curiosity-t460-console-status
-t460_fbcon_horizontal_enabled: false
-t460_fbcon_kernel_parameter: drm_kms_helper.fbdev_layout_horizontal=1
-t460_fbcon_video_args: []
-t460_fbcon_cmdline_path: /etc/curiosity/t460-fbcon-horizontal.cmdline
+workstation_t460_console_diagnostics_enabled: true
+workstation_t460_console_status_path: /usr/local/bin/curiosity-t460-console-status
+workstation_t460_fbcon_horizontal_enabled: false
+workstation_t460_fbcon_kernel_parameter: drm_kms_helper.fbdev_layout_horizontal=1
+workstation_t460_fbcon_video_args: []
+workstation_t460_fbcon_cmdline_path: /etc/curiosity/t460-fbcon-horizontal.cmdline
 
 # Console tuning (tasks/console-tuning.yml, tags console/display). OPT-IN: off
 # by default, so unrelated machines are unchanged. For Linux text consoles
@@ -1286,48 +1286,48 @@ t460_fbcon_cmdline_path: /etc/curiosity/t460-fbcon-horizontal.cmdline
 # containers, and on hosts without /dev/fb0 (the helper exits 0 with a message).
 # A hardware profile opts in with a `console_tuning` mapping (font, ttys,
 # manage_console_setup; see the deskmeet-b760 profile); a host can still set
-# console_tuning_enabled directly. Every other profile stays off.
-console_tuning_enabled: "{{ ((hardware_profiles.get(hardware_profile, {})).get('console_tuning', {})) | length > 0 }}"
+# workstation_console_tuning_enabled directly. Every other profile stays off.
+workstation_console_tuning_enabled: "{{ ((workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('console_tuning', {})) | length > 0 }}"
 # Grow fb0's visible size to its virtual size (fixes the cropped console).
-console_tuning_fill_framebuffer: true
+workstation_console_tuning_fill_framebuffer: true
 # PSF font FILE NAME from /usr/share/consolefonts (with extension), or an
 # absolute path. Empty leaves the console font alone. The kernel accepts only
 # 256- or 512-glyph PSF fonts; the cell size changes the VT grid. Examples:
 #   Uni3-Terminus20x10.psf.gz   (10x20, ships with console-setup; a good
 #                                in-between size for a 55-inch 4K)
 #   Uni3-Terminus16.psf.gz      (8x16)
-#   spleen-12x24.psfu.gz        (needs console_tuning_extra_packages:
+#   spleen-12x24.psfu.gz        (needs workstation_console_tuning_extra_packages:
 #                                [fonts-spleen]; also 5x8, 6x12, 8x16, 16x32, 32x64)
-console_tuning_font: "{{ (hardware_profiles.get(hardware_profile, {})).get('console_tuning', {}).get('font', '') }}"
+workstation_console_tuning_font: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('console_tuning', {}).get('font', '') }}"
 # VT palette overrides, index (0-15) -> rrggbb. Empty leaves colours alone.
 # Index 7 is the default foreground and 15 bright/bold white. Example soft
 # greys (quote the values): {7: "857f7a", 15: "b4afaa"}. The palette is per-VT and lost on reboot, so
 # the same oneshot re-applies it.
-console_tuning_palette: {}
+workstation_console_tuning_palette: {}
 # Virtual terminals that receive the font and palette.
-console_tuning_ttys: "{{ (hardware_profiles.get(hardware_profile, {})).get('console_tuning', {}).get('ttys', [1, 2, 3, 4, 5, 6]) }}"
+workstation_console_tuning_ttys: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('console_tuning', {}).get('ttys', [1, 2, 3, 4, 5, 6]) }}"
 # Upper bound (seconds) to wait for the early firmware framebuffer to be
 # replaced by the KMS driver, and a short settle delay before reading fb0.
-console_tuning_wait_seconds: 15
-console_tuning_settle_seconds: 2
+workstation_console_tuning_wait_seconds: 15
+workstation_console_tuning_settle_seconds: 2
 # Also write FONT= into /etc/default/console-setup (when that file exists) so
 # console-setup loads the same font; the helper still re-applies afterwards.
-console_tuning_manage_console_setup: "{{ (hardware_profiles.get(hardware_profile, {})).get('console_tuning', {}).get('manage_console_setup', false) | bool }}"
+workstation_console_tuning_manage_console_setup: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('console_tuning', {}).get('manage_console_setup', false) | bool }}"
 # Debian/Ubuntu packages providing setfont, setupcon and the interpreter.
-console_tuning_install_packages: true
-console_tuning_packages:
+workstation_console_tuning_install_packages: true
+workstation_console_tuning_packages:
   - kbd
   - console-setup
   - python3
 # Extra packages, e.g. [fonts-spleen] for the Spleen PSF fonts.
-console_tuning_extra_packages: []
+workstation_console_tuning_extra_packages: []
 # Run the helper immediately when its files change (it is otherwise run at
 # boot and by udev). It defers the framebuffer step while a graphical session
 # owns the active VT.
-console_tuning_apply_now: true
-console_tuning_script_path: /usr/local/sbin/curiosity-console-tuning
-console_tuning_status_path: /usr/local/bin/curiosity-console-status
-console_tuning_config_path: /etc/curiosity/console-tuning.conf
+workstation_console_tuning_apply_now: true
+workstation_console_tuning_script_path: /usr/local/sbin/curiosity-console-tuning
+workstation_console_tuning_status_path: /usr/local/bin/curiosity-console-status
+workstation_console_tuning_config_path: /etc/curiosity/console-tuning.conf
 
 # /tmp hygiene (opt-in): declarative age-based cleanup of /tmp plus an hourly
 # pressure relief for tmpfs /tmp. A drop-in in /etc/tmpfiles.d gives /tmp an
@@ -1336,26 +1336,26 @@ console_tuning_config_path: /etc/curiosity/console-tuning.conf
 # full. Nothing is deleted by name pattern and live-session paths (X11, tmux,
 # ssh-agent, systemd private directories, snap, AppImage mounts) are excluded.
 # Skipped on workspace profiles and in containers. See docs/tmp-hygiene.md.
-tmp_hygiene_enabled: false
+workstation_tmp_hygiene_enabled: false
 # Delete /tmp entries not accessed or modified for this long (systemd time
 # span: a number plus m, h, d or w).
-tmp_hygiene_max_age: 3d
-# Hourly pressure check. Set tmp_hygiene_pressure_enabled false to keep only
+workstation_tmp_hygiene_max_age: 3d
+# Hourly pressure check. Set workstation_tmp_hygiene_pressure_enabled false to keep only
 # the daily age-based cleanup.
-tmp_hygiene_pressure_enabled: true
+workstation_tmp_hygiene_pressure_enabled: true
 # Act when the filesystem holding /tmp is at or above this percentage of its
-# blocks, or at or above tmp_hygiene_pressure_inode_threshold percent of its
+# blocks, or at or above workstation_tmp_hygiene_pressure_inode_threshold percent of its
 # inodes (a tmpfs full of tiny files runs out of inodes first).
-tmp_hygiene_pressure_threshold: 85
-tmp_hygiene_pressure_inode_threshold: 85
+workstation_tmp_hygiene_pressure_threshold: 85
+workstation_tmp_hygiene_pressure_inode_threshold: 85
 # When the standard pass leaves /tmp at or above the threshold, run one more
 # pass with this shorter age. Empty disables the second pass (warn only).
-tmp_hygiene_pressure_age: 1d
-tmp_hygiene_pressure_interval: 1h
+workstation_tmp_hygiene_pressure_age: 1d
+workstation_tmp_hygiene_pressure_interval: 1h
 # Paths excluded from age-based cleanup, as tmpfiles.d x/X lines (X also
 # excludes the contents of a directory). The pressure pass additionally merges
 # every x/X rule under /tmp shipped by installed packages at run time.
-tmp_hygiene_exclusions:
+workstation_tmp_hygiene_exclusions:
   - X /tmp/.X11-unix
   - X /tmp/.ICE-unix
   - X /tmp/.XIM-unix
@@ -1375,26 +1375,26 @@ tmp_hygiene_exclusions:
   # ziti-edge-tunnel IPC and event sockets live here for the process lifetime.
   - X /tmp/.ziti
 # Host-specific additions without replacing the list above.
-tmp_hygiene_extra_exclusions: []
+workstation_tmp_hygiene_extra_exclusions: []
 # Short-age pass for known leaky application temp folders directly under /tmp.
 # Chromium-based browsers (Chrome, Chromium, Electron, chromedriver) unpack
 # extensions into /tmp/scoped_dir*/ (about 25-120 MB each) and leave the folder
 # behind when the browser exits or is killed mid-install, which a headless
 # browser started many times a day does. An hourly systemd-tmpfiles pass removes
 # the contents of each matching folder that are older than
-# tmp_hygiene_short_age; tmpfiles' own age check (newest of access, change and
+# workstation_tmp_hygiene_short_age; tmpfiles' own age check (newest of access, change and
 # modification time) and its BSD-lock check keep anything recent or locked. The
 # emptied folders then age out with the /tmp rule above. Every entry is a glob
 # for a direct child of /tmp with a literal name prefix of at least three
 # characters. An empty list turns the pass off. See docs/tmp-hygiene.md.
-tmp_hygiene_short_age_paths:
+workstation_tmp_hygiene_short_age_paths:
   - /tmp/scoped_dir*
-tmp_hygiene_short_age: 6h
-tmp_hygiene_short_age_interval: 1h
-tmp_hygiene_short_age_config_path: /etc/curiosity/tmp-short-age-tmpfiles.conf
-tmp_hygiene_tmpfiles_path: /etc/tmpfiles.d/00-curiosity-tmp.conf
-tmp_hygiene_pressure_script_path: /usr/local/sbin/curiosity-tmp-pressure
-tmp_hygiene_pressure_config_path: /etc/curiosity/tmp-pressure-tmpfiles.conf
+workstation_tmp_hygiene_short_age: 6h
+workstation_tmp_hygiene_short_age_interval: 1h
+workstation_tmp_hygiene_short_age_config_path: /etc/curiosity/tmp-short-age-tmpfiles.conf
+workstation_tmp_hygiene_tmpfiles_path: /etc/tmpfiles.d/00-curiosity-tmp.conf
+workstation_tmp_hygiene_pressure_script_path: /usr/local/sbin/curiosity-tmp-pressure
+workstation_tmp_hygiene_pressure_config_path: /etc/curiosity/tmp-pressure-tmpfiles.conf
 # Inode cap for the tmpfs /tmp (systemd's tmp.mount defaults to nr_inodes=1m).
 # `auto` is the tmpfs size (size=50% of RAM) divided by 4 KiB, that is
 # ansible_memtotal_mb * 128 inodes (the kernel's own tmpfs default), rounded
@@ -1402,8 +1402,8 @@ tmp_hygiene_pressure_config_path: /etc/curiosity/tmp-pressure-tmpfiles.conf
 # never above 16m. An explicit value such as 4m or 2048k overrides auto; empty
 # leaves the systemd default. Applied with a drop-in derived from the unit that
 # defines tmp.mount, plus a live remount. See docs/tmp-hygiene.md.
-tmp_hygiene_nr_inodes: auto
-tmp_hygiene_nr_inodes_dropin_path: /etc/systemd/system/tmp.mount.d/50-curiosity-inodes.conf
+workstation_tmp_hygiene_nr_inodes: auto
+workstation_tmp_hygiene_nr_inodes_dropin_path: /etc/systemd/system/tmp.mount.d/50-curiosity-inodes.conf
 
 # Agent CPU policy (opt-in): bound the aggregate CPU of coding agents and IDE
 # processes (Claude Code, Codex, language servers, test runs they start) so a
@@ -1415,70 +1415,70 @@ tmp_hygiene_nr_inodes_dropin_path: /etc/systemd/system/tmp.mount.d/50-curiosity-
 # host or group in inventory. Skipped on workspace profiles and in containers.
 # See docs/agent-cpu-policy.md (escape hatches, failure modes, safe disable,
 # before/after measurement).
-agent_cpu_policy_enabled: false
+workstation_agent_cpu_policy_enabled: false
 # Per-user ceiling. `auto` derives it from the CPU count: the agents may use
-# agent_cpu_policy_share_percent of all vCPUs, but always leave
-# agent_cpu_policy_reserve_cpus whole CPUs free (matters on small machines), and
-# the result is split across dev_users when agent_cpu_policy_split_across_users
+# workstation_agent_cpu_policy_share_percent of all vCPUs, but always leave
+# workstation_agent_cpu_policy_reserve_cpus whole CPUs free (matters on small machines), and
+# the result is split across workstation_dev_users when workstation_agent_cpu_policy_split_across_users
 # is true, so the sum over users stays inside the budget. An explicit systemd
 # percentage such as "800%" is used as written for every user (no split).
-agent_cpu_policy_quota: auto
+workstation_agent_cpu_policy_quota: auto
 # Share of all vCPUs an auto quota may give the agents, in percent (1-100).
-agent_cpu_policy_share_percent: 75
+workstation_agent_cpu_policy_share_percent: 75
 # Whole CPUs an auto quota always leaves free, whatever the share.
-agent_cpu_policy_reserve_cpus: 1
-# Divide an auto quota by the number of dev_users, so the sum over users stays
+workstation_agent_cpu_policy_reserve_cpus: 1
+# Divide an auto quota by the number of workstation_dev_users, so the sum over users stays
 # inside the budget.
-agent_cpu_policy_split_across_users: true
+workstation_agent_cpu_policy_split_across_users: true
 # Lower bound for an auto quota, in percent of one CPU (100 = one full CPU).
-agent_cpu_policy_min_quota_percent: 50
+workstation_agent_cpu_policy_min_quota_percent: 50
 # CPUWeight of the slice (1-10000, systemd default 100). It only matters among
 # siblings in the same user manager (for example app.slice); the quota is what
 # bounds the agents against everything else.
-agent_cpu_policy_weight: 50
+workstation_agent_cpu_policy_weight: 50
 # Commands that get a shell function sending them through curiosity-agent-run
 # (installed as /etc/profile.d/curiosity-agent-cpu.sh, read by login shells).
 # Plain shell identifiers only. Empty installs no function; run
 # `curiosity-agent-run <command>` explicitly instead.
-agent_cpu_policy_wrapped_commands:
+workstation_agent_cpu_policy_wrapped_commands:
   - claude
 # Name of the systemd user slice the launcher starts commands in.
-agent_cpu_policy_slice: curiosity-agents.slice
+workstation_agent_cpu_policy_slice: curiosity-agents.slice
 # Where the slice unit is installed; every user's systemd --user reads it.
-agent_cpu_policy_slice_path: /etc/systemd/user/curiosity-agents.slice
+workstation_agent_cpu_policy_slice_path: /etc/systemd/user/curiosity-agents.slice
 # The launcher, curiosity-agent-run (fails open when the slice is unusable).
-agent_cpu_policy_runner_path: /usr/local/bin/curiosity-agent-run
+workstation_agent_cpu_policy_runner_path: /usr/local/bin/curiosity-agent-run
 # The before/after measurement tool (docs/agent-cpu-policy.md).
-agent_cpu_policy_bench_path: /usr/local/bin/curiosity-agent-cpu-bench
-# The shell functions for agent_cpu_policy_wrapped_commands.
-agent_cpu_policy_shell_path: /etc/profile.d/curiosity-agent-cpu.sh
+workstation_agent_cpu_policy_bench_path: /usr/local/bin/curiosity-agent-cpu-bench
+# The shell functions for workstation_agent_cpu_policy_wrapped_commands.
+workstation_agent_cpu_policy_shell_path: /etc/profile.d/curiosity-agent-cpu.sh
 
 # Minimal desktop (Openbox + LightDM + Firefox)
 # Lightweight GUI for machines that only need a browser and terminal.
-# Mutually exclusive with display_config_enabled (GDM/GNOME).
-minimal_desktop_enabled: false
-minimal_desktop_autologin: true
-minimal_desktop_firefox_tweaks: true
+# Mutually exclusive with workstation_display_config_enabled (GDM/GNOME).
+workstation_minimal_desktop_enabled: false
+workstation_minimal_desktop_autologin: true
+workstation_minimal_desktop_firefox_tweaks: true
 # Derived from the hardware profile's optional `idle_lock_minutes` (default 10).
-minimal_desktop_idle_lock_minutes: "{{ (hardware_profiles.get(hardware_profile, {})).get('idle_lock_minutes', 10) | int }}"
+workstation_minimal_desktop_idle_lock_minutes: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('idle_lock_minutes', 10) | int }}"
 # Whether XScreenSaver locks after the idle period (lock: True in ~/.xscreensaver).
 # false keeps blanking and DPMS but never locks, and skips the unlockable-password
-# check. A dev_users item may set `screen_lock` to override this default (catalog#186).
-minimal_desktop_screen_lock: true
+# check. A workstation_dev_users item may set `screen_lock` to override this default (catalog#186).
+workstation_minimal_desktop_screen_lock: true
 
 # LightDM. The greeter is `gtk` (lightdm-gtk-greeter) or `slick`
 # (slick-greeter). Graphical sessions start no earlier than
-# minimal_desktop_lightdm_minimum_vt, which leaves lower VTs for text consoles
+# workstation_minimal_desktop_lightdm_minimum_vt, which leaves lower VTs for text consoles
 # and pinned per-user sessions. The vtswitch wrapper strips -novtswitch from
 # LightDM's X server command line so Ctrl+Alt+Fn keeps switching VTs. Names in
-# minimal_desktop_lightdm_remove_dropins are deleted from
+# workstation_minimal_desktop_lightdm_remove_dropins are deleted from
 # /etc/lightdm/lightdm.conf.d (file names only).
-minimal_desktop_greeter: gtk
+workstation_minimal_desktop_greeter: gtk
 # The hardware profile's optional `greeter` (gtk or slick) wins over
-# minimal_desktop_greeter, including a host-local /etc/ansible/local-vars.yml
+# workstation_minimal_desktop_greeter, including a host-local /etc/ansible/local-vars.yml
 # value: deskmeet-b760 pins `gtk` because slick-greeter's 7680x4320 background
 # renders end in an Xorg SIGBUS there (catalog#122).
-minimal_desktop_greeter_effective: "{{ (hardware_profiles.get(hardware_profile, {})).get('greeter', minimal_desktop_greeter) }}"
+workstation_minimal_desktop_greeter_effective: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('greeter', workstation_minimal_desktop_greeter) }}"
 # The hardware profile's optional `xorg_accel_method` (`none` or `glamor`) sets
 # the modesetting driver's AccelMethod for every X server on the machine,
 # LightDM's greeter included. Empty (the default) leaves the driver's own
@@ -1486,29 +1486,29 @@ minimal_desktop_greeter_effective: "{{ (hardware_profiles.get(hardware_profile, 
 # leaves Chrome on llvmpipe with no VA-API decode (catalog#144); deskmeet-b760
 # briefly used it for the greeter SIGBUS that turned out to be corrupted RAM,
 # not glamor (catalog#122), and now sets `glamor`.
-minimal_desktop_xorg_accel_method: "{{ (hardware_profiles.get(hardware_profile, {})).get('xorg_accel_method', '') }}"
+workstation_minimal_desktop_xorg_accel_method: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('xorg_accel_method', '') }}"
 # The hardware profile's optional `xorg_auto_add_gpu` (true/false) sets the X
 # server flag AutoAddGPU. false keeps X on the GPU that owns the boot display
 # and stops it adding the iGPU as a second (PRIME) GPU. Empty (the default)
 # leaves X's own behaviour and removes the drop-in (catalog#122).
-minimal_desktop_xorg_auto_add_gpu: "{{ (hardware_profiles.get(hardware_profile, {})).get('xorg_auto_add_gpu', '') }}"
+workstation_minimal_desktop_xorg_auto_add_gpu: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('xorg_auto_add_gpu', '') }}"
 # The hardware profile's optional `xorg_preferred_modes` maps a connector to the
 # mode X starts it in (`PreferredMode` in a Monitor section, e.g. DP-3:
 # 3840x2160). Empty (the default) writes nothing and removes the drop-in.
-minimal_desktop_xorg_preferred_modes: "{{ (hardware_profiles.get(hardware_profile, {})).get('xorg_preferred_modes', {}) }}"
+workstation_minimal_desktop_xorg_preferred_modes: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('xorg_preferred_modes', {}) }}"
 # The hardware profile's optional `xorg_gdb_trace` (default false) starts
 # LightDM's X server under a gdb sidecar that logs the faulting instructions,
 # registers and stack of a crash to /var/log/lightdm/xorg-gdb.log. A diagnostic
 # for catalog#122; remove the profile key once the crash is understood.
-minimal_desktop_xorg_gdb_trace: "{{ (hardware_profiles.get(hardware_profile, {})).get('xorg_gdb_trace', false) | bool }}"
+workstation_minimal_desktop_xorg_gdb_trace: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('xorg_gdb_trace', false) | bool }}"
 # Display package integrity guard (catalog#122): a timer re-checks these
 # packages against dpkg's md5sums and reinstalls one whose installed files no
 # longer match. On deskmeet1 (no ECC) bit flips in the page-cache copy of
 # /usr/lib/xorg/Xorg crash-looped X while the disk copy stayed correct; the
 # reinstall gives the next X start a fresh, clean inode. Conffiles are skipped.
-minimal_desktop_integrity_enabled: true
-minimal_desktop_integrity_interval: 10min
-minimal_desktop_integrity_packages:
+workstation_minimal_desktop_integrity_enabled: true
+workstation_minimal_desktop_integrity_interval: 10min
+workstation_minimal_desktop_integrity_packages:
   - xserver-xorg-core
   - xserver-common
   - libpixman-1-0
@@ -1517,9 +1517,9 @@ minimal_desktop_integrity_packages:
   - lightdm
   - lightdm-gtk-greeter
   - slick-greeter
-minimal_desktop_lightdm_minimum_vt: 8
-minimal_desktop_lightdm_vtswitch_wrapper: false
-minimal_desktop_lightdm_remove_dropins: []
+workstation_minimal_desktop_lightdm_minimum_vt: 8
+workstation_minimal_desktop_lightdm_vtswitch_wrapper: false
+workstation_minimal_desktop_lightdm_remove_dropins: []
 # lightdm.service ships Restart=always with no delay, so an X server that dies
 # at start (SIGBUS in the greeter's first paint, deskmeet1 2026-10-29) was
 # relaunched every ~3 s: ~20 logind greeter sessions and PAM stacks a minute,
@@ -1527,23 +1527,23 @@ minimal_desktop_lightdm_remove_dropins: []
 # match-rule limit. The drop-in waits restart_sec between attempts and gives up
 # after start_limit_burst failures inside start_limit_interval_sec; the next
 # pull (`state: started`) or a reboot tries again.
-minimal_desktop_lightdm_restart_sec: 10
-minimal_desktop_lightdm_start_limit_interval_sec: 600
-minimal_desktop_lightdm_start_limit_burst: 10
+workstation_minimal_desktop_lightdm_restart_sec: 10
+workstation_minimal_desktop_lightdm_start_limit_interval_sec: 600
+workstation_minimal_desktop_lightdm_start_limit_burst: 10
 
 # Per-user graphical sessions pinned to a virtual terminal below
-# minimal_desktop_lightdm_minimum_vt. Each item is {user, vt}. The user must be
-# listed in dev_users. The VT's getty prefills the user name (the password is
+# workstation_minimal_desktop_lightdm_minimum_vt. Each item is {user, vt}. The user must be
+# listed in workstation_dev_users. The VT's getty prefills the user name (the password is
 # still required) and the login shell starts X on that VT.
-minimal_desktop_pinned_vt_sessions: []
+workstation_minimal_desktop_pinned_vt_sessions: []
 
 # Display layout helper (curiosity-display-setup). When enabled, the first
-# connected output named in minimal_desktop_display_outputs (otherwise the first
+# connected output named in workstation_minimal_desktop_display_outputs (otherwise the first
 # connected output) is set to its largest mode at the highest refresh rate and
 # made primary. Other outputs are turned off only when a listed output matched.
-minimal_desktop_display_setup_enabled: false
-minimal_desktop_display_outputs: []
-# Declared multi-output layout (needs minimal_desktop_display_setup_enabled).
+workstation_minimal_desktop_display_setup_enabled: false
+workstation_minimal_desktop_display_outputs: []
+# Declared multi-output layout (needs workstation_minimal_desktop_display_setup_enabled).
 # Each item: {output, mode: WxH or auto (default auto), rate (optional, the
 # nearest listed rate is used), pos: "XxY" (optional; quote it, YAML reads
 # a bare 0x2160 as hex), primary: true|false}.
@@ -1552,28 +1552,28 @@ minimal_desktop_display_outputs: []
 # connected off; undeclared outputs are left alone. An empty list keeps the
 # single-output behaviour above. Cannot be combined with a display_guard pin.
 # A watcher in the Openbox session re-applies it when a screen is plugged in.
-minimal_desktop_display_layout: []
+workstation_minimal_desktop_display_layout: []
 # Touch panels mapped to an output by exact xinput device name (never by id):
 # [{device: "PIXCIR Inc. PIXC65 Touch", output: HDMI-2}]. Only pointers with
 # absolute axes are mapped; the watcher re-maps a panel plugged in later.
-minimal_desktop_touch_outputs: []
-# minimal_desktop_display_broadcast_rgb (derived from the hardware profile
+workstation_minimal_desktop_touch_outputs: []
+# workstation_minimal_desktop_display_broadcast_rgb (derived from the hardware profile
 # further down) sets the output's xrandr `Broadcast RGB` property: Full,
 # Limited 16:235 or Automatic; empty leaves the driver's choice.
 
-# tint2 panel layout deployed to ~/.config/tint2/tint2rc for each dev_users
+# tint2 panel layout deployed to ~/.config/tint2/tint2rc for each workstation_dev_users
 # entry: `bottom` (dark 32px bottom bar with taskbar, tray and clock) or `top`
 # (36px top bar with launcher, multi-desktop taskbar, tray, PulseAudio volume
-# and clock). A dev_users item may set `tint2_layout` to override this default.
-minimal_desktop_tint2_layout: bottom
+# and clock). A workstation_dev_users item may set `tint2_layout` to override this default.
+workstation_minimal_desktop_tint2_layout: bottom
 
 # XDG autostart ids (basename of /etc/xdg/autostart/<id>.desktop) that each
-# dev_users entry hides with a managed ~/.config/autostart/<id>.desktop
+# workstation_dev_users entry hides with a managed ~/.config/autostart/<id>.desktop
 # (Hidden=true). openbox-xdg-autostart runs every other entry, so this lists the
 # applets the Openbox autostart already starts itself (nm-applet, blueman,
 # pasystray, picom) and screen lockers that would compete with XScreenSaver.
 # Extend it per host; the list is replaced, not merged, when overridden.
-minimal_desktop_xdg_autostart_hidden:
+workstation_minimal_desktop_xdg_autostart_hidden:
   - nm-applet
   - blueman
   - pasystray
@@ -1585,21 +1585,21 @@ minimal_desktop_xdg_autostart_hidden:
 # role's local PAM contract; it does not connect to a network identity
 # provider. Supply the artifact URL and its trusted SHA-256 in host/group
 # variables when opting in. Kiosk profiles never use this integration.
-focuspass_screenlock_enabled: false
-focuspass_screenlock_install_url: ""
-focuspass_screenlock_install_sha256: ""
+workstation_focuspass_screenlock_enabled: false
+workstation_focuspass_screenlock_install_url: ""
+workstation_focuspass_screenlock_install_sha256: ""
 
 # Sunshine remote streaming (Moonlight-compatible, KMS capture + VAAPI encode)
 # Disabled until the operator explicitly chooses to expose a streaming
 # service. Never use a shared/default password; provide credentials from Vault
 # or configure Sunshine interactively.
-sunshine_enabled: false
-sunshine_default_user: ""
-sunshine_default_pass: ""
+workstation_sunshine_enabled: false
+workstation_sunshine_default_user: ""
+workstation_sunshine_default_pass: ""
 
 # VS Code extensions (pre-installed baseline matching installed runtimes/tools)
 # Override in extra-vars to customize per-machine
-vscode_extensions:
+workstation_vscode_extensions:
   # Language support (matches installed runtimes)
   - ms-python.python
   - ms-python.vscode-pylance
@@ -1626,28 +1626,28 @@ vscode_extensions:
 
 # Kiosk session (byod-kiosk profile)
 # Target URL for the full-screen kiosk browser session.
-kiosk_target_url: "https://example.org"
+workstation_kiosk_target_url: "https://example.org"
 # UFW firewall (default deny inbound, VNC restricted to ziti0). A hardware
 # profile can turn it on with `firewall: true`.
-firewall_enabled: false
+workstation_firewall_enabled: false
 # Interfaces SSH is allowed on; empty means every interface. A non-empty
 # hardware profile firewall_ssh_interfaces applies when this is empty.
-firewall_ssh_interfaces: []
+workstation_firewall_ssh_interfaces: []
 # Also allow mosh (UDP 60000-61000) on the SSH interfaces.
-firewall_mosh: false
+workstation_firewall_mosh: false
 # Links that resolve only over TLS on an untrusted LAN; empty means the
 # hardware profile's dns_over_tls_interfaces. Set it per host when the Wi-Fi
 # interface name differs from the profile's (PCIe slot order varies by board).
-dns_over_tls_interfaces: []
+workstation_dns_over_tls_interfaces: []
 # DNS-over-TLS resolvers (IP#SNI) for a hardware profile's
-# dns_over_tls_interfaces on an untrusted LAN.
-dns_over_tls_servers:
+# workstation_dns_over_tls_interfaces on an untrusted LAN.
+workstation_dns_over_tls_servers:
   - 1.1.1.1#cloudflare-dns.com
   - 1.0.0.1#cloudflare-dns.com
 
 # Profile cleanup (Shared PC mode equivalent)
-profile_cleanup_enabled: false
-profile_cleanup_days: 60
+workstation_profile_cleanup_enabled: false
+workstation_profile_cleanup_days: 60
 
 # =============================================================================
 # Free/Open-Source Maintenance & Security Hardening Stack
@@ -1658,25 +1658,25 @@ profile_cleanup_days: 60
 # Ubuntu Pro token — empty by default, so ESM/Livepatch attach is skipped
 # entirely. Canonical's free tier covers ESM + Livepatch for up to 5 machines
 # for individuals; set this in host_vars/group_vars, NEVER commit a real token.
-ubuntu_pro_token: ""
+workstation_ubuntu_pro_token: ""
 
 # fwupd refreshes metadata weekly regardless; auto-*applying* firmware
 # unattended can brick hardware, so this stays opt-in.
-fwupd_auto_apply: false
+workstation_fwupd_auto_apply: false
 
 # Incoming-webhook URL (Mattermost/Slack/Teams/generic) for the hourly
 # systemctl --failed sweep. Empty by default — the sweep always logs to
 # syslog regardless; this just adds a push alert on top. Set in
 # host_vars/group_vars, never commit a real URL.
-failed_sweep_webhook_url: ""
+workstation_failed_sweep_webhook_url: ""
 
 # Bounds for the nightly dailyaidecheck.service (security.yml, catalog#185).
 # Past this the kernel reclaims and throttles the check instead of letting it
 # grow. Raise it per host if the check's system tree is genuinely larger.
-aide_check_memory_high: 4G
+workstation_aide_check_memory_high: 4G
 # Most swap the daily AIDE check may hold, so an integrity scan can never
 # exhaust the workstation's swap. systemd size syntax or "infinity".
-aide_check_memory_swap_max: 1G
+workstation_aide_check_memory_swap_max: 1G
 
 # =============================================================================
 # Free Ubuntu-Pro equivalents (pro-free-mimic plane, tasks/pro-mimic.yml)
@@ -1693,35 +1693,35 @@ aide_check_memory_swap_max: 1G
 #     signed livepatch payloads is out of scope; pending reboots are surfaced
 #     via MOTD and the pull-status record instead. The fleet never reboots
 #     itself (Unattended-Upgrade::Automatic-Reboot stays "false").
-#   - No CIS auto-remediation. pro_mimic_cis_remediate stays false; flipping it
+#   - No CIS auto-remediation. workstation_pro_mimic_cis_remediate stays false; flipping it
 #     in the future requires an explicit per-profile allowlist of rule IDs in
 #     host/group vars — never a blanket --remediate run.
-# No token work: ubuntu_pro_token above stays "" and its existing attach gate
+# No token work: workstation_ubuntu_pro_token above stays "" and its existing attach gate
 # in maintenance.yml is untouched.
-pro_mimic_needrestart_auto: true
+workstation_pro_mimic_needrestart_auto: true
 # Perl regex sources (without delimiters) for services needrestart must never
 # restart automatically, e.g. ['^docker$', '^libvirtd$']. Empty by default.
-pro_mimic_needrestart_blacklist: []
+workstation_pro_mimic_needrestart_blacklist: []
 # SSH stays hardened by default. Set true ONLY on hosts where an operator has
 # explicitly accepted password authentication (the drop-in is then removed).
-pro_mimic_ssh_password_auth: false
+workstation_pro_mimic_ssh_password_auth: false
 # CIS content remains scan/report-only (see security.yml). Documented
 # allowlist approach only — see NON-GOALS above.
-pro_mimic_cis_remediate: false
+workstation_pro_mimic_cis_remediate: false
 # Display-manager mode: always (leave the display stack alone), ondemand
 # (disable lightdm + multi-user.target so the GUI starts only on request), or
 # disabled (mask lightdm + multi-user.target). Fleet T460 laptops run
 # ondemand via /etc/ansible/local-vars.yml to match their hand-applied
 # posture; the public default stays always (no behavior change).
-display_manager_mode: always
+workstation_display_manager_mode: always
 # MOTD news stays off by default (phoning home to Canonical's news feed on
 # every login is not fleet behavior). Set true to re-enable motd-news.
-pro_mimic_motd_news_enabled: false
+workstation_pro_mimic_motd_news_enabled: false
 
 # =============================================================================
 # Hardware Profiles
 # =============================================================================
-# Select via: -e hardware_profile=z590
+# Select via: -e workstation_hardware_profile=z590
 # Each profile defines packages and config specific to that hardware class.
 # Optional keys (all default to empty when absent): services, pipx_packages,
 # udev_rules ({name, content} -> /etc/udev/rules.d/<name>.rules; keep names
@@ -1729,53 +1729,53 @@ pro_mimic_motd_news_enabled: false
 # modprobe_options ({name, content} -> /etc/modprobe.d/<name>.conf) and
 # kernel_modules (loaded now and at boot via /etc/modules-load.d), and
 # litra_cli (boolean, default false: install the Litra CLI to
-# /usr/local/bin/litra via the latest-release contract; see litra_cli_enabled),
+# /usr/local/bin/litra via the latest-release contract; see workstation_litra_cli_enabled),
 # i915_pcon_frl_444 (boolean, default false: build the patched i915 that keeps
-# RGB 4:4:4 behind a DP -> HDMI 2.1 PCON; see i915_pcon_frl_444_enabled),
+# RGB 4:4:4 behind a DP -> HDMI 2.1 PCON; see workstation_i915_pcon_frl_444_enabled),
 # cpu_max_perf_pct (whole number 1-100, default unset: cap intel_pstate
-# max_perf_pct at boot; see developer_workstation_cpu_max_perf_pct),
+# max_perf_pct at boot; see workstation_cpu_max_perf_pct),
 # cpu_thermal_log (bool, default false: log CPU temperatures and thermal
-# throttling to the journal; see developer_workstation_cpu_thermal_log),
+# throttling to the journal; see workstation_cpu_thermal_log),
 # intel_media_non_free (bool, default false: install the non-free iHD VA-API
 # driver, needed for AV1 decode on Arc; see
-# developer_workstation_intel_media_non_free),
+# workstation_intel_media_non_free),
 # browser_hw_video_decode (bool, default false: start Google Chrome with
-# VA-API decode enabled; see developer_workstation_browser_hw_video_decode),
+# VA-API decode enabled; see workstation_browser_hw_video_decode),
 # pia_tunnel_apps (list of app names, default empty: run those apps only
 # through Private Internet Access inside a fail-closed network namespace; see
-# pia_tunnel_apps and tasks/pia-tunnel.yml),
+# workstation_pia_tunnel_apps and tasks/pia-tunnel.yml),
 # crash_diagnostics (mapping, default unset: lockup panics, pstore, journald
 # sync and an optional hardware watchdog; see
-# developer_workstation_crash_diagnostics and tasks/crash-diagnostics.yml),
+# workstation_crash_diagnostics and tasks/crash-diagnostics.yml),
 # console_video (string, default unset: `<connector>:<W>x<H>@<Hz>` appended to
-# the kernel command line as video=...; see console_video and
+# the kernel command line as video=...; see workstation_console_video and
 # tasks/console-video.yml), console_tuning (mapping, default unset: font, ttys
 # and manage_console_setup for the opt-in console tuning task group),
 # display_scale (number from 1 to 4 in steps of 0.25, default 1: desktop scale
-# for a high-DPI display; see minimal_desktop_display_scale) and broadcast_rgb
+# for a high-DPI display; see workstation_minimal_desktop_display_scale) and broadcast_rgb
 # (Full, Limited 16:235 or Automatic, default unset: the output's xrandr
-# `Broadcast RGB` property; see minimal_desktop_display_broadcast_rgb),
+# `Broadcast RGB` property; see workstation_minimal_desktop_display_broadcast_rgb),
 # display_outputs (list of xrandr output names, default empty: tried before the
-# host's own list; see minimal_desktop_display_outputs_preferred),
+# host's own list; see workstation_minimal_desktop_display_outputs_preferred),
 # logitech_g604 (boolean, default false: install the Logitech G604 button
-# profile; see logitech_g604_enabled) and double_click_ms (integer, default
-# 500: Openbox and GTK double-click interval; see minimal_desktop_double_click_ms)
+# profile; see workstation_logitech_g604_enabled) and double_click_ms (integer, default
+# 500: Openbox and GTK double-click interval; see workstation_minimal_desktop_double_click_ms)
 # and samsung_tv_cli (boolean, default false: install the curiosity-tv Samsung
-# TV remote-control CLI; see samsung_tv_cli_enabled)
+# TV remote-control CLI; see workstation_samsung_tv_cli_enabled)
 # and idle_lock_minutes (integer, default 10: XScreenSaver blank/lock timeout),
 # compositor_enabled (boolean, default true: false keeps picom from starting in
-# the Openbox session; see minimal_desktop_compositor_enabled) and
+# the Openbox session; see workstation_minimal_desktop_compositor_enabled) and
 # pointer_accel_speed (number from -1 to 1, default unset: libinput `Accel Speed`
-# applied to the Logitech G604; see logitech_g604_accel_speed),
+# applied to the Logitech G604; see workstation_logitech_g604_accel_speed),
 # pointer_accel_products (list of Xorg product names, default empty: further mice
-# that get the same pointer_accel_speed; see pointer_accel_products),
+# that get the same pointer_accel_speed; see workstation_pointer_accel_products),
 # monitor_off_minutes (integer 0-1440, default 0 = off: blank the console and put
-# the monitors to sleep after that many idle minutes; see monitor_sleep_minutes) and
+# the monitors to sleep after that many idle minutes; see workstation_monitor_sleep_minutes) and
 # mouse_debounce_ms (integer 0-1000, default 0 = off: debounce a chattering
-# mouse button; see developer_workstation_mouse_debounce_ms, with the optional
+# mouse button; see workstation_mouse_debounce_ms, with the optional
 # mouse_debounce_buttons and mouse_debounce_devices).
 # =============================================================================
-hardware_profile: generic
+workstation_hardware_profile: generic
 
 # =============================================================================
 # hhtest: unprivileged test-bed account (tasks/hhtest.yml, docs/hhtest.md)
@@ -1787,47 +1787,47 @@ hardware_profile: generic
 # Opt-in per machine through the hardware profile's `hhtest_host` key, the
 # hostname the account may be created on. The task file also checks the live
 # hostname, so selecting the profile on another machine does nothing.
-hhtest_required_hostname: "{{ (hardware_profiles.get(hardware_profile, {})).get('hhtest_host', '') }}"
-hhtest_enabled: "{{ hhtest_required_hostname | length > 0 }}"
-hhtest_user: hhtest
+workstation_hhtest_required_hostname: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('hhtest_host', '') }}"
+workstation_hhtest_enabled: "{{ workstation_hhtest_required_hostname | length > 0 }}"
+workstation_hhtest_user: hhtest
 # Fixed uid so the user-<uid>.slice drop-in can be written before the account
 # has ever logged in. Must be unused; the task asserts that.
-hhtest_uid: 1500
-hhtest_home: /home/hhtest
+workstation_hhtest_uid: 1500
+workstation_hhtest_home: /home/hhtest
 # Public SSH keys (full authorized_keys lines) allowed to log in. Public keys
 # only; never private keys. Profiles may set `hhtest_authorized_keys`.
-hhtest_authorized_keys: "{{ (hardware_profiles.get(hardware_profile, {})).get('hhtest_authorized_keys', []) }}"
+workstation_hhtest_authorized_keys: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('hhtest_authorized_keys', []) }}"
 # user-<uid>.slice resource caps, so a runaway test shard cannot pressure the
 # production sessions that share the machine.
-hhtest_memory_max: 16G
-hhtest_memory_high: 14G
-hhtest_cpu_quota: 1200%
+workstation_hhtest_memory_max: 16G
+workstation_hhtest_memory_high: 14G
+workstation_hhtest_cpu_quota: 1200%
 # CPUWeight (1-10000, systemd default 100): under contention the scheduler gives
 # the test bed a fifth of a normal session's share, so a test hog can never
 # starve or slow a hyperharness session (hypervoid/hyperharness#885, #888). No
 # core pinning: the kernel already places work well across P- and E-cores.
-hhtest_cpu_weight: 20
-hhtest_tasks_max: 4096
+workstation_hhtest_cpu_weight: 20
+workstation_hhtest_tasks_max: 4096
 # Nightly cleanup: files under ~/work and /tmp owned by the account and older
 # than this many days are removed by a timer that runs AS the account.
-hhtest_cleanup_age_days: 3
-# tmux is built from the pinned upstream release into hhtest_tools_dir so the
+workstation_hhtest_cleanup_age_days: 3
+# tmux is built from the pinned upstream release into workstation_hhtest_tools_dir so the
 # distribution tmux (and every other user's tmux) is never replaced.
-hhtest_tools_dir: /opt/hhtest
+workstation_hhtest_tools_dir: /opt/hhtest
 # Deliberate pin (not an application default): the test bed must run the same
 # tmux as the fleet it protects (3.7b), so a test result is comparable. Upstream
 # 3.8 is out; this pin expires 2027-02-28: move it with the fleet, or to the
 # newest release by then.
-hhtest_tmux_release: 3.7b
-hhtest_tmux_sha256: 87f2e99e3b685973f2ca002ffd6ed7e51a5744f7009daae5a15670b6d532db96
+workstation_hhtest_tmux_release: 3.7b
+workstation_hhtest_tmux_sha256: 87f2e99e3b685973f2ca002ffd6ed7e51a5744f7009daae5a15670b6d532db96
 # Playwright browsers live where the CI image keeps them.
-hhtest_playwright_browsers_path: "{{ hhtest_home }}/.cache/ms-playwright"
+workstation_hhtest_playwright_browsers_path: "{{ workstation_hhtest_home }}/.cache/ms-playwright"
 
 # Logitech Litra CLI (timrogers/litra-rs, installed to /usr/local/bin/litra).
 # Derived from the selected hardware profile's optional `litra_cli` flag, so
 # only profiles that opt in (and hosts that override this variable) download or
 # install it. Referenced by the litra contract's `enabled_when`.
-litra_cli_enabled: "{{ (hardware_profiles.get(hardware_profile, {})).get('litra_cli', false) | bool }}"
+workstation_litra_cli_enabled: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('litra_cli', false) | bool }}"
 
 # Logitech G604 button profile (tasks/logitech-g604.yml). Derived from the
 # selected hardware profile's optional `logitech_g604` flag. The mapping is
@@ -1837,20 +1837,20 @@ litra_cli_enabled: "{{ (hardware_profiles.get(hardware_profile, {})).get('litra_
 # Ctrl+Insert / Shift+Insert so they also work in terminals. The thumb buttons
 # 1-3 on the top of the side are key presses (keycodes 10, 11, 12) from the
 # mouse's own keyboard device; the lightbar runs on thumb button 3 (keycode 12).
-logitech_g604_enabled: "{{ (hardware_profiles.get(hardware_profile, {})).get('logitech_g604', false) | bool }}"
-logitech_g604_copy_button: 6
-logitech_g604_paste_button: 7
-logitech_g604_lightbar_keycode: 12
+workstation_logitech_g604_enabled: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('logitech_g604', false) | bool }}"
+workstation_logitech_g604_copy_button: 6
+workstation_logitech_g604_paste_button: 7
+workstation_logitech_g604_lightbar_keycode: 12
 # The two buttons on top by the left click (DPI up/down in the stock profile)
 # are reassigned in the mouse's onboard profile to F13/F14 (X keycodes 191/192)
 # and rotate through the Openbox desktops (curiosity-desktop prev/next).
-logitech_g604_desktop_prev_keycode: 191
-logitech_g604_desktop_next_keycode: 192
+workstation_logitech_g604_desktop_prev_keycode: 191
+workstation_logitech_g604_desktop_next_keycode: 192
 # Browser back/forward on two thumb buttons: thumb button 1 (keycode 10) is
 # forward; the lower thumb button the onboard profile sets to KEY_6 (keycode 15)
 # is back. Both send Alt+Left / Alt+Right.
-logitech_g604_back_keycode: 15
-logitech_g604_forward_keycode: 10
+workstation_logitech_g604_back_keycode: 15
+workstation_logitech_g604_forward_keycode: 10
 # Lower right thumb button (onboard KEY_4, keycode 13): toggle the microphone.
 # The button that sends KEY_5 (keycode 14): snap the focused window to the
 # middle `browser` zone and, pressed again, put it back where it was.
@@ -1858,15 +1858,15 @@ logitech_g604_forward_keycode: 10
 # false on a host without an X11 Openbox session (e.g. GNOME on Wayland),
 # where the launcher cannot consume them and the thumb buttons would type
 # digits; the pointer speed below still applies.
-logitech_g604_onboard_buttons: true
+workstation_logitech_g604_onboard_buttons: true
 # Pointer speed of the mouse, one of its onboard resolutions (400, 800, 1600, 3200).
-logitech_g604_dpi: 3200
-logitech_g604_mic_keycode: 13
-logitech_g604_zone_keycode: 14
+workstation_logitech_g604_dpi: 3200
+workstation_logitech_g604_mic_keycode: 13
+workstation_logitech_g604_zone_keycode: 14
 # Thumb button 2 (keycode 11): interactive screenshot with flameshot.
-logitech_g604_screenshot_keycode: 11
-logitech_g604_screenshot_command: flameshot gui
-logitech_g604_lightbar_command: litra toggle
+workstation_logitech_g604_screenshot_keycode: 11
+workstation_logitech_g604_screenshot_command: flameshot gui
+workstation_logitech_g604_lightbar_command: litra toggle
 
 # Samsung TV remote-control CLI (tasks/samsung-tv-cli.yml). Derived from the
 # selected hardware profile's optional `samsung_tv_cli` flag. Installs
@@ -1875,24 +1875,24 @@ logitech_g604_lightbar_command: litra toggle
 # are the defaults baked into the tool; CURIOSITY_TV_HOST / CURIOSITY_TV_MAC
 # override them per user. The pairing token is never stored by the role: it
 # comes from $CURIOSITY_TV_TOKEN, the user's 0600 cache or Azure Key Vault.
-samsung_tv_cli_enabled: "{{ (hardware_profiles.get(hardware_profile, {})).get('samsung_tv_cli', false) | bool }}"
+workstation_samsung_tv_cli_enabled: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('samsung_tv_cli', false) | bool }}"
 # Azure Key Vault holding the TV pairing token (the secret's value is never in
-# this repository). Set samsung_tv_key_vault in the inventory; when non-empty
+# this repository). Set workstation_samsung_tv_key_vault in the inventory; when non-empty
 # the role renders /etc/curiosity/samsung-tv.env so `curiosity-tv` can fetch the
 # token with `az` when it has no cached copy.
-samsung_tv_key_vault: ""
-samsung_tv_key_vault_secret: deskmeet-samsung-tv-ws-token
+workstation_samsung_tv_key_vault: ""
+workstation_samsung_tv_key_vault_secret: deskmeet-samsung-tv-ws-token
 
 # Double-click interval in milliseconds for Openbox (rc.xml) and GTK apps.
 # Derived from the hardware profile's optional `double_click_ms`; a shorter
 # interval makes a double-click more deliberate (DeskMeet1's G604 chatters).
-minimal_desktop_double_click_ms: "{{ (hardware_profiles.get(hardware_profile, {})).get('double_click_ms', 500) | int }}"
+workstation_minimal_desktop_double_click_ms: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('double_click_ms', 500) | int }}"
 
 # Patched i915 module (RGB 4:4:4 over a DP -> HDMI 2.1 PCON), rebuilt for every
 # installed kernel by tasks/i915-pcon-frl-444.yml. Derived from the selected
 # hardware profile's optional `i915_pcon_frl_444` flag; only deskmeet-b760 opts
 # in. A reboot activates a newly built module; the role never reloads i915.
-i915_pcon_frl_444_enabled: "{{ (hardware_profiles.get(hardware_profile, {})).get('i915_pcon_frl_444', false) | bool }}"
+workstation_i915_pcon_frl_444_enabled: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('i915_pcon_frl_444', false) | bool }}"
 
 # CPU thermal guard (tasks/cpu-thermal-guard.yml): cap intel_pstate
 # max_perf_pct at boot through a oneshot unit. Empty (the default) installs
@@ -1902,13 +1902,13 @@ i915_pcon_frl_444_enabled: "{{ (hardware_profiles.get(hardware_profile, {})).get
 # overrides it ("" turns the cap off). Use it where the BIOS locks RAPL (MSR
 # 0x610 bit 63), so the OS cap is the only lever. The unit is skipped when
 # intel_pstate is absent.
-developer_workstation_cpu_max_perf_pct: "{{ (hardware_profiles.get(hardware_profile, {})).get('cpu_max_perf_pct', '') }}"
+workstation_cpu_max_perf_pct: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('cpu_max_perf_pct', '') }}"
 
 # CPU thermal logger (tasks/cpu-thermal-guard.yml): log coretemp temperatures,
 # throttle-count changes, fans and frequency to the journal
 # (`journalctl -t curiosity-thermal-log`). Off by default; derived from the
 # hardware profile's optional `cpu_thermal_log` flag.
-developer_workstation_cpu_thermal_log: "{{ (hardware_profiles.get(hardware_profile, {})).get('cpu_thermal_log', false) | bool }}"
+workstation_cpu_thermal_log: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('cpu_thermal_log', false) | bool }}"
 
 # Intel media driver flavour (tasks/browser-video-decode.yml, StreamStack's
 # media task). true installs intel-media-va-driver-non-free, which apt swaps in
@@ -1916,18 +1916,18 @@ developer_workstation_cpu_thermal_log: "{{ (hardware_profiles.get(hardware_profi
 # present; the non-free build is the one that exposes AV1 decode on Arc/DG2.
 # Needs multiverse. Derived from the hardware profile's `intel_media_non_free`
 # flag; a profile that sets it must not list intel-media-va-driver in `packages`.
-developer_workstation_intel_media_non_free: "{{ (hardware_profiles.get(hardware_profile, {})).get('intel_media_non_free', false) | bool }}"
+workstation_intel_media_non_free: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('intel_media_non_free', false) | bool }}"
 
 # Hardware video decode in Google Chrome (tasks/browser-video-decode.yml).
 # true installs /usr/local/bin/google-chrome and google-chrome-stable wrappers
 # plus a /usr/local/share/applications/google-chrome.desktop override that start
-# Chrome with --enable-features=<developer_workstation_browser_hw_decode_features>
+# Chrome with --enable-features=<workstation_browser_hw_decode_features>
 # (VA-API decode over GL). The wrappers sit ahead of the package's launchers, so
 # a Chrome upgrade never removes them; false removes them. Derived from the
 # hardware profile's `browser_hw_video_decode` flag. A running Chrome keeps its
 # old flags until every window of that profile is closed.
-developer_workstation_browser_hw_video_decode: "{{ (hardware_profiles.get(hardware_profile, {})).get('browser_hw_video_decode', false) | bool }}"
-developer_workstation_browser_hw_decode_features:
+workstation_browser_hw_video_decode: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('browser_hw_video_decode', false) | bool }}"
+workstation_browser_hw_decode_features:
   - AcceleratedVideoDecodeLinuxGL
 
 # Mouse button debounce (tasks/mouse-debounce.yml, catalog#143). A worn switch
@@ -1941,15 +1941,15 @@ developer_workstation_browser_hw_decode_features:
 # release-to-press gap and below your fastest deliberate double click: 60-100 ms
 # fits a typical worn switch; `journalctl -t curiosity-mouse-debounce` shows each
 # suppressed bounce (debug) and a per-minute summary (info) to tune against.
-developer_workstation_mouse_debounce_ms: "{{ (hardware_profiles.get(hardware_profile, {})).get('mouse_debounce_ms', 0) | int }}"
+workstation_mouse_debounce_ms: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('mouse_debounce_ms', 0) | int }}"
 # Buttons to debounce: evdev names (BTN_LEFT, BTN_RIGHT, ...) or key numbers.
 # Profile key `mouse_debounce_buttons`.
-developer_workstation_mouse_debounce_buttons: "{{ (hardware_profiles.get(hardware_profile, {})).get('mouse_debounce_buttons', ['BTN_LEFT']) }}"
+workstation_mouse_debounce_buttons: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('mouse_debounce_buttons', ['BTN_LEFT']) }}"
 # Mice to filter: udev matches each entry's exact input device `name` (the name
 # in /proc/bus/input/devices) and, when given, its hex USB `vendor` id. The G604
 # on its Logitech receiver registers as "Logitech G604". Profile key
 # `mouse_debounce_devices`.
-developer_workstation_mouse_debounce_devices: "{{ (hardware_profiles.get(hardware_profile, {})).get('mouse_debounce_devices', [{'name': 'Logitech G604', 'vendor': '046d'}]) }}"
+workstation_mouse_debounce_devices: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('mouse_debounce_devices', [{'name': 'Logitech G604', 'vendor': '046d'}]) }}"
 
 # Crash diagnostics (tasks/crash-diagnostics.yml): turn a silent hard freeze
 # into a logged panic and an automatic reboot. Empty (the default) installs
@@ -1959,14 +1959,14 @@ developer_workstation_mouse_debounce_devices: "{{ (hardware_profiles.get(hardwar
 # (default 120: RuntimeWatchdogSec) and journal_sync_seconds (default 15:
 # journald SyncIntervalSec). Derived from the hardware profile's optional
 # `crash_diagnostics`; a host var of this name overrides it ({} turns it off).
-developer_workstation_crash_diagnostics: "{{ (hardware_profiles.get(hardware_profile, {})).get('crash_diagnostics', {}) }}"
+workstation_crash_diagnostics: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('crash_diagnostics', {}) }}"
 
 # Retired /etc/modprobe.d/<name>.conf files that tasks/hardware-drivers.yml
 # removes from every host (state: absent), so a file an earlier role version
 # wrote does not outlive the profile entry that created it.
 #  - curiosity-i915-pcon-frl-444: set i915 parameters pcon_frl_444 and
 #    pcon_max_frl_gbps, which the 7.0.0-42 i915 rejects as unknown at every boot.
-retired_modprobe_options:
+workstation_retired_modprobe_options:
   - curiosity-i915-pcon-frl-444
 
 # Kernel video= argument that makes every VT (fbcon, boot console, X) come up at
@@ -1975,8 +1975,8 @@ retired_modprobe_options:
 # installs nothing and removes a previously installed drop-in. Format
 # `<connector>:<W>x<H>@<Hz>`, validated by tasks/console-video.yml. Only EDID
 # modes: never reduced blanking or custom timings (the 8K TV rejects them).
-console_video: "{{ (hardware_profiles.get(hardware_profile, {})).get('console_video', '') }}"
-console_video_dropin_path: /etc/default/grub.d/92-curiosity-console-video.cfg
+workstation_console_video: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('console_video', '') }}"
+workstation_console_video_dropin_path: /etc/default/grub.d/92-curiosity-console-video.cfg
 
 # Monitor sleep (tasks/monitor-sleep.yml and minimal-desktop-locking-user.yml),
 # from the hardware profile's optional `monitor_off_minutes` (default 0: no
@@ -1984,26 +1984,26 @@ console_video_dropin_path: /etc/default/grub.d/92-curiosity-console-video.cfg
 # (consoleblank=N*60 through a GRUB drop-in) and has XScreenSaver put the
 # monitors in DPMS standby, suspend and off after N idle minutes, so every host on
 # a profile sleeps its screens at the same time.
-monitor_sleep_minutes: "{{ (hardware_profiles.get(hardware_profile, {})).get('monitor_off_minutes', 0) | int }}"
-monitor_sleep_console_dropin_path: /etc/default/grub.d/93-curiosity-console-blank.cfg
+workstation_monitor_sleep_minutes: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('monitor_off_minutes', 0) | int }}"
+workstation_monitor_sleep_console_dropin_path: /etc/default/grub.d/93-curiosity-console-blank.cfg
 
 # Whether the Openbox session starts the picom compositor, from the hardware
 # profile's optional `compositor_enabled` (default true, so every other machine
 # is unchanged). false makes tasks/minimal-desktop-picom.yml leave the marker
 # ~/.config/picom/compositor-disabled, which the Openbox autostart checks before
 # launching picom, so the session runs uncomposited (no picom process at all).
-minimal_desktop_compositor_enabled: "{{ (hardware_profiles.get(hardware_profile, {})).get('compositor_enabled', true) | bool }}"
+workstation_minimal_desktop_compositor_enabled: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('compositor_enabled', true) | bool }}"
 
 # libinput pointer speed (`Accel Speed`, -1 to 1) for the Logitech G604, from the
 # hardware profile's optional `pointer_accel_speed`. Empty (profile key unset)
 # leaves the device alone. curiosity-g604 applies it with xinput each time the
-# mouse appears on the X display (requires logitech_g604_enabled).
-logitech_g604_accel_speed: "{{ (hardware_profiles.get(hardware_profile, {})).get('pointer_accel_speed', '') }}"
+# mouse appears on the X display (requires workstation_logitech_g604_enabled).
+workstation_logitech_g604_accel_speed: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('pointer_accel_speed', '') }}"
 # Other mice that get the same pointer_accel_speed (tasks/pointer-accel.yml),
 # from the hardware profile's optional `pointer_accel_products` (default empty):
 # Xorg product names as `xinput list` shows them.
-pointer_accel_products: "{{ (hardware_profiles.get(hardware_profile, {})).get('pointer_accel_products', []) }}"
-pointer_accel_conf_path: /etc/X11/xorg.conf.d/40-curiosity-pointer-accel.conf
+workstation_pointer_accel_products: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('pointer_accel_products', []) }}"
+workstation_pointer_accel_conf_path: /etc/X11/xorg.conf.d/40-curiosity-pointer-accel.conf
 
 # Desktop scale of the minimal desktop, from the hardware profile's
 # `display_scale`: a number from 1 to 4 in steps of 0.25 (1, 1.25, 1.5, ...),
@@ -2013,20 +2013,20 @@ pointer_accel_conf_path: /etc/X11/xorg.conf.d/40-curiosity-pointer-accel.conf
 # 0.25 step) and multiplies the tint2 panel height and launcher icon size by the
 # scale, rounded to whole pixels: 2 gives Xft.dpi 192, Xcursor.size 48 and a
 # 72px top bar with 50px icons; 2.25 gives 216, 54, 81px and 56px.
-minimal_desktop_display_scale: "{{ (hardware_profiles.get(hardware_profile, {})).get('display_scale', 1) }}"
+workstation_minimal_desktop_display_scale: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('display_scale', 1) }}"
 
 # xrandr `Broadcast RGB` value that curiosity-display-setup applies to its
 # output when the output has that property (Intel i915). Empty leaves the
 # driver's automatic choice, which is limited range for HDMI/CEA modes. Derived
 # from the hardware profile's `broadcast_rgb`.
-minimal_desktop_display_broadcast_rgb: "{{ (hardware_profiles.get(hardware_profile, {})).get('broadcast_rgb', '') }}"
+workstation_minimal_desktop_display_broadcast_rgb: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('broadcast_rgb', '') }}"
 
 # xrandr output names the hardware itself prefers, from the hardware profile's
 # `display_outputs` (default empty). They are written to
-# /etc/curiosity/display-outputs ahead of minimal_desktop_display_outputs (host
+# /etc/curiosity/display-outputs ahead of workstation_minimal_desktop_display_outputs (host
 # or local vars), which keep their own order after them, so a profile can make
 # one connector win on that hardware without touching other hosts' lists.
-minimal_desktop_display_outputs_preferred: "{{ (hardware_profiles.get(hardware_profile, {})).get('display_outputs', []) }}"
+workstation_minimal_desktop_display_outputs_preferred: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('display_outputs', []) }}"
 
 # curiosity-display-guard (derived from the hardware profile's `display_guard`
 # mapping: output, mode, rate and optional lane_count and tv_host). Empty (the
@@ -2034,13 +2034,13 @@ minimal_desktop_display_outputs_preferred: "{{ (hardware_profiles.get(hardware_p
 # that output to exactly that mode: curiosity-display-setup never applies a
 # lower one, and the guard (udev hotplug, resume hook, wake detector and
 # watchdog) re-applies it after TV standby/wake, suspend, DPMS, link loss and
-# VT switches. Needs minimal_desktop_display_setup_enabled.
-minimal_desktop_display_guard: "{{ (hardware_profiles.get(hardware_profile, {})).get('display_guard', {}) }}"
-minimal_desktop_display_guard_enabled: "{{ (minimal_desktop_display_setup_enabled | bool) and (minimal_desktop_display_guard | length > 0) }}"
+# VT switches. Needs workstation_minimal_desktop_display_setup_enabled.
+workstation_minimal_desktop_display_guard: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('display_guard', {}) }}"
+workstation_minimal_desktop_display_guard_enabled: "{{ (workstation_minimal_desktop_display_setup_enabled | bool) and (workstation_minimal_desktop_display_guard | length > 0) }}"
 
 # StreamStack call/stream studio (tasks/streamstack.yml, docs/streamstack.md).
 # Derived from the selected hardware profile's optional `streamstack` flag; set
-# `streamstack_enabled: true` in /etc/ansible/local-vars.yml on any desktop that
+# `workstation_streamstack_enabled: true` in /etc/ansible/local-vars.yml on any desktop that
 # runs Teams/Zoom calls or streams with a DSLR, capture card or USB microphone.
 # Installs the vendored StreamStack release (its own native video engine, which
 # grades the camera on the GPU and writes the "StreamStack Camera" loopback
@@ -2049,61 +2049,61 @@ minimal_desktop_display_guard_enabled: "{{ (minimal_desktop_display_setup_enable
 # program camera), and runs the Console headless at login for the call users.
 # OBS Studio and Easy Effects are not used by StreamStack any more and the role
 # removes them. Per-user defaults are seeded once and never overwritten.
-streamstack_enabled: "{{ (hardware_profiles.get(hardware_profile, {})).get('streamstack', false) | bool }}"
+workstation_streamstack_enabled: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('streamstack', false) | bool }}"
 # Where StreamStack comes from (catalog#183, docs/streamstack.md "Install from
 # the apt repository"). `vendored` installs the Python release vendored at
 # files/streamstack under /usr/local. `apt` installs the native build (0.0.33
 # and later) from StreamStack's signed apt repository, pinned to
-# streamstack_apt_release, and removes the vendored install; the role keeps its
+# workstation_streamstack_apt_release, and removes the vendored install; the role keeps its
 # own loopback, udev and user-unit wiring and leaves the package's udev,
 # modules-load and WirePlumber files to the package. `apt` needs the GitLab host
-# that serves the repository (streamstack_apt_gitlab_host) and the root-only
+# that serves the repository (workstation_streamstack_apt_gitlab_host) and the root-only
 # apt credentials file scripts/bootstrap-streamstack-apt.sh writes.
-streamstack_source: vendored
-streamstack_apt_release: "0.0.33"
-streamstack_apt_gitlab_host: ""
-streamstack_apt_project_id: 2122
+workstation_streamstack_source: vendored
+workstation_streamstack_apt_release: "0.0.33"
+workstation_streamstack_apt_gitlab_host: ""
+workstation_streamstack_apt_project_id: 2122
 # Empty until the host is set, so the public configuration check (an empty
 # *_url or an https URL) passes on every host that does not opt in.
-streamstack_apt_repo_url: >-
-  {{ ('https://' ~ streamstack_apt_gitlab_host ~ '/api/v4/projects/' ~ streamstack_apt_project_id
-      ~ '/packages/generic/streamstack-apt/stable') if streamstack_apt_gitlab_host | length > 0 else '' }}
+workstation_streamstack_apt_repo_url: >-
+  {{ ('https://' ~ workstation_streamstack_apt_gitlab_host ~ '/api/v4/projects/' ~ workstation_streamstack_apt_project_id
+      ~ '/packages/generic/streamstack-apt/stable') if workstation_streamstack_apt_gitlab_host | length > 0 else '' }}
 # The repository's OpenPGP key ships in the role (files/streamstack-apt-public.gpg,
 # StreamStack's packaging/apt-public.asc dearmored; its fingerprint is pinned by
 # tests/test_streamstack_apt.py) and is installed here for signed-by.
-streamstack_apt_keyring: /etc/apt/keyrings/streamstack.gpg
-streamstack_apt_auth_file: /etc/apt/auth.conf.d/streamstack.conf
-streamstack_camera_video_nr: 42
-streamstack_camera_label: Canon EOS 50D
+workstation_streamstack_apt_keyring: /etc/apt/keyrings/streamstack.gpg
+workstation_streamstack_apt_auth_file: /etc/apt/auth.conf.d/streamstack.conf
+workstation_streamstack_camera_video_nr: 42
+workstation_streamstack_camera_label: Canon EOS 50D
 # What call apps (Firefox, Chromium, Teams, Zoom) show for the raw camera node
 # (StreamStack #198): written to the module options only. A card name changes
 # when v4l2loopback reloads, and this role never reloads it: the new name takes
 # effect at the next planned reload (docs/streamstack.md, "Renaming the raw
-# camera"). streamstack_camera_label stays the camera's name inside StreamStack
+# camera"). workstation_streamstack_camera_label stays the camera's name inside StreamStack
 # (settings file, Console) and the name of an external node in external mode.
 # 31 characters at most (a V4L2 card name is 32 bytes with its terminator).
-streamstack_camera_card_label: StreamStack RAW - not for calls
+workstation_streamstack_camera_card_label: StreamStack RAW - not for calls
 # Adopt a camera node another tool on the host already owns and feeds (its own
-# v4l2loopback options and service): set streamstack_camera_video_nr/_label to
+# v4l2loopback options and service): set workstation_streamstack_camera_video_nr/_label to
 # that node. StreamStack then writes no module options, runs no bridge, and only
 # adds its program node next to it at run time and at boot.
-streamstack_camera_external: false
-streamstack_program_video_nr: 43
-streamstack_program_label: StreamStack Camera
+workstation_streamstack_camera_external: false
+workstation_streamstack_program_video_nr: 43
+workstation_streamstack_program_label: StreamStack Camera
 # Program camera size and rate (the native engine's canvas) and Canon bridge frame. Teams sends at most 1080p30 and
 # Zoom at most 1080p30 (HD on), so higher rates only cost CPU.
-streamstack_width: 1920
-streamstack_height: 1080
-streamstack_fps: 30
+workstation_streamstack_width: 1920
+workstation_streamstack_height: 1080
+workstation_streamstack_fps: 30
 # gphoto2: Canon live view through `gphoto2 --capture-movie | ffmpeg` (works for
-# EOS bodies gphoto2 supports). command: run streamstack_canon_bridge_command
+# EOS bodies gphoto2 supports). command: run workstation_streamstack_canon_bridge_command
 # instead, with STREAMSTACK_CAMERA_DEVICE set (for example a PTP tool with
 # exposure control). none: no bridge (HDMI cameras through the Cam Link only).
-streamstack_canon_bridge: gphoto2
-streamstack_canon_bridge_command: ""
+workstation_streamstack_canon_bridge: gphoto2
+workstation_streamstack_canon_bridge_command: ""
 # Start the Canon bridge at login. Off by default: `streamstack studio` starts
 # it on demand, so an unplugged camera never leaves a restarting unit behind.
-streamstack_canon_bridge_autostart: false
+workstation_streamstack_canon_bridge_autostart: false
 # Run the StreamStack Console headless (`streamstack console --no-window`) in
 # the graphical session of these accounts. The Console hosts the native video
 # engine (the only writer of the program camera /dev/video43) and starts the
@@ -2112,35 +2112,35 @@ streamstack_canon_bridge_autostart: false
 # account at a time may feed the camera: list the person who sits at the studio,
 # not every call user. Empty runs no Console at login (`streamstack console`
 # on demand).
-streamstack_console_users:
+workstation_streamstack_console_users:
   - mrh
-streamstack_voice_preset: StreamStack Voice
+workstation_streamstack_voice_preset: StreamStack Voice
 # Part of the call microphone's PipeWire name or description (auto mode levels
 # it, mic-check records it). Empty picks an Elgato Wave, then the default input;
 # a configured microphone that is unplugged is never replaced by a guess.
-streamstack_microphone: ""
+workstation_streamstack_microphone: ""
 # Auto mode (`streamstack auto on|off`, or the panel menu): local loops keep
-# exposure and microphone gain right every streamstack_auto_interval seconds,
-# and every streamstack_auto_ai_interval seconds one camera still (never audio)
+# exposure and microphone gain right every workstation_streamstack_auto_interval seconds,
+# and every workstation_streamstack_auto_ai_interval seconds one camera still (never audio)
 # and the measured statistics go to Claude, whose bounded changes (contrast,
 # saturation, warmth, LUT, sharpening, voice preset) are ramped in. Backends:
 # claude-cli (the signed-in Claude Code CLI, i.e. the user's subscription),
 # api (ANTHROPIC_API_KEY from ~/.config/streamstack/auto.env) or local.
-streamstack_auto_backend: claude-cli
-streamstack_auto_model: ""
-streamstack_auto_interval: 15
-streamstack_auto_ai_interval: 300
-streamstack_auto_video: true
-streamstack_auto_audio: true
-streamstack_auto_notify: true
-streamstack_auto_autostart: false
+workstation_streamstack_auto_backend: claude-cli
+workstation_streamstack_auto_model: ""
+workstation_streamstack_auto_interval: 15
+workstation_streamstack_auto_ai_interval: 300
+workstation_streamstack_auto_video: true
+workstation_streamstack_auto_audio: true
+workstation_streamstack_auto_notify: true
+workstation_streamstack_auto_autostart: false
 # Camera follow and the daylight schedule for Litra lights (StreamStack
 # docs/lighting.md): the lights come on while any app uses the camera and go
 # off after the grace period. Started at login for every desktop user; only
 # the person at the active seat can reach the light (uaccess on its hidraw
 # node), so users on other VTs never fight over it. Settings stay per user in
 # ~/.config/streamstack/lighting-automation.json.
-streamstack_lights_autostart: true
+workstation_streamstack_lights_autostart: true
 # Where this property is, for the daylight light schedule and the AI Director's
 # time-of-day moods (sunrise and sunset are computed offline from these). Set
 # per host (host_vars or a host-local override): these desktops keep their
@@ -2148,32 +2148,32 @@ streamstack_lights_autostart: true
 # Latitude and longitude are decimal degrees (north and east positive), set
 # together or not at all; each person can still override them on the
 # Console's Auto page.
-streamstack_property: ""
-streamstack_latitude: ""
-streamstack_longitude: ""
+workstation_streamstack_property: ""
+workstation_streamstack_latitude: ""
+workstation_streamstack_longitude: ""
 # The StreamStack menu (start/stop the studio, voice presets, every camera and
 # mode to preview, mic check, the doctor) is always in the application menu as
 # `streamstack-tray --menu`, for a panel button or hotkey. This also starts it
 # as a system tray icon at login; off by default because some tint2 builds
 # crash when a GTK status icon docks.
-streamstack_tray_autostart: false
+workstation_streamstack_tray_autostart: false
 # USB vendor:product ids that get the /dev/streamstack/camlink symlink.
 # Accounts that take calls on the studio host. They join the `video` group so
 # apps can open /dev/video43 "StreamStack Camera" and the Cam Link even without
 # a logind seat (remote or headless sessions get no uaccess ACL). Names without
 # an account on the host are skipped, never created. Takes effect at the user's
 # next login.
-streamstack_video_group_users:
+workstation_streamstack_video_group_users:
   - mrh
   - seantech
-streamstack_camlink_usb_ids:
+workstation_streamstack_camlink_usb_ids:
   - "0fd9:0066"  # Elgato Cam Link 4K
 # Low-latency audio/video tuning and current Intel media drivers
 # (tasks/streamstack-low-latency.yml, docs/streamstack.md "Low latency"). Runs
 # on StreamStack hosts only and is hardware-gated: every rule matches by USB
 # id or PipeWire node name, so a property with a Scarlett 2i2 instead of the
 # Wave XLR (or without an Intel GPU) simply gets the rules that apply to it.
-streamstack_low_latency: true
+workstation_streamstack_low_latency: true
 # PipeWire graph clock. 48 kHz is what every StreamStack device runs natively
 # (no resampling). Quantum 256 = 5.3 ms per graph cycle, down from 21 ms: USB
 # audio moves in 1 ms (full-speed) or 125 us (high-speed) packets and the
@@ -2183,10 +2183,10 @@ streamstack_low_latency: true
 # allowed for a client that asks (PIPEWIRE_QUANTUM=128/48000); the maximum
 # drops from 2048 to 1024 so one greedy client cannot pull the whole graph
 # back to 43 ms.
-streamstack_audio_rate: 48000
-streamstack_audio_quantum: 256
-streamstack_audio_min_quantum: 128
-streamstack_audio_max_quantum: 1024
+workstation_streamstack_audio_rate: 48000
+workstation_streamstack_audio_quantum: 256
+workstation_streamstack_audio_min_quantum: 128
+workstation_streamstack_audio_max_quantum: 1024
 # WirePlumber ALSA rules for the audio interface (anchored regexes on the
 # PipeWire node name). Idle interfaces are never suspended (suspending a USB
 # interface mid-call is audible as a dropout while it wakes), and the ALSA
@@ -2194,7 +2194,7 @@ streamstack_audio_max_quantum: 1024
 # `\\.`: the patterns are rendered into a WirePlumber SPA-JSON string, where a
 # backslash escape is a parse error that makes WirePlumber drop the whole file
 # (incident 2026-10-27). tests/test_streamstack_low_latency.py rejects it.
-streamstack_audio_node_patterns:
+workstation_streamstack_audio_node_patterns:
   - "alsa_(input|output)[.]usb-Focusrite_.*"
   - "alsa_(input|output)[.]usb-Elgato_Systems_Elgato_Wave_XLR.*"
 # One WirePlumber per studio desk (StreamStack #127, ADR 0007; CEO decision
@@ -2205,31 +2205,31 @@ streamstack_audio_node_patterns:
 # the audio and video groups the second user's WirePlumber can also open every
 # camera. WirePlumber 0.5 has no seat/logind switch for the ALSA monitor (only
 # bluez has one), so the role installs
-# ~/.config/wireplumber/wireplumber.conf.d/<streamstack_seat_guest_dropin> for
-# every dev_users account that is NOT in streamstack_audio_owner_users. It
+# ~/.config/wireplumber/wireplumber.conf.d/<workstation_streamstack_seat_guest_dropin> for
+# every workstation_dev_users account that is NOT in workstation_streamstack_audio_owner_users. It
 # disables the hardware.audio and hardware.video-capture features (the ALSA,
 # ALSA-MIDI, V4L2 and libcamera device monitors); that user's PipeWire and
 # WirePlumber keep running but never open or reserve a card or a camera. The
 # text is what `streamstack seat-policy script` prints. For each such user the
-# role also writes a root-owned marker in streamstack_seat_marker_dir, which is
+# role also writes a root-owned marker in workstation_streamstack_seat_marker_dir, which is
 # how `streamstack doctor` knows the policy is installed when it cannot read
 # that user's home. Takes effect at that user's next WirePlumber start; nothing
 # is restarted. Nothing is applied when no owner exists on the host, so an
 # unexpected owner name can never silence every user. false removes the
 # drop-ins and markers again. The retired per-card rule
 # (50-curiosity-streamstack-exclusive-audio.conf) is removed on every run.
-streamstack_audio_exclusive: true
-streamstack_audio_owner_users:
+workstation_streamstack_audio_exclusive: true
+workstation_streamstack_audio_owner_users:
   - mrh
-streamstack_seat_guest_dropin: 90-streamstack-seat-guest.conf
-streamstack_seat_marker_dir: /etc/streamstack/seat-guarded.d
-streamstack_seat_guest_dropin_content: |
+workstation_streamstack_seat_guest_dropin: 90-streamstack-seat-guest.conf
+workstation_streamstack_seat_marker_dir: /etc/streamstack/seat-guarded.d
+workstation_streamstack_seat_guest_dropin_content: |
   # Managed by the curiosity workstation role (streamstack-low-latency task group; StreamStack #127).
   #
   # This user is not the person at the studio desk, but their WirePlumber runs all the time (linger). Two WirePlumbers
   # probing the same USB sound card or camera at the same moment can leave the card output-only (Wave XLR, #125 B).
   # Switch off the hardware features here; the person at the seat has them. The user's PipeWire and WirePlumber keep
-  # running. To undo: set streamstack_audio_exclusive: false (or delete this file) and restart the user's wireplumber
+  # running. To undo: set workstation_streamstack_audio_exclusive: false (or delete this file) and restart the user's wireplumber
   # (systemctl --user restart wireplumber).
   wireplumber.profiles = {
     main = {
@@ -2241,34 +2241,34 @@ streamstack_seat_guest_dropin_content: |
       monitor.libcamera = disabled
     }
   }
-streamstack_audio_period_size: 128
-streamstack_audio_headroom: 64
+workstation_streamstack_audio_period_size: 128
+workstation_streamstack_audio_headroom: 64
 # Restart policy drop-in for a user's canonctl-ptp-webcam.service (the Canon
 # PTP bridge from the canonctl repo), written only for users who have that unit:
 # no start limit, exponential backoff capped at 60 s. Without it three boot-time
 # failures inside 120 s left the bridge dead for 2.5 days (2026-10-24).
-streamstack_canonctl_webcam_unit: canonctl-ptp-webcam.service
-streamstack_canonctl_webcam_resilience: true
+workstation_streamstack_canonctl_webcam_unit: canonctl-ptp-webcam.service
+workstation_streamstack_canonctl_webcam_resilience: true
 # Realtime scheduling for the audio group (PipeWire's own @pipewire group is
 # already covered by the pipewire package's limits.d file).
-streamstack_realtime_group: audio
-streamstack_realtime_rtprio: 95
+workstation_streamstack_realtime_group: audio
+workstation_streamstack_realtime_rtprio: 95
 # USB devices that never autosuspend. "vendor:product", product may be "*".
-streamstack_usb_no_autosuspend_ids:
+workstation_streamstack_usb_no_autosuspend_ids:
   - "1235:*"       # Focusrite (Scarlett, Clarett)
   - "0fd9:007d"    # Elgato Wave XLR
   - "0fd9:0066"    # Elgato Cam Link 4K
   - "04a9:*"       # Canon cameras
 # Intel media stack. latest follows the Ubuntu archive; present never upgrades.
-streamstack_media_package_state: latest
+workstation_streamstack_media_package_state: latest
 # The -non-free iHD build adds VC-1 decode and, on Arc (DG2) GPUs, AV1 decode
 # (the free build lists AV1 as encode only on an A380, catalog#144); it replaces
 # the free build and needs multiverse. Derived from the hardware profile's
-# `intel_media_non_free` flag (developer_workstation_intel_media_non_free) so
+# `intel_media_non_free` flag (workstation_intel_media_non_free) so
 # this task and tasks/browser-video-decode.yml never fight over the one iHD
 # package.
-streamstack_intel_media_non_free: "{{ developer_workstation_intel_media_non_free }}"
-streamstack_intel_media_packages:
+workstation_streamstack_intel_media_non_free: "{{ workstation_intel_media_non_free }}"
+workstation_streamstack_intel_media_packages:
   - linux-firmware
   - libvpl2
   - libmfx-gen1.2
@@ -2281,15 +2281,15 @@ streamstack_intel_media_packages:
 # stock Ubuntu kernel is PREEMPT_DYNAMIC with PREEMPT_LAZY, HZ=1000 and
 # NO_HZ_FULL, which is already low-latency; opt in with for example
 # ["threadirqs", "preempt=full"] and reboot.
-streamstack_kernel_args: []
+workstation_streamstack_kernel_args: []
 # StreamStack AI dependencies (tasks/streamstack-framing.yml and
 # tasks/streamstack-deepfilter.yml). Each group is optional and degrades by
 # itself: without the framing packages the Console shows Auto-framing disabled,
 # without the DeepFilterNet plugin the voice chain falls back to RNNoise or no
 # neural denoise. Background blur runs inside the native engine on the Intel
 # Arc through OpenVINO (the framing group installs it); nothing is restarted.
-streamstack_framing_enabled: true
-streamstack_deepfilter_enabled: true
+workstation_streamstack_framing_enabled: true
+workstation_streamstack_deepfilter_enabled: true
 
 # DeepFilterNet LADSPA plugin (Rikorose/DeepFilterNet, MIT or Apache-2.0, at
 # your option): the library StreamStack's voice chain loads for its neural
@@ -2299,12 +2299,12 @@ streamstack_deepfilter_enabled: true
 # asset). The install never replaces a newer or unrecorded library. Variables
 # are named *_release because the update policy reserves *_version. Bump
 # release, URL and checksum together.
-streamstack_deepfilter_release: "0.5.6"
-streamstack_deepfilter_sha256: "2ca3205c2911d389604a826a240e745597d50252b5cab81c8248252b335e2236"
-streamstack_deepfilter_url: >-
-  https://github.com/Rikorose/DeepFilterNet/releases/download/v{{ streamstack_deepfilter_release }}/libdeep_filter_ladspa-{{ streamstack_deepfilter_release }}-x86_64-unknown-linux-gnu.so
-streamstack_deepfilter_dest: /usr/local/lib/ladspa/libdeep_filter_ladspa.so
-streamstack_deepfilter_marker: /usr/local/share/streamstack/libdeep_filter_ladspa.release
+workstation_streamstack_deepfilter_release: "0.5.6"
+workstation_streamstack_deepfilter_sha256: "2ca3205c2911d389604a826a240e745597d50252b5cab81c8248252b335e2236"
+workstation_streamstack_deepfilter_url: >-
+  https://github.com/Rikorose/DeepFilterNet/releases/download/v{{ workstation_streamstack_deepfilter_release }}/libdeep_filter_ladspa-{{ workstation_streamstack_deepfilter_release }}-x86_64-unknown-linux-gnu.so
+workstation_streamstack_deepfilter_dest: /usr/local/lib/ladspa/libdeep_filter_ladspa.so
+workstation_streamstack_deepfilter_marker: /usr/local/share/streamstack/libdeep_filter_ladspa.release
 
 # Auto-framing (StreamStack docs/auto-framing.md). The `streamstack` launcher
 # runs /usr/bin/python3 -I and only adds /usr/local/lib/streamstack to
@@ -2313,27 +2313,27 @@ streamstack_deepfilter_marker: /usr/local/share/streamstack/libdeep_filter_ladsp
 # directory, which a StreamStack upgrade never wipes. The wheel is tied to the
 # system Python (cp314 on Ubuntu 26.04); another interpreter skips the install
 # and StreamStack falls back to OpenCV's DNN on the CPU.
-streamstack_framing_packages:
+workstation_streamstack_framing_packages:
   - python3-pip
   - python3-numpy
   - python3-opencv
   - python3-packaging
-streamstack_openvino_release: "2026.4.1"
-streamstack_openvino_python_tag: cp314
-streamstack_openvino_wheel: "openvino-2026.4.1-22982-cp314-cp314-manylinux_2_28_x86_64.whl"
-streamstack_openvino_wheel_url: >-
+workstation_streamstack_openvino_release: "2026.4.1"
+workstation_streamstack_openvino_python_tag: cp314
+workstation_streamstack_openvino_wheel: "openvino-2026.4.1-22982-cp314-cp314-manylinux_2_28_x86_64.whl"
+workstation_streamstack_openvino_wheel_url: >-
   https://files.pythonhosted.org/packages/77/cf/830aff97404d73b8ada3ba3f02a626089a384299322cb94b52c37eaebd18/openvino-2026.4.1-22982-cp314-cp314-manylinux_2_28_x86_64.whl
-streamstack_openvino_wheel_sha256: "3631dd889dccf3d5087775948590a6609a662f90c24a9cf85bb4dfa0cdd7fd2f"
+workstation_streamstack_openvino_wheel_sha256: "3631dd889dccf3d5087775948590a6609a662f90c24a9cf85bb4dfa0cdd7fd2f"
 # OpenVINO imports openvino-telemetry; the pure-Python wheel is pinned too.
-streamstack_openvino_telemetry_release: "2026.5.0"
-streamstack_openvino_telemetry_wheel: "openvino_telemetry-2026.5.0-py3-none-any.whl"
-streamstack_openvino_telemetry_wheel_url: >-
+workstation_streamstack_openvino_telemetry_release: "2026.5.0"
+workstation_streamstack_openvino_telemetry_wheel: "openvino_telemetry-2026.5.0-py3-none-any.whl"
+workstation_streamstack_openvino_telemetry_wheel_url: >-
   https://files.pythonhosted.org/packages/19/83/9dd7c8921db98a542d70cbb47dd85c3111773bc5f6866e66005b76534e35/openvino_telemetry-2026.5.0-py3-none-any.whl
-streamstack_openvino_telemetry_wheel_sha256: "0ab3dcd8de32652cd909c0ce42ae0a9d2cf946deaf72e2f56b3d38e7f25f7507"
-streamstack_openvino_target: /usr/local/lib/streamstack
+workstation_streamstack_openvino_telemetry_wheel_sha256: "0ab3dcd8de32652cd909c0ce42ae0a9d2cf946deaf72e2f56b3d38e7f25f7507"
+workstation_streamstack_openvino_target: /usr/local/lib/streamstack
 # Intel GPU compute runtime (OpenCL / Level Zero) so OpenVINO lists GPU.0.
 # Installed only when an Intel GPU is present; hosts without one run on the CPU.
-streamstack_compute_runtime_packages:
+workstation_streamstack_compute_runtime_packages:
   - intel-opencl-icd
   - libze-intel-gpu1
   - libze1
@@ -2342,12 +2342,12 @@ streamstack_compute_runtime_packages:
 # YuNet face model (OpenCV Zoo, MIT), pinned to the commit and checksum that
 # StreamStack's own `streamstack framing --fetch` verifies. The role places it
 # where StreamStack looks (~/.local/share/streamstack/models) for each user in
-# dev_users, so it works with any StreamStack release.
-streamstack_framing_model_file: face_detection_yunet_2023mar.onnx
-streamstack_framing_model_url: >-
+# workstation_dev_users, so it works with any StreamStack release.
+workstation_streamstack_framing_model_file: face_detection_yunet_2023mar.onnx
+workstation_streamstack_framing_model_url: >-
   https://github.com/opencv/opencv_zoo/raw/f12e12798e8314f7c074a6656816c048dcc95b7a/models/face_detection_yunet/face_detection_yunet_2023mar.onnx
-streamstack_framing_model_sha256: "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
-streamstack_packages:
+workstation_streamstack_framing_model_sha256: "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+workstation_streamstack_packages:
   # ZamGate, ZamDynamicEQ, ZamComp and ZaMaximX2: the gate, de-esser, compressor
   # and limiter of StreamStack's voice chain (docs/audio-chain.md upstream).
   - zam-plugins
@@ -2367,12 +2367,12 @@ streamstack_packages:
 # What StreamStack used before its native engine and voice chain, removed from
 # every StreamStack host (packages only; users' own OBS and Easy Effects
 # settings stay in their homes). obs-backgroundremoval was a plugin of OBS.
-streamstack_retired_packages:
+workstation_streamstack_retired_packages:
   - obs-studio
   - easyeffects
   - obs-backgroundremoval
 
-hardware_profiles:
+workstation_hardware_profiles:
   generic:
     description: "Generic developer workstation (no hardware-specific drivers)"
     packages: []
@@ -2564,7 +2564,7 @@ hardware_profiles:
     # link loss and VT switches (curiosity-display-guard). tv_host is the TV's
     # LAN address: its PowerState off -> on edge is the wake signal, because
     # the active cable keeps the DP link trained while the TV sleeps and the
-    # kernel logs nothing when it wakes. Keep in step with console_video.
+    # kernel logs nothing when it wakes. Keep in step with workstation_console_video.
     display_guard:
       output: DP-4
       mode: 7680x4320
@@ -2655,7 +2655,7 @@ hardware_profiles:
           SUBSYSTEM=="usb", ATTR{idVendor}=="04a9", ATTR{idProduct}=="319b", MODE="0660", GROUP="plugdev", TAG+="uaccess", ENV{UDISKS_IGNORE}="1"
     # No modprobe_options: the curiosity-i915-pcon-frl-444 option (i915
     # parameters pcon_frl_444 and pcon_max_frl_gbps) is retired: the 7.0.0-42
-    # i915 rejects both as unknown at every boot. retired_modprobe_options removes
+    # i915 rejects both as unknown at every boot. workstation_retired_modprobe_options removes
     # the file from hosts; the patched module and the display setup are
     # untouched.
     # Loaded now and at boot via /etc/modules-load.d/curiosity-hardware.conf
@@ -2704,7 +2704,7 @@ hardware_profiles:
       - libpam-fprintd
       - libfprint-2-tod1
     # Same always-available posture as x86-byod-laptop: the fleet runs
-    # hardware_profile=t460, so these flags must be present here or the
+    # workstation_hardware_profile=t460, so these flags must be present here or the
     # TLP/no-sleep/netplan tasks in system-tuning.yml never fire.
     disable_sleep: true
     performance_mode: true
@@ -2722,8 +2722,8 @@ hardware_profiles:
 # unset. Installs a drop-in under /etc/default/grub.d (never edits
 # /etc/default/grub) and runs update-grub when it changes. x86_64 Linux only,
 # skipped in containers and on hosts without /etc/default/grub.
-grub_autoboot_enabled: true
-grub_autoboot_dropin_path: /etc/default/grub.d/90-curiosity-autoboot.cfg
+workstation_grub_autoboot_enabled: true
+workstation_grub_autoboot_dropin_path: /etc/default/grub.d/90-curiosity-autoboot.cfg
 
 # =============================================================================
 # PIA VPN daemon settings (applied when the hardware profile sets pia_vpn: true)
@@ -2735,34 +2735,34 @@ grub_autoboot_dropin_path: /etc/default/grub.d/90-curiosity-autoboot.cfg
 # vendor download and matches the one the AUR piavpn-bin package pins.
 # To move to a newer build (the run warns when PIA's download page names one),
 # follow docs/pia-vpn-and-wifi.md#updating-the-pinned-installer.
-pia_installer_build: "3.8-08539"
-pia_installer_x86_64_sha256: a3cf2e2b50d29693ba58f0ae232e52c5785f0244a56e6ed005b684b18767399f
-pia_installer_aarch64_sha256: 612d278eaadd123f9fed7f016924e7d25a32a33273d2dbbb690faaee14a6ebb3
+workstation_pia_installer_build: "3.8-08539"
+workstation_pia_installer_x86_64_sha256: a3cf2e2b50d29693ba58f0ae232e52c5785f0244a56e6ed005b684b18767399f
+workstation_pia_installer_aarch64_sha256: 612d278eaadd123f9fed7f016924e7d25a32a33273d2dbbb690faaee14a6ebb3
 # Records the SHA-256 of the installer that last ran to completion, so the
 # installer runs again only when the pinned build changes.
-pia_installer_state_file: /var/lib/curiosity/pia-installer.sha256
+workstation_pia_installer_state_file: /var/lib/curiosity/pia-installer.sha256
 
 # Only the listed executables are routed through the VPN (PIA "include" split
 # tunnel); everything else on the host stays on the normal link. See
 # docs/pia-vpn-and-wifi.md.
-pia_split_tunnel_apps:
+workstation_pia_split_tunnel_apps:
   - /opt/brave.com/brave/brave
 # Keep the PIA DNS override for the tunnelled apps only, so Ziti/internal names
 # still resolve for the rest of the host.
-pia_split_tunnel_dns: true
+workstation_pia_split_tunnel_dns: true
 # "auto" blocks tunnelled apps when the VPN drops and never blocks the host.
-pia_killswitch: auto
+workstation_pia_killswitch: auto
 # Keep the daemon (and killswitch) active when the GUI client is not running.
-pia_persist_daemon: true
+workstation_pia_persist_daemon: true
 # Reconnect the VPN whenever piavpn.service (re)starts, e.g. after an OOM kill,
 # instead of waiting for the GUI client that may be dead too.
-pia_autoconnect_on_daemon_start: true
+workstation_pia_autoconnect_on_daemon_start: true
 # Negative values make the OOM killer pick other processes first.
-pia_daemon_oom_score_adjust: -900
+workstation_pia_daemon_oom_score_adjust: -900
 # Root-only (0600) two-line file (username, password) provisioned outside git
 # from the ACTIVE Bitwarden item "Privateinternetaccess / p1793859". Empty or
 # missing skips `piactl login`; the daemon keeps any existing login.
-pia_login_file: ""
+workstation_pia_login_file: ""
 
 # =============================================================================
 # PIA tunnel for chosen apps (tasks/pia-tunnel.yml, docs/pia-tunnel.md)
@@ -2773,41 +2773,41 @@ pia_login_file: ""
 # (no route, no resolver, no IPv6). Every other program on the host keeps the
 # normal network. Derived from the hardware profile's `pia_tunnel_apps`; a host
 # may override it from /etc/ansible/local-vars.yml. Each name must be a key of
-# pia_tunnel_app_definitions. Adding an app is one line in a profile (plus a
+# workstation_pia_tunnel_app_definitions. Adding an app is one line in a profile (plus a
 # definition when it is not listed below); see docs/pia-tunnel.md.
 # Mutually exclusive with the PIA desktop app's split tunnel (profile `pia_vpn`).
-pia_tunnel_apps: "{{ (hardware_profiles.get(hardware_profile, {})).get('pia_tunnel_apps', []) }}"
-pia_tunnel_netns: pia
-pia_tunnel_interface: wgpia
+workstation_pia_tunnel_apps: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('pia_tunnel_apps', []) }}"
+workstation_pia_tunnel_netns: pia
+workstation_pia_tunnel_interface: wgpia
 # A PIA region id (for example us_chicago) or `auto` for the lowest-latency
 # non-geo-located WireGuard region at connect time.
-pia_tunnel_region: auto
+workstation_pia_tunnel_region: auto
 # Ask PIA for a forwarded port and keep it bound (getSignature/bindPort through
 # the tunnel). On by default exactly when a routed app takes the port (a
 # `port_forward` entry in its definition). Only some regions offer it (none in
 # the US), so the tunnel then connects to one of those and keeps its server;
-# an explicit pia_tunnel_region must be one of them.
-pia_tunnel_port_forward: >-
-  {{ (pia_tunnel_apps | select('in', pia_tunnel_app_definitions) | map('extract', pia_tunnel_app_definitions)
+# an explicit workstation_pia_tunnel_region must be one of them.
+workstation_pia_tunnel_port_forward: >-
+  {{ (workstation_pia_tunnel_apps | select('in', workstation_pia_tunnel_app_definitions) | map('extract', workstation_pia_tunnel_app_definitions)
       | selectattr('port_forward', 'defined') | list | length) > 0 }}
 # How often the forwarded port is re-bound (PIA expires a binding after 15 minutes).
-pia_tunnel_bind_interval: 10min
+workstation_pia_tunnel_bind_interval: 10min
 # Root-only (0600) two-line file, username then password: the same format and
-# provisioning as pia_login_file (the ACTIVE Bitwarden item "Privateinternetaccess
+# provisioning as workstation_pia_login_file (the ACTIVE Bitwarden item "Privateinternetaccess
 # / p1793859", written from `bw` straight into the file, never through git).
-pia_tunnel_login_file: "{{ pia_login_file if (pia_login_file | length > 0) else '/etc/curiosity/pia-tunnel/login' }}"
-pia_tunnel_mtu: 1420
-pia_tunnel_keepalive: 25
+workstation_pia_tunnel_login_file: "{{ workstation_pia_login_file if (workstation_pia_login_file | length > 0) else '/etc/curiosity/pia-tunnel/login' }}"
+workstation_pia_tunnel_mtu: 1420
+workstation_pia_tunnel_keepalive: 25
 # Rebuild the tunnel when the newest WireGuard handshake is older than this
 # (seconds; with keepalive a healthy tunnel re-handshakes about every 2 minutes).
-pia_tunnel_max_handshake_age: 240
+workstation_pia_tunnel_max_handshake_age: 240
 # Rebuild the tunnel after this many hours regardless of health; 0 relies on the
 # handshake check alone (PIA drops a stale registration, which that check sees).
-pia_tunnel_session_max_hours: 0
+workstation_pia_tunnel_session_max_hours: 0
 # How often the watchdog timer checks the tunnel.
-pia_tunnel_watchdog_interval: 1min
+workstation_pia_tunnel_watchdog_interval: 1min
 # Accounts allowed to start tunnelled apps (sudoers rule for the launcher).
-pia_tunnel_users: "{{ dev_users | map(attribute='name') | list }}"
+workstation_pia_tunnel_users: "{{ workstation_dev_users | map(attribute='name') | list }}"
 # What each routable app needs. `command` is what the launcher runs inside the
 # namespace; `guard_exe` is the executable the launcher refuses to shadow when
 # a copy already runs outside the tunnel (a browser would hand a new window to
@@ -2820,7 +2820,7 @@ pia_tunnel_users: "{{ dev_users | map(attribute='name') | list }}"
 # is the app config that receives PIA's forwarded port; `retire_files` and
 # `retire_user_units` are hand-made helpers (home-relative; units by name) that
 # the routing replaces, moved aside as .pre-pia-tunnel backups.
-pia_tunnel_app_definitions:
+workstation_pia_tunnel_app_definitions:
   brave-browser:
     display_name: Brave
     quit_hint: Quit Brave (Ctrl+Shift+Q)
@@ -2897,16 +2897,16 @@ pia_tunnel_app_definitions:
 # =============================================================================
 # Managed WiFi profile (netplan, NetworkManager renderer)
 # =============================================================================
-# Empty wifi_ssid leaves netplan untouched. Supply wifi_psk from extra-vars or a
+# Empty workstation_wifi_ssid leaves netplan untouched. Supply workstation_wifi_psk from extra-vars or a
 # vault, never from the repo. The match is interface-agnostic (wl*) so a card
 # that moves to another PCI slot (wlp6s0 -> wlp8s0) keeps its profile.
-wifi_ssid: ""
-wifi_psk: ""
-wifi_netplan_name: wifi
-wifi_netplan_match: "wl*"
+workstation_wifi_ssid: ""
+workstation_wifi_psk: ""
+workstation_wifi_netplan_name: wifi
+workstation_wifi_netplan_match: "wl*"
 # Stable NetworkManager connection UUID; keep it so existing profiles are
 # replaced in place instead of duplicated.
-wifi_nm_uuid: ""
+workstation_wifi_nm_uuid: ""
 
 # =============================================================================
 # Fleet agent (fleetd), opt-in
@@ -2914,62 +2914,62 @@ wifi_nm_uuid: ""
 # Installs a site-built fleetd package (Fleet's orbit, osquery and Fleet
 # Desktop, built with `fleetctl package`) and enrolls it. Off by default; a site
 # enables it per host in its private inventory. See docs/configuration.md.
-fleetd_enabled: false
+workstation_fleetd_enabled: false
 # The device registry id this host is recorded under, written to
-# fleetd_registry_id_file. Required.
-fleetd_registry_id: ""
+# workstation_fleetd_registry_id_file. Required.
+workstation_fleetd_registry_id: ""
 # The device class osquery discovery queries key on (workstation, server, vm).
-fleetd_device_class: workstation
+workstation_fleetd_device_class: workstation
 # Which package recipe to install. The package host publishes
 # fleetd-<class>-<orbit version>-<arch>.deb per class.
-fleetd_package_class: workstation
+workstation_fleetd_package_class: workstation
 # Directory URL holding one directory per recipe version, each with the
 # packages, SHA256SUMS and SHA256SUMS.cose.sig. https only, no trailing slash.
-fleetd_package_base_url: ""
+workstation_fleetd_package_base_url: ""
 # Recipe version as published by the package host, for example
 # 1.62.1-osquery5.24.0-0123456789ab. The text before the first "-" is the
 # orbit version, which the package file name carries.
-fleetd_package_release: ""
-fleetd_package_file: "fleetd-{{ fleetd_package_class }}-{{ fleetd_package_release.split('-') | first }}-{{ fleetd_architecture_map[ansible_facts['architecture']] | default('amd64') }}.deb"
-fleetd_package_name: fleet-osquery
+workstation_fleetd_package_release: ""
+workstation_fleetd_package_file: "fleetd-{{ workstation_fleetd_package_class }}-{{ workstation_fleetd_package_release.split('-') | first }}-{{ workstation_fleetd_architecture_map[ansible_facts['architecture']] | default('amd64') }}.deb"
+workstation_fleetd_package_name: fleet-osquery
 # Optional root-only (0600 or 0400) netrc file with read credentials for the
 # package host. The role checks its owner and mode and never reads it.
-fleetd_package_netrc_file: ""
+workstation_fleetd_package_netrc_file: ""
 # The enroll secret. Prefer delivering the file below out of band (root, 0600,
 # one ORBIT_ENROLL_SECRET=<secret> line); set this only from a vault. Written
 # with no_log.
-fleetd_enroll_secret: ""
-fleetd_enroll_secret_env_file: /etc/fleetd/enroll-secret.env
-fleetd_orbit_dropin_path: /etc/systemd/system/orbit.service.d/10-enroll-secret.conf
-fleetd_device_class_file: /etc/curiosity/device-class
-fleetd_registry_id_file: /etc/curiosity/registry-id
-fleetd_state_dir: /var/lib/curiosity/fleetd
-fleetd_cache_dir: /var/cache/curiosity/fleetd
+workstation_fleetd_enroll_secret: ""
+workstation_fleetd_enroll_secret_env_file: /etc/fleetd/enroll-secret.env
+workstation_fleetd_orbit_dropin_path: /etc/systemd/system/orbit.service.d/10-enroll-secret.conf
+workstation_fleetd_device_class_file: /etc/curiosity/device-class
+workstation_fleetd_registry_id_file: /etc/curiosity/registry-id
+workstation_fleetd_state_dir: /var/lib/curiosity/fleetd
+workstation_fleetd_cache_dir: /var/cache/curiosity/fleetd
 # Verify SHA256SUMS against its detached Notation (COSE) signature before any
-# package checksum is trusted. fleetd_signing_certificate is the site's public
+# package checksum is trusted. workstation_fleetd_signing_certificate is the site's public
 # signing certificate (one PEM block, no key). Required while verifying.
-fleetd_signature_verify: true
-fleetd_signing_certificate: ""
+workstation_fleetd_signature_verify: true
+workstation_fleetd_signing_certificate: ""
 # Optional extra pin on SHA256SUMS itself (64 hex characters).
-fleetd_sha256sums_sha256: ""
-fleetd_notation_policy_name: fleetd
-fleetd_notation_dir: /usr/local/lib/curiosity/notation
-fleetd_notation_config_dir: /etc/curiosity/fleetd-notation
+workstation_fleetd_sha256sums_sha256: ""
+workstation_fleetd_notation_policy_name: fleetd
+workstation_fleetd_notation_dir: /usr/local/lib/curiosity/notation
+workstation_fleetd_notation_config_dir: /etc/curiosity/fleetd-notation
 # Notation v2.0.0-alpha.1 is the first release with `notation blob verify`.
 # Deliberate prerelease pin: the newest stable line (1.3.x) cannot verify a
 # blob signature. Expires 2027-02-28 or at the first stable 2.x release,
 # whichever comes first; Renovate proposes it.
 # Named *_release because the update policy reserves *_version; bump the
 # release and both checksums together.
-fleetd_notation_release: 2.0.0-alpha.1
-fleetd_notation_url: "https://github.com/notaryproject/notation/releases/download/v{{ fleetd_notation_release }}/notation_{{ fleetd_notation_release }}_linux_{{ _fleetd_arch }}.tar.gz"
-fleetd_notation_sha256:
+workstation_fleetd_notation_release: 2.0.0-alpha.1
+workstation_fleetd_notation_url: "https://github.com/notaryproject/notation/releases/download/v{{ workstation_fleetd_notation_release }}/notation_{{ workstation_fleetd_notation_release }}_linux_{{ _fleetd_arch }}.tar.gz"
+workstation_fleetd_notation_sha256:
   amd64: 797b14dcb5d09a8cb05e8e9d6848b2e9c722dc8af01f8f0f6ddf50337caafe24
   arm64: 648562e9344fe358feed610d6e9a5528bdf8465f3eb418921dd7db6f8467cd65
-fleetd_architecture_map:
+workstation_fleetd_architecture_map:
   x86_64: amd64
   aarch64: arm64
 # A JSON stamp written at the end of every complete site.yml run (its
 # modification time is the last converge). On by default where fleetd is.
-workstation_converge_stamp_enabled: "{{ fleetd_enabled }}"
+workstation_converge_stamp_enabled: "{{ workstation_fleetd_enabled }}"
 workstation_converge_stamp_path: /var/lib/curiosity/converged.json

@@ -34,22 +34,22 @@
 - name: Validate the crash diagnostics settings
   ansible.builtin.assert:
     that:
-      - developer_workstation_crash_diagnostics is mapping
-      - (developer_workstation_crash_diagnostics.panic_reboot_seconds | default(30) | string) is match('^[1-9][0-9]{0,3}$')
-      - (developer_workstation_crash_diagnostics.watchdog_seconds | default(120) | string) is match('^[1-9][0-9]{1,2}$')
-      - (developer_workstation_crash_diagnostics.journal_sync_seconds | default(15) | string) is match('^[1-9][0-9]{0,2}$')
-      - (developer_workstation_crash_diagnostics.watchdog_module | default('') | string) is match('^[A-Za-z0-9_]*$')
+      - workstation_crash_diagnostics is mapping
+      - (workstation_crash_diagnostics.panic_reboot_seconds | default(30) | string) is match('^[1-9][0-9]{0,3}$')
+      - (workstation_crash_diagnostics.watchdog_seconds | default(120) | string) is match('^[1-9][0-9]{1,2}$')
+      - (workstation_crash_diagnostics.journal_sync_seconds | default(15) | string) is match('^[1-9][0-9]{0,2}$')
+      - (workstation_crash_diagnostics.watchdog_module | default('') | string) is match('^[A-Za-z0-9_]*$')
     fail_msg: >-
       crash_diagnostics must be a mapping (empty = off) with optional
       panic_reboot_seconds (1-9999), watchdog_seconds (10-999),
       journal_sync_seconds (1-999) and watchdog_module (a module name), got
-      '{{ developer_workstation_crash_diagnostics }}'.
+      '{{ workstation_crash_diagnostics }}'.
 
 - name: Install crash diagnostics
-  when: developer_workstation_crash_diagnostics | length > 0
+  when: workstation_crash_diagnostics | length > 0
   vars:
-    _crash_watchdog_module: "{{ developer_workstation_crash_diagnostics.watchdog_module | default('') }}"
-    _crash_watchdog_seconds: "{{ developer_workstation_crash_diagnostics.watchdog_seconds | default(120) | int }}"
+    _crash_watchdog_module: "{{ workstation_crash_diagnostics.watchdog_module | default('') }}"
+    _crash_watchdog_seconds: "{{ workstation_crash_diagnostics.watchdog_seconds | default(120) | int }}"
   block:
     - name: Ensure the systemd drop-in directories exist
       ansible.builtin.file:
@@ -88,7 +88,7 @@
           # Managed by the curiosity workstation role (tasks/crash-diagnostics.yml).
           # Sync often so the minutes before a hard freeze reach the disk.
           [Journal]
-          SyncIntervalSec={{ developer_workstation_crash_diagnostics.journal_sync_seconds | default(15) | int }}s
+          SyncIntervalSec={{ workstation_crash_diagnostics.journal_sync_seconds | default(15) | int }}s
         owner: root
         group: root
         mode: "0644"
@@ -168,7 +168,7 @@
         - not (_crash_watchdog_dev.stat.exists | default(false))
 
 - name: Remove crash diagnostics when they are not configured
-  when: developer_workstation_crash_diagnostics | length == 0
+  when: workstation_crash_diagnostics | length == 0
   block:
     - name: Look for a previously installed watchdog setting
       ansible.builtin.stat:

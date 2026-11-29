@@ -250,12 +250,12 @@ def _claude_vars(tmp_path: Path, base: str, key: SigningKey, fingerprint: str | 
     key_file = tmp_path / "release-key.asc"
     key_file.write_text(key.public)
     return {
-        "claude_native_channel": "stable",
-        "claude_native_release_base_url": f"{base}/claude-code-releases",
-        "claude_native_release_key_file": str(key_file),
-        "claude_native_release_key_fingerprint": fingerprint or key.fingerprint,
-        "claude_native_release_cache_dir": str(tmp_path / "cache" / "claude-code"),
-        "claude_native_platform_map": DEFAULTS["claude_native_platform_map"],
+        "workstation_claude_native_channel": "stable",
+        "workstation_claude_native_release_base_url": f"{base}/claude-code-releases",
+        "workstation_claude_native_release_key_file": str(key_file),
+        "workstation_claude_native_release_key_fingerprint": fingerprint or key.fingerprint,
+        "workstation_claude_native_release_cache_dir": str(tmp_path / "cache" / "claude-code"),
+        "workstation_claude_native_platform_map": DEFAULTS["workstation_claude_native_platform_map"],
         "dw_user": current_user(tmp_path),
     }
 
@@ -364,7 +364,7 @@ def test_a_key_file_that_imports_nothing_is_refused(tmp_path: Path, site, keys, 
     vendor, _ = keys
     _publish_release(root, vendor)
     play_vars = _claude_vars(tmp_path, base, vendor)
-    Path(play_vars["claude_native_release_key_file"]).write_text("not a key\n")
+    Path(play_vars["workstation_claude_native_release_key_file"]).write_text("not a key\n")
     result = _run_claude(tmp_path, play_vars)
     assert result.returncode != 0
     assert "Import the pinned Claude Code release signing key" in result.stdout, output(result)
@@ -450,10 +450,10 @@ def _codex_vars(tmp_path: Path, base: str, digest: str | None) -> dict[str, Any]
     if digest is not None:
         asset["digest"] = digest
     return {
-        "dev_user": user["name"],
-        "dev_user_home": user["home"],
-        "codex_standalone_enabled": True,
-        "codex_standalone_release": "latest",
+        "workstation_dev_user": user["name"],
+        "workstation_dev_user_home": user["home"],
+        "workstation_codex_standalone_enabled": True,
+        "workstation_codex_standalone_release": "latest",
         "_codex_standalone_check": {"rc": 1},
         "latest_github_releases": {"codex": {"tag_name": "rust-v0.99.0", "assets": [asset]}},
     }
@@ -522,8 +522,8 @@ def _sdkman_tasks(repo: str) -> list[dict[str, Any]]:
 def _sdkman_vars(tmp_path: Path, commit: str) -> dict[str, Any]:
     user = current_user(tmp_path)
     return {
-        "dev_user": user["name"],
-        "dev_user_home": user["home"],
+        "workstation_dev_user": user["name"],
+        "workstation_dev_user_home": user["home"],
         "_sdkman_allow_source_update": True,
         "_sdkman_latest_release": {"json": {"tag_name": "5.0.0"}},
         "_sdkman_release_commit": {"json": {"sha": commit}},
@@ -605,7 +605,7 @@ def test_installers_run_only_the_verified_file() -> None:
 
 
 def test_pinned_claude_release_key_has_the_pinned_fingerprint(tmp_path: Path) -> None:
-    key_file = ROLE / "files" / DEFAULTS["claude_native_release_key_file"]
+    key_file = ROLE / "files" / DEFAULTS["workstation_claude_native_release_key_file"]
     home = tmp_path / "g"
     home.mkdir(mode=0o700)
     shown = subprocess.run(
@@ -614,7 +614,7 @@ def test_pinned_claude_release_key_has_the_pinned_fingerprint(tmp_path: Path) ->
     ).stdout
     primary = [line for line in shown.splitlines() if line.startswith(("pub:", "fpr:"))]
     assert primary[0].startswith("pub:") and primary[1].startswith("fpr:"), shown
-    assert primary[1].split(":")[9] == DEFAULTS["claude_native_release_key_fingerprint"]
+    assert primary[1].split(":")[9] == DEFAULTS["workstation_claude_native_release_key_fingerprint"]
 
 
 # catalog#177: run_playbook judges a network run by progress. These stand-ins

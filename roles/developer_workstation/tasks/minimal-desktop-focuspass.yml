@@ -17,9 +17,9 @@
 
 - name: Download the verified FocusPass screen lock package
   ansible.builtin.get_url:
-    url: "{{ focuspass_screenlock_install_url }}"
-    dest: "{{ workstation_update_artifact_cache_dir }}/focuspass-screenlock-{{ focuspass_screenlock_install_sha256 | lower }}.deb"
-    checksum: "sha256:{{ focuspass_screenlock_install_sha256 | lower }}"
+    url: "{{ workstation_focuspass_screenlock_install_url }}"
+    dest: "{{ workstation_update_artifact_cache_dir }}/focuspass-screenlock-{{ workstation_focuspass_screenlock_install_sha256 | lower }}.deb"
+    checksum: "sha256:{{ workstation_focuspass_screenlock_install_sha256 | lower }}"
     owner: root
     group: root
     mode: "0644"
@@ -30,7 +30,7 @@
     argv:
       - dpkg-deb
       - --field
-      - "{{ workstation_update_artifact_cache_dir }}/focuspass-screenlock-{{ focuspass_screenlock_install_sha256 | lower }}.deb"
+      - "{{ workstation_update_artifact_cache_dir }}/focuspass-screenlock-{{ workstation_focuspass_screenlock_install_sha256 | lower }}.deb"
       - Package
   register: _focuspass_screenlock_deb_package
   changed_when: false
@@ -76,25 +76,25 @@
     purge: true
   when: >-
     (_focuspass_screenlock_installed_digest.content | default('') | b64decode | trim | lower)
-    != (focuspass_screenlock_install_sha256 | lower)
+    != (workstation_focuspass_screenlock_install_sha256 | lower)
 
 - name: Install the verified FocusPass screen lock package
   ansible.builtin.apt:
-    deb: "{{ workstation_update_artifact_cache_dir }}/focuspass-screenlock-{{ focuspass_screenlock_install_sha256 | lower }}.deb"
+    deb: "{{ workstation_update_artifact_cache_dir }}/focuspass-screenlock-{{ workstation_focuspass_screenlock_install_sha256 | lower }}.deb"
     state: present
 
 - name: Inspect the FocusPass screen-lock launcher
   ansible.builtin.stat:
     path: /usr/bin/focuspass-screenlock
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   register: _focuspass_screenlock_daemon
 
 - name: Inspect the FocusPass screen-lock command
   ansible.builtin.stat:
     path: /usr/bin/focuspass-screenlock-command
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   register: _focuspass_screenlock_command
 
 - name: Require executable FocusPass screen-lock launchers
@@ -115,7 +115,7 @@
 - name: Record the installed FocusPass artifact digest
   ansible.builtin.copy:
     dest: /var/lib/curiosity/focuspass-screenlock.sha256
-    content: "{{ focuspass_screenlock_install_sha256 | lower }}\n"
+    content: "{{ workstation_focuspass_screenlock_install_sha256 | lower }}\n"
     owner: root
     group: root
     mode: "0644"

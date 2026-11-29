@@ -8,7 +8,7 @@
 #
 # A contract may declare `enabled_when: <variable name>`. When that variable is
 # false on this host the application's feature is off, so a failing check (for
-# example a stale, broken /usr/bin/sunshine left behind when sunshine_enabled is
+# example a stale, broken /usr/bin/sunshine left behind when workstation_sunshine_enabled is
 # false) is recorded as a warning instead of failing the transaction. An absent
 # key, an undefined variable, or a true value keeps the check a hard gate.
 # =============================================================================
@@ -21,14 +21,14 @@
           'name': item.key,
           'scope': item.value.scope | default('system'),
           'argv': ((([item.value.healthcheck[0]] if (item.value.healthcheck[0] is match('^/'))
-                    else [dev_user_home ~ '/' ~ item.value.healthcheck[0]]) + item.value.healthcheck[1:])
+                    else [workstation_dev_user_home ~ '/' ~ item.value.healthcheck[0]]) + item.value.healthcheck[1:])
                    if (item.value.scope | default('system')) == 'user'
                    else item.value.healthcheck),
           'enabled': ((lookup('vars', item.value.enabled_when, default=true) | bool)
                       if item.value.enabled_when is defined else true)
         }
       ] }}
-  loop: "{{ (workstation_all_application_contracts | default(latest_release_contracts)) | dict2items }}"
+  loop: "{{ (workstation_all_application_contracts | default(workstation_latest_release_contracts)) | dict2items }}"
   loop_control:
     label: "{{ item.key }}"
   when: workstation_update_healthcheck_enabled | default(true)
@@ -51,13 +51,13 @@
   ansible.builtin.set_fact:
     workstation_update_user_healthchecks:
       - name: npm
-        argv: ["{{ npm_global_prefix }}/bin/npm", --version]
+        argv: ["{{ workstation_npm_global_prefix }}/bin/npm", --version]
         enabled: true
       - name: pnpm
-        argv: ["{{ npm_global_prefix }}/bin/pnpm", --version]
+        argv: ["{{ workstation_npm_global_prefix }}/bin/pnpm", --version]
         enabled: true
       - name: playwright
-        argv: ["{{ npm_global_prefix }}/bin/playwright", --version]
+        argv: ["{{ workstation_npm_global_prefix }}/bin/playwright", --version]
         enabled: true
   when: workstation_update_healthcheck_enabled | default(true)
 
@@ -97,7 +97,7 @@
     path: "{{ item.argv[0] }}"
     follow: true
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   loop: "{{ workstation_update_user_healthchecks | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
@@ -108,10 +108,10 @@
   ansible.builtin.command:
     argv: "{{ item.item.argv }}"
   become: true
-  become_user: "{{ dev_user }}"
+  become_user: "{{ workstation_dev_user }}"
   environment:
-    HOME: "{{ dev_user_home }}"
-    PATH: "{{ npm_global_prefix }}/bin:{{ dev_user_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+    HOME: "{{ workstation_dev_user_home }}"
+    PATH: "{{ workstation_npm_global_prefix }}/bin:{{ workstation_dev_user_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
   loop: "{{ _workstation_user_healthcheck_paths.results | default([]) }}"
   loop_control:
     label: "{{ item.item.name }}"

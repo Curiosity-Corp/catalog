@@ -21,7 +21,7 @@
 #
 # Both paths are idempotent and converge on every ansible-pull run.
 #
-# Intercept domains are supplied through ziti_intercept_domains. The public
+# Intercept domains are supplied through workstation_ziti_intercept_domains. The public
 # role does not assume an organization's private DNS topology.
 #
 # Ordering guarantee: this task file is included AFTER ziti.yml so
@@ -87,7 +87,7 @@
       [Network]
       DNS=100.64.0.2
       # Only operator-configured Ziti service domains are forwarded.
-      Domains={% for domain in ziti_intercept_domains %}~{{ domain }} {% endfor %}
+      Domains={% for domain in workstation_ziti_intercept_domains %}~{{ domain }} {% endfor %}
   when: _ziti_dns_has_resolved
   notify: Reload systemd
 
@@ -100,7 +100,7 @@
 
 - name: Ensure configured Ziti systemd override directory exists
   ansible.builtin.file:
-    path: "/etc/systemd/system/{{ ziti_service_name }}.d"
+    path: "/etc/systemd/system/{{ workstation_ziti_service_name }}.d"
     state: directory
     owner: root
     group: root
@@ -109,7 +109,7 @@
 
 - name: Deploy configured Ziti ExecStartPost override (systemd-resolved)
   ansible.builtin.copy:
-    dest: "/etc/systemd/system/{{ ziti_service_name }}.d/10-split-dns-resolved.conf"
+    dest: "/etc/systemd/system/{{ workstation_ziti_service_name }}.d/10-split-dns-resolved.conf"
     owner: root
     group: root
     mode: "0644"
@@ -125,7 +125,7 @@
           sleep 1; \
         done; \
         resolvectl dns ziti0 100.64.0.2 && \
-        resolvectl domain ziti0 {% for domain in ziti_intercept_domains %}~{{ domain }} {% endfor %}&& \
+        resolvectl domain ziti0 {% for domain in workstation_ziti_intercept_domains %}~{{ domain }} {% endfor %}&& \
         logger -t ziti-split-dns "applied routing domains to ziti0 (systemd-resolved)" || \
         logger -t ziti-split-dns "WARNING: resolvectl failed — split-DNS not active"'
   when: _ziti_dns_has_resolved
@@ -216,7 +216,7 @@
       # is forwarded to the upstream resolver supplied by DHCP.
       #
       # Forward only operator-configured intercept domains to the Ziti DNS listener.
-      {% for domain in ziti_intercept_domains %}
+      {% for domain in workstation_ziti_intercept_domains %}
       server=/{{ domain }}/100.64.0.2
       {% endfor %}
   when: _ziti_dns_nm_only
@@ -232,7 +232,7 @@
 
 - name: Ensure configured Ziti systemd override directory exists (NM path)
   ansible.builtin.file:
-    path: "/etc/systemd/system/{{ ziti_service_name }}.d"
+    path: "/etc/systemd/system/{{ workstation_ziti_service_name }}.d"
     state: directory
     owner: root
     group: root
@@ -241,7 +241,7 @@
 
 - name: Deploy configured Ziti ExecStartPost override (NM dnsmasq reload)
   ansible.builtin.copy:
-    dest: "/etc/systemd/system/{{ ziti_service_name }}.d/10-split-dns-nm.conf"
+    dest: "/etc/systemd/system/{{ workstation_ziti_service_name }}.d/10-split-dns-nm.conf"
     owner: root
     group: root
     mode: "0644"
@@ -277,7 +277,7 @@
 # device that started without systemd-resolved).
 - name: Remove resolved ExecStartPost override if NM-only path is active
   ansible.builtin.file:
-    path: "/etc/systemd/system/{{ ziti_service_name }}.d/10-split-dns-resolved.conf"
+    path: "/etc/systemd/system/{{ workstation_ziti_service_name }}.d/10-split-dns-resolved.conf"
     state: absent
   when: _ziti_dns_nm_only
 

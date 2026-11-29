@@ -65,9 +65,9 @@ def test_untrusted_lan_silences_mdns_and_mta() -> None:
 
 def test_deskmeet_profile_is_firewalled_off_the_shared_lan() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["firewall_enabled"] is False
-    assert defaults["firewall_ssh_interfaces"] == []
-    profile = defaults["hardware_profiles"]["deskmeet-b760"]
+    assert defaults["workstation_firewall_enabled"] is False
+    assert defaults["workstation_firewall_ssh_interfaces"] == []
+    profile = defaults["workstation_hardware_profiles"]["deskmeet-b760"]
     assert profile["firewall"] is True
     assert profile["untrusted_lan"] is True
     assert profile["firewall_mosh"] is True
@@ -90,9 +90,9 @@ def test_untrusted_lan_dns_over_tls_is_per_link_and_strict() -> None:
         line for line in text.splitlines() if not line.lstrip().startswith("#")
     )
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert all("#" in server for server in defaults["dns_over_tls_servers"]), \
+    assert all("#" in server for server in defaults["workstation_dns_over_tls_servers"]), \
         "every DoT server needs an SNI name for certificate validation"
-    profile = defaults["hardware_profiles"]["deskmeet-b760"]
+    profile = defaults["workstation_hardware_profiles"]["deskmeet-b760"]
     assert profile["dns_over_tls_interfaces"] == ["wlp8s0"]
     assert "ziti0" not in profile["dns_over_tls_interfaces"]
 
@@ -100,8 +100,8 @@ def test_untrusted_lan_dns_over_tls_is_per_link_and_strict() -> None:
 def test_firewall_gate_honours_hardware_profile_flag() -> None:
     main = (TASKS / "main.yml").read_text()
     gate = main.split("- name: Include firewall (UFW)", 1)[1].split("\n- name:", 1)[0]
-    assert "hardware_profiles[hardware_profile].firewall | default(false) | bool" in gate
-    assert "firewall_enabled | default(false) | bool" in gate
+    assert "workstation_hardware_profiles[workstation_hardware_profile].firewall | default(false) | bool" in gate
+    assert "workstation_firewall_enabled | default(false) | bool" in gate
 
 
 RESOLVE_CASES = [
@@ -110,13 +110,13 @@ RESOLVE_CASES = [
     ({}, {"firewall_ssh_interfaces": ["enp0s31f6"], "firewall_mosh": True,
           "untrusted_lan": True, "dns_over_tls_interfaces": ["wlp8s0"]},
      ["enp0s31f6"], True, True, ["wlp8s0"]),
-    ({"firewall_ssh_interfaces": ["eth9"]}, {"firewall_ssh_interfaces": ["enp0s31f6"]},
+    ({"workstation_firewall_ssh_interfaces": ["eth9"]}, {"firewall_ssh_interfaces": ["enp0s31f6"]},
      ["eth9"], False, False, []),
-    ({"firewall_ssh_interfaces": [], "firewall_mosh": True}, {}, [], True, False, []),
+    ({"workstation_firewall_ssh_interfaces": [], "workstation_firewall_mosh": True}, {}, [], True, False, []),
     # A host whose Wi-Fi enumerates under another name overrides the profile.
-    ({"dns_over_tls_interfaces": ["wlp6s0"]}, {"dns_over_tls_interfaces": ["wlp8s0"]},
+    ({"workstation_dns_over_tls_interfaces": ["wlp6s0"]}, {"dns_over_tls_interfaces": ["wlp8s0"]},
      [], False, False, ["wlp6s0"]),
-    ({"dns_over_tls_interfaces": []}, {"dns_over_tls_interfaces": ["wlp8s0"]},
+    ({"workstation_dns_over_tls_interfaces": []}, {"dns_over_tls_interfaces": ["wlp8s0"]},
      [], False, False, ["wlp8s0"]),
 ]
 
@@ -130,8 +130,8 @@ def test_posture_resolution_precedence(tmp_path, host_vars, profile, ssh, mosh, 
         "gather_facts": False,
         "vars": {
             **host_vars,
-            "hardware_profile": "probe",
-            "hardware_profiles": {"probe": profile},
+            "workstation_hardware_profile": "probe",
+            "workstation_hardware_profiles": {"probe": profile},
         },
         "tasks": [
             resolve,

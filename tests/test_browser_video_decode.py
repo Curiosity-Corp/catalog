@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROLE = ROOT / "roles/developer_workstation"
 TASKS_FILE = ROLE / "tasks/browser-video-decode.yml"
 DEFAULTS = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-PROFILES = DEFAULTS["hardware_profiles"]
+PROFILES = DEFAULTS["workstation_hardware_profiles"]
 MARKER = "Managed by Ansible (catalog#144)"
 
 
@@ -52,9 +52,9 @@ def _task(name_prefix: str) -> dict:
 
 
 def _derived(name: str, profile: str) -> str:
-    ctx = {"hardware_profiles": PROFILES, "hardware_profile": profile}
-    ctx["developer_workstation_intel_media_non_free"] = _env().from_string(
-        DEFAULTS["developer_workstation_intel_media_non_free"]
+    ctx = {"workstation_hardware_profiles": PROFILES, "workstation_hardware_profile": profile}
+    ctx["workstation_intel_media_non_free"] = _env().from_string(
+        DEFAULTS["workstation_intel_media_non_free"]
     ).render(**ctx)
     return _env().from_string(DEFAULTS[name]).render(**ctx)
 
@@ -65,7 +65,7 @@ def test_deskmeet_gets_dri3_and_the_non_free_driver_and_the_chrome_wrapper() -> 
     assert profile["xorg_accel_method"] == "glamor"
     assert profile["intel_media_non_free"] is True
     assert profile["browser_hw_video_decode"] is True
-    for name in ("developer_workstation_intel_media_non_free", "developer_workstation_browser_hw_video_decode"):
+    for name in ("workstation_intel_media_non_free", "workstation_browser_hw_video_decode"):
         assert _derived(name, "deskmeet-b760") == "True"
 
 
@@ -75,9 +75,9 @@ def test_other_hosts_are_unchanged() -> None:
             continue
         assert "intel_media_non_free" not in profile and "browser_hw_video_decode" not in profile, name
         assert profile.get("xorg_accel_method", "") in ("", "glamor"), name
-        assert _derived("developer_workstation_intel_media_non_free", name) == "False"
-        assert _derived("developer_workstation_browser_hw_video_decode", name) == "False"
-    assert _derived("developer_workstation_browser_hw_video_decode", "no-such-profile") == "False"
+        assert _derived("workstation_intel_media_non_free", name) == "False"
+        assert _derived("workstation_browser_hw_video_decode", name) == "False"
+    assert _derived("workstation_browser_hw_video_decode", "no-such-profile") == "False"
 
 
 def test_a_profile_has_one_intel_va_driver_flavour() -> None:
@@ -87,7 +87,7 @@ def test_a_profile_has_one_intel_va_driver_flavour() -> None:
             assert "intel-media-va-driver" not in profile.get("packages", []), name
     assert "intel-media-va-driver" not in PROFILES["deskmeet-b760"]["packages"]
     # StreamStack's media task follows the same flag, so the two tasks agree.
-    assert DEFAULTS["streamstack_intel_media_non_free"] == "{{ developer_workstation_intel_media_non_free }}"
+    assert DEFAULTS["workstation_streamstack_intel_media_non_free"] == "{{ workstation_intel_media_non_free }}"
 
 
 def test_the_cpu_cap_stays_in_place() -> None:
@@ -102,7 +102,7 @@ def test_non_free_driver_install_is_gated_on_an_intel_gpu_and_the_flag() -> None
     install = _task("Install the non-free Intel VA-API driver")
     assert install["ansible.builtin.apt"] == {"name": "intel-media-va-driver-non-free", "state": "present"}
     assert install["when"] == [
-        "developer_workstation_intel_media_non_free | bool",
+        "workstation_intel_media_non_free | bool",
         "_browser_video_intel_gpu.rc == 0",
     ]
 
@@ -110,7 +110,7 @@ def test_non_free_driver_install_is_gated_on_an_intel_gpu_and_the_flag() -> None
 def test_wrapper_and_desktop_entry_need_the_flag_chrome_and_an_intel_gpu() -> None:
     block = _task("Install the Chrome hardware video decode wrappers")
     assert block["when"] == [
-        "developer_workstation_browser_hw_video_decode | bool",
+        "workstation_browser_hw_video_decode | bool",
         "_browser_video_chrome.stat.exists",
         "_browser_video_intel_gpu.rc == 0",
     ]
@@ -123,7 +123,7 @@ def _rendered_wrapper() -> str:
     task = _task("Install the Chrome launcher wrappers")["ansible.builtin.copy"]
     assert task["mode"] == "0755"
     return _env().from_string(task["content"]).render(
-        developer_workstation_browser_hw_decode_features=DEFAULTS["developer_workstation_browser_hw_decode_features"]
+        workstation_browser_hw_decode_features=DEFAULTS["workstation_browser_hw_decode_features"]
     )
 
 
@@ -131,7 +131,7 @@ def test_wrapper_is_installed_ahead_of_the_package_launchers() -> None:
     task = _task("Install the Chrome launcher wrappers")
     assert task["loop"] == ["google-chrome", "google-chrome-stable"]
     assert task["ansible.builtin.copy"]["dest"] == "/usr/local/bin/{{ item }}"
-    assert DEFAULTS["developer_workstation_browser_hw_decode_features"] == ["AcceleratedVideoDecodeLinuxGL"]
+    assert DEFAULTS["workstation_browser_hw_decode_features"] == ["AcceleratedVideoDecodeLinuxGL"]
 
 
 def test_wrapper_starts_chrome_with_vaapi_decode_and_keeps_user_arguments(tmp_path: Path) -> None:
@@ -176,7 +176,7 @@ def test_desktop_entry_override_points_every_exec_at_the_wrapper() -> None:
 
 def test_removal_only_touches_files_this_role_wrote(tmp_path: Path) -> None:
     task = _task("Remove the Chrome hardware video decode wrappers when")
-    assert task["when"] == "not (developer_workstation_browser_hw_video_decode | bool)"
+    assert task["when"] == "not (workstation_browser_hw_video_decode | bool)"
     bin_dir, apps = tmp_path / "bin", tmp_path / "apps"
     bin_dir.mkdir()
     apps.mkdir()
@@ -213,6 +213,6 @@ def test_task_file_is_included_after_the_hardware_drivers() -> None:
     assert any("ansible_virtualization_type" in str(w) for w in include["when"])
 
 
-@pytest.mark.parametrize("variable", ["developer_workstation_browser_hw_video_decode", "developer_workstation_intel_media_non_free"])
+@pytest.mark.parametrize("variable", ["workstation_browser_hw_video_decode", "workstation_intel_media_non_free"])
 def test_flags_are_documented(variable: str) -> None:
     assert variable in (ROOT / "docs/configuration.md").read_text()

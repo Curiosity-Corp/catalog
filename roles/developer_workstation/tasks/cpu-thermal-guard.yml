@@ -7,7 +7,7 @@
 # 63 set; powercap constraint_*_power_limit_uw returns ENODATA), so the OS cap
 # is intel_pstate's max_perf_pct.
 #
-# developer_workstation_cpu_max_perf_pct (empty = off, the default; a hardware
+# workstation_cpu_max_perf_pct (empty = off, the default; a hardware
 # profile's `cpu_max_perf_pct` or a host-local override sets it) installs a
 # oneshot unit that applies the cap at boot. The unit is skipped by systemd when
 # the intel_pstate knob is absent (ConditionPathExists) and the helper skips
@@ -15,7 +15,7 @@
 # Emptying the setting stops the unit, which lifts the cap (ExecStop restores
 # 100) and removes the files.
 #
-# developer_workstation_cpu_thermal_log (bool, default false; a hardware
+# workstation_cpu_thermal_log (bool, default false; a hardware
 # profile's `cpu_thermal_log`) runs curiosity-thermal-log.service: coretemp
 # sampled every 2 s, one journal line a minute (package peak/mean, hottest core,
 # throttle-count deltas, fans, top frequency, the cap) and an immediate warning
@@ -29,13 +29,13 @@
 - name: Validate the CPU max performance cap
   ansible.builtin.assert:
     that:
-      - developer_workstation_cpu_max_perf_pct | string | trim is match('^([1-9][0-9]?|100)?$')
+      - workstation_cpu_max_perf_pct | string | trim is match('^([1-9][0-9]?|100)?$')
     fail_msg: >-
-      developer_workstation_cpu_max_perf_pct must be empty (no cap) or a whole
-      number from 1 to 100, got '{{ developer_workstation_cpu_max_perf_pct }}'.
+      workstation_cpu_max_perf_pct must be empty (no cap) or a whole
+      number from 1 to 100, got '{{ workstation_cpu_max_perf_pct }}'.
 
 - name: Install the CPU max performance cap
-  when: (developer_workstation_cpu_max_perf_pct | string | trim) | length > 0
+  when: (workstation_cpu_max_perf_pct | string | trim) | length > 0
   block:
     - name: Install the CPU max performance helper
       ansible.builtin.copy:
@@ -63,7 +63,7 @@
         daemon_reload: true
 
 - name: Remove the CPU max performance cap when it is not configured
-  when: (developer_workstation_cpu_max_perf_pct | string | trim) | length == 0
+  when: (workstation_cpu_max_perf_pct | string | trim) | length == 0
   block:
     - name: Look for a previously installed CPU max performance unit
       ansible.builtin.stat:
@@ -88,7 +88,7 @@
       notify: Reload systemd
 
 - name: Install the CPU thermal logger
-  when: developer_workstation_cpu_thermal_log | bool
+  when: workstation_cpu_thermal_log | bool
   block:
     - name: Install the CPU thermal logger script
       ansible.builtin.copy:
@@ -118,7 +118,7 @@
         daemon_reload: true
 
 - name: Remove the CPU thermal logger when it is not configured
-  when: not (developer_workstation_cpu_thermal_log | bool)
+  when: not (workstation_cpu_thermal_log | bool)
   block:
     - name: Look for a previously installed CPU thermal logger unit
       ansible.builtin.stat:

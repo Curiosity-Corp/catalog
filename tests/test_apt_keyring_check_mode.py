@@ -123,7 +123,7 @@ def test_real_apply_task_sequence_is_unchanged() -> None:
     download = by_name["Download vendor APT signing key for {{ apt_keyring_name }}"]
     assert download["ansible.builtin.get_url"] == {
         "url": "{{ apt_keyring_url }}",
-        "dest": "{{ apt_keyring_staging_dir }}/{{ apt_keyring_name }}.download",
+        "dest": "{{ workstation_apt_keyring_staging_dir }}/{{ apt_keyring_name }}.download",
         "mode": "0644",
         "force": True,
         "timeout": 30,
@@ -161,7 +161,7 @@ def test_check_mode_preview_on_a_clean_machine(tmp_path: Path) -> None:
           hosts: localhost
           gather_facts: false
           vars:
-            apt_keyring_staging_dir: {staging}
+            workstation_apt_keyring_staging_dir: {staging}
           handlers:
             - name: Update apt cache
               ansible.builtin.debug:

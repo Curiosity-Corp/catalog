@@ -68,16 +68,16 @@ def test_console_tuning_is_off_by_default_and_changes_nothing_else() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
     # Derived from the hardware profile; only a profile with a console_tuning
     # mapping opts in (deskmeet-b760), so the generic default stays off.
-    assert "console_tuning" in defaults["console_tuning_enabled"]
-    profiles = defaults["hardware_profiles"]
+    assert "console_tuning" in defaults["workstation_console_tuning_enabled"]
+    profiles = defaults["workstation_hardware_profiles"]
     assert [name for name, profile in profiles.items() if profile.get("console_tuning")] == ["deskmeet-b760"]
-    assert defaults["console_tuning_font"].count("get('font', '')") == 1
-    assert defaults["console_tuning_palette"] == {}
-    assert "'manage_console_setup', false" in defaults["console_tuning_manage_console_setup"]
-    assert defaults["console_tuning_extra_packages"] == []
+    assert defaults["workstation_console_tuning_font"].count("get('font', '')") == 1
+    assert defaults["workstation_console_tuning_palette"] == {}
+    assert "'manage_console_setup', false" in defaults["workstation_console_tuning_manage_console_setup"]
+    assert defaults["workstation_console_tuning_extra_packages"] == []
     # Existing T460 defaults are untouched.
-    assert defaults["t460_fbcon_horizontal_enabled"] is False
-    assert defaults["t460_console_diagnostics_enabled"] is True
+    assert defaults["workstation_t460_fbcon_horizontal_enabled"] is False
+    assert defaults["workstation_t460_console_diagnostics_enabled"] is True
 
 
 def test_main_includes_console_tuning_behind_the_opt_in() -> None:
@@ -89,7 +89,7 @@ def test_main_includes_console_tuning_behind_the_opt_in() -> None:
     )
     assert entry["tags"] == ["console", "display"]
     conditions = "\n".join(entry["when"])
-    assert "console_tuning_enabled | default(false)" in conditions
+    assert "workstation_console_tuning_enabled | default(false)" in conditions
     assert "workstation_profile in ['desktop', 'thin-client']" in conditions
     assert "ansible_system == 'Linux'" in conditions
     assert "ansible_virtualization_type" in conditions
@@ -122,7 +122,7 @@ def test_apt_packages_are_debian_scoped() -> None:
     apt = next(t for t in tasks if "ansible.builtin.apt" in t)
     assert "ansible_os_family == 'Debian'" in apt["when"]
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert {"kbd", "console-setup", "python3"} <= set(defaults["console_tuning_packages"])
+    assert {"kbd", "console-setup", "python3"} <= set(defaults["workstation_console_tuning_packages"])
 
 
 def test_unit_and_udev_rule_are_sane() -> None:
@@ -163,7 +163,7 @@ def test_unit_and_udev_rule_are_sane() -> None:
 def test_console_setup_integration_uses_font_and_save_only() -> None:
     text = TASK_FILE.read_text()
     assert "regexp: '^FONT='" in text
-    assert "when:\n    - console_tuning_manage_console_setup | bool" in text
+    assert "when:\n    - workstation_console_tuning_manage_console_setup | bool" in text
     handlers = (ROLE / "handlers/main.yml").read_text()
     assert "setupcon --save-only" in handlers
     assert "_console_tuning_console_setup.stat.exists" in handlers
@@ -185,9 +185,9 @@ def test_docs_changelog_and_readme_are_linked() -> None:
     assert "console tuning" in (ROOT / "CHANGELOG.md").read_text().lower()
     docs = (ROOT / "docs/console-tuning.md").read_text()
     for needle in (
-        "console_tuning_enabled",
-        "console_tuning_font",
-        "console_tuning_palette",
+        "workstation_console_tuning_enabled",
+        "workstation_console_tuning_font",
+        "workstation_console_tuning_palette",
         "curiosity-console-status",
         "video=",
         "echo detect",

@@ -44,7 +44,7 @@ GATE = re.compile(r"'(\w+)' in _workstation_capabilities_active")
 ALWAYS = {
     "Check for local workstation vars file",
     "Load local workstation vars",
-    "Derive dev_user_home when only dev_user was locally overridden",
+    "Derive workstation_dev_user_home when only workstation_dev_user was locally overridden",
     "Verify running as root",
     "Validate the managed user list",
     "Verify every managed user exists and has a home directory",

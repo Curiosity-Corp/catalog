@@ -86,7 +86,7 @@ def apply_role(venv: Path) -> tuple[int, str]:
                ANSIBLE_CONFIG=str(ROOT / "ansible.cfg"))
     result = run("apply science-venv.yml", [
         "ansible-playbook", "-i", "localhost,", str(PLAYBOOK),
-        "-e", f"@{EXAMPLE}", "-e", json.dumps({"science_python_venv": str(venv)}),
+        "-e", f"@{EXAMPLE}", "-e", json.dumps({"workstation_science_python_venv": str(venv)}),
     ], cwd=ROOT, env=env)
     recap = RECAP.search(result.stdout)
     if recap is None:
@@ -105,9 +105,9 @@ def main() -> int:
     except (OSError, yaml.YAMLError) as exc:
         print(f"cannot read {EXAMPLE}: {exc}", file=sys.stderr)
         return 1
-    packages = example.get("science_python_packages") if isinstance(example, dict) else None
+    packages = example.get("workstation_science_python_packages") if isinstance(example, dict) else None
     if not isinstance(packages, list) or not packages:
-        print(f"{EXAMPLE} has no science_python_packages list", file=sys.stderr)
+        print(f"{EXAMPLE} has no workstation_science_python_packages list", file=sys.stderr)
         return 1
     if shutil.which("uv") is None:
         print("uv is not on PATH; install it (pipx install uv, or pip install uv) and rerun", file=sys.stderr)

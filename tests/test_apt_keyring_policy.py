@@ -198,8 +198,8 @@ def test_keyring_destinations_and_sources_are_stable() -> None:
             v["apt_keyring_name"]: v.get("apt_keyring_fingerprint")
             for v in _includes(filename)
         }
-        assert pinned["nodesource"] == "{{ nodesource_key_fingerprint }}"
-        assert pinned["openziti"] == "{{ openziti_key_fingerprint }}"
+        assert pinned["nodesource"] == "{{ workstation_nodesource_key_fingerprint }}"
+        assert pinned["openziti"] == "{{ workstation_openziti_key_fingerprint }}"
     assert {
         v["apt_keyring_name"]: v.get("apt_keyring_fingerprint")
         for v in _includes("repos.yml")

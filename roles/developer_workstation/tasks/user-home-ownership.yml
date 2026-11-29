@@ -1,5 +1,5 @@
 ---
-# Included once per item of dev_users with loop_var dw_user (see main.yml).
+# Included once per item of workstation_dev_users with loop_var dw_user (see main.yml).
 - name: Ensure the managed user owns their home directory
   ansible.builtin.file:
     path: "{{ dw_user.home }}"

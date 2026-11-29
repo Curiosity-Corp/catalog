@@ -73,13 +73,13 @@ sources:
       - https://packages.microsoft.com/keys/microsoft.asc
       # Microsoft's 2025 key signs the Debian 13 channel (catalog#180).
       - https://packages.microsoft.com/keys/microsoft-2025.asc
-    declared_in: [roles/developer_workstation/defaults/main.yml (apt_vendor_repos.dotnet), roles/developer_workstation/tasks/repos-workspace.yml]
+    declared_in: [roles/developer_workstation/defaults/main.yml (workstation_apt_vendor_repos.dotnet), roles/developer_workstation/tasks/repos-workspace.yml]
     pinned: false
   - name: apt-microsoft-azure-cli
     kind: runtime-package-source
     source: apt-repository
     url: https://packages.microsoft.com/repos/azure-cli/
-    declared_in: [roles/developer_workstation/defaults/main.yml (apt_vendor_repos.azure_cli)]
+    declared_in: [roles/developer_workstation/defaults/main.yml (workstation_apt_vendor_repos.azure_cli)]
     pinned: false
   - name: apt-microsoft-vscode
     kind: runtime-package-source
@@ -101,7 +101,7 @@ sources:
       - https://repo.mongodb.org/apt/debian
       - "https://s3.amazonaws.com/repo.mongodb.org?list-type=2&prefix=apt/"
     keys: [https://pgp.mongodb.com/server-, https://www.mongodb.org/static/pgp/server-]
-    declared_in: [roles/developer_workstation/defaults/main.yml (apt_vendor_repos.mongodb), roles/developer_workstation/tasks/repos.yml]
+    declared_in: [roles/developer_workstation/defaults/main.yml (workstation_apt_vendor_repos.mongodb), roles/developer_workstation/tasks/repos.yml]
     pinned: false
   - name: apt-github-cli
     kind: runtime-package-source
@@ -157,18 +157,18 @@ sources:
     description: >-
       StreamStack's signed flat APT repository in its GitLab Generic Package
       Registry, read with a read-only deploy token; used only on a host that
-      sets streamstack_source apt.
+      sets workstation_streamstack_source apt.
     modules: [ansible.builtin.apt]
-    version_var: streamstack_apt_release
-    declared_in: [roles/developer_workstation/defaults/main.yml (streamstack_apt_repo_url), roles/developer_workstation/tasks/streamstack-apt.yml]
+    version_var: workstation_streamstack_apt_release
+    declared_in: [roles/developer_workstation/defaults/main.yml (workstation_streamstack_apt_repo_url), roles/developer_workstation/tasks/streamstack-apt.yml]
     note: >-
-      The repository URL is built from streamstack_apt_gitlab_host, which the
+      The repository URL is built from workstation_streamstack_apt_gitlab_host, which the
       inventory sets per host, so no URL prefix is declared. The signing key
       ships in the role (files/streamstack-apt-public.gpg, StreamStack's
       packaging/apt-public.asc dearmored, fingerprint
       F3AA4E82E815D695089DB4D2456BDF83CAB0C1E8 pinned by
       tests/test_streamstack_apt.py); the package is pinned to
-      streamstack_apt_release.
+      workstation_streamstack_apt_release.
     pinned: true
   - name: apt-mozilla
     kind: runtime-package-source
@@ -179,7 +179,7 @@ sources:
   - name: apt-authd-ppa
     kind: runtime-package-source
     source: apt-repository
-    url_var: authd_archive_repo_url
+    url_var: workstation_authd_archive_repo_url
     keys: ["https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x"]
     declared_in: [roles/developer_workstation/tasks/authd-repo.yml]
     pinned: false
@@ -189,9 +189,9 @@ sources:
     kind: runtime-package
     source: release-download
     type: library
-    url_var: streamstack_deepfilter_url
-    version_var: streamstack_deepfilter_release
-    sha256_var: streamstack_deepfilter_sha256
+    url_var: workstation_streamstack_deepfilter_url
+    version_var: workstation_streamstack_deepfilter_release
+    sha256_var: workstation_streamstack_deepfilter_sha256
     declared_in: [roles/developer_workstation/tasks/streamstack-low-latency.yml]
     pinned: true
   - name: openvino
@@ -199,9 +199,9 @@ sources:
     source: pypi
     type: library
     purl: pkg:pypi/openvino
-    url_var: streamstack_openvino_wheel_url
-    version_var: streamstack_openvino_release
-    sha256_var: streamstack_openvino_wheel_sha256
+    url_var: workstation_streamstack_openvino_wheel_url
+    version_var: workstation_streamstack_openvino_release
+    sha256_var: workstation_streamstack_openvino_wheel_sha256
     declared_in: [roles/developer_workstation/tasks/streamstack-framing.yml]
     pinned: true
   - name: openvino-telemetry
@@ -209,27 +209,27 @@ sources:
     source: pypi
     type: library
     purl: pkg:pypi/openvino-telemetry
-    url_var: streamstack_openvino_telemetry_wheel_url
-    version_var: streamstack_openvino_telemetry_release
-    sha256_var: streamstack_openvino_telemetry_wheel_sha256
+    url_var: workstation_streamstack_openvino_telemetry_wheel_url
+    version_var: workstation_streamstack_openvino_telemetry_release
+    sha256_var: workstation_streamstack_openvino_telemetry_wheel_sha256
     declared_in: [roles/developer_workstation/tasks/streamstack-framing.yml]
     pinned: true
   - name: yunet-face-model
     kind: runtime-package
     source: release-download
     type: machine-learning-model
-    url_var: streamstack_framing_model_url
-    sha256_var: streamstack_framing_model_sha256
+    url_var: workstation_streamstack_framing_model_url
+    sha256_var: workstation_streamstack_framing_model_sha256
     declared_in: [roles/developer_workstation/tasks/streamstack-framing.yml]
     pinned: true
   - name: notation
     kind: runtime-package
     source: release-download
     type: application
-    url_var: fleetd_notation_url
-    version_var: fleetd_notation_release
+    url_var: workstation_fleetd_notation_url
+    version_var: workstation_fleetd_notation_release
     declared_in: [roles/developer_workstation/tasks/fleetd.yml]
-    note: per-architecture SHA-256 in fleetd_notation_sha256
+    note: per-architecture SHA-256 in workstation_fleetd_notation_sha256
     pinned: true
   - name: aws-cli
     kind: runtime-package
@@ -416,15 +416,15 @@ sources:
     source: installer-script
     url: https://installers.privateinternetaccess.com/download/
     covers: [https://www.privateinternetaccess.com/download]
-    version_var: pia_installer_build
-    sha256_var: pia_installer_x86_64_sha256
+    version_var: workstation_pia_installer_build
+    sha256_var: workstation_pia_installer_x86_64_sha256
     declared_in: [roles/developer_workstation/tasks/hardware-drivers.yml]
     pinned: true
 
 # URLs in the roles that nothing is installed from, each with the reason.
 not_dependencies:
   - url: https://github.com/Curiosity-Corp/catalog.git
-    reason: this collection's own repository (ansible_pull_repo)
+    reason: this collection's own repository (workstation_ansible_pull_repo)
   - url: http://openbox.org/3.4/rc
     reason: XML namespace of the Openbox configuration
   - url: https://example.org
@@ -440,13 +440,13 @@ not_dependencies:
   - url: https://suite.example.org/catalog/v1/catalog.json
     reason: example value quoted in a configuration validation message (tasks/validate-config.yml, catalog#142)
   - url: https://watch.
-    reason: site media links built from media_folder_web_domain
+    reason: site media links built from workstation_media_folder_web_domain
   - url: https://request.
-    reason: site media links built from media_folder_web_domain
+    reason: site media links built from workstation_media_folder_web_domain
   - url: https://books.
-    reason: site media links built from media_folder_web_domain
+    reason: site media links built from workstation_media_folder_web_domain
   - url: https://music.
-    reason: site media links built from media_folder_web_domain
+    reason: site media links built from workstation_media_folder_web_domain
   - url: https://integrate.api.nvidia.com/v1
     reason: model API endpoint the Qwen CLI is configured for
   - url: https://login.microsoftonline.com/

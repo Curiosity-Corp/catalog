@@ -7,14 +7,14 @@
 #   ansible-playbook playbooks/site.yml -e @examples/python-research.yml --tags packages,python,science --check --diff
 #   ansible-playbook playbooks/site.yml -e @examples/python-research.yml --tags packages,python,science
 workstation_profile: workspace
-hardware_profile: generic
+workstation_hardware_profile: generic
 
 # Replaces the role's default list of 26 packages. Keep ipykernel: the
 # "Python 3 (Science)" notebook kernel and the jupyter and ipython links depend
 # on it. Packages come from PyPI at their latest version on every run; to hold
-# versions, point science_python_pip_extra_args at a constraints file instead
+# versions, point workstation_science_python_pip_extra_args at a constraints file instead
 # of pinning them here.
-science_python_packages:
+workstation_science_python_packages:
   - numpy
   - scipy
   - pandas
@@ -22,7 +22,7 @@ science_python_packages:
   - scikit-learn
   - ipykernel
   - ipywidgets
-science_python_upgrade_packages:
+workstation_science_python_upgrade_packages:
   - numpy
   - scipy
   - pandas
@@ -32,5 +32,5 @@ science_python_upgrade_packages:
   - ipywidgets
 
 # Optional: a lab mirror and/or a constraints file (one requirement per line).
-# science_python_pip_extra_args: "--index-url https://pypi.example.edu/simple --constraint /etc/lab/constraints.txt"
-science_python_pip_extra_args: ""
+# workstation_science_python_pip_extra_args: "--index-url https://pypi.example.edu/simple --constraint /etc/lab/constraints.txt"
+workstation_science_python_pip_extra_args: ""

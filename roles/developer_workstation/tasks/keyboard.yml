@@ -1,13 +1,13 @@
 ---
 # =============================================================================
-# Keyboard layout (variables: keyboard_layout, keyboard_model, keyboard_variant,
-# keyboard_options; gate: keyboard_manage)
+# Keyboard layout (variables: workstation_keyboard_layout, workstation_keyboard_model, workstation_keyboard_variant,
+# workstation_keyboard_options; gate: workstation_keyboard_manage)
 # =============================================================================
 # The fleet's physical keyboards are US layout, so the thin-client and
 # byod-kiosk profiles write US by default. Raspberry Pi OS and Ubuntu Server
 # default to GB (en-GB), producing the classic mismatch where @ produces " at
-# the login prompt. Set keyboard_layout (and the other keyboard_* variables) for
-# a different physical keyboard, or keyboard_manage: true to manage it on
+# the login prompt. Set workstation_keyboard_layout (and the other keyboard_* variables) for
+# a different physical keyboard, or workstation_keyboard_manage: true to manage it on
 # another profile. These tasks write /etc/default/keyboard, reconfigure
 # keyboard-configuration, and reload the console keymap. Works identically on
 # arm64 (Pi 4/5) and x86_64 (T460).

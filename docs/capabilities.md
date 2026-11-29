@@ -94,7 +94,7 @@ The host itself: systemd lingering and user policy, the time zone, keyboard layo
 
 Needs: nothing. Thin role: `workstation_system`.
 
-In `tasks/main.yml`: Enable systemd lingering for the configured users; Set the system time zone; keyboard layout enforcement (US unless keyboard_layout says otherwise); system locale management (opt-in); Enforce declarative user systemd policy; Retire declared system services and remove declared paths; Run declared user timers from pinned git checkouts; log rotation hardening; system tuning (swap, earlyoom, sysctl); Detect an existing chezmoi source for dev_user; user environment (system-level setup); /tmp hygiene (age-based cleanup and pressure relief); shell RC fallback; chezmoi dotfiles bootstrap; profile cleanup timer.
+In `tasks/main.yml`: Enable systemd lingering for the configured users; Set the system time zone; keyboard layout enforcement (US unless workstation_keyboard_layout says otherwise); system locale management (opt-in); Enforce declarative user systemd policy; Retire declared system services and remove declared paths; Run declared user timers from pinned git checkouts; log rotation hardening; system tuning (swap, earlyoom, sysctl); Detect an existing chezmoi source for workstation_dev_user; user environment (system-level setup); /tmp hygiene (age-based cleanup and pressure relief); shell RC fallback; chezmoi dotfiles bootstrap; profile cleanup timer.
 
 In the update transaction (`tasks/managed-updates.yml`): catalog-tools diagnostics; free/open-source maintenance stack; self-healing tasks.
 

@@ -6,7 +6,7 @@ does **not** start a notebook server or open a port.
 
 ## What the role provides
 
-- JupyterLab and IPython, installed with `pipx` for `dev_user`
+- JupyterLab and IPython, installed with `pipx` for `workstation_dev_user`
   (`~/.local/bin/jupyter-lab`), by the `python` tag on `desktop` and
   `workspace` profiles.
 - A scientific virtual environment, `/opt/science-venv`, and a system-wide

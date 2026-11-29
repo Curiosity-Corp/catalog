@@ -53,12 +53,12 @@ write_files:
     permissions: "0644"
     content: |
       ---
-      dev_user: researcher
-      dev_user_home: /home/researcher
+      workstation_dev_user: researcher
+      workstation_dev_user_home: /home/researcher
       workstation_profile: workspace
-      hardware_profile: generic
+      workstation_hardware_profile: generic
       workstation_update_ring: early
-      cloud_clis_enabled: false
+      workstation_cloud_clis_enabled: false
 
 runcmd:
   - [systemctl, enable, --now, chrony]

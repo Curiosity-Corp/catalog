@@ -2,7 +2,7 @@
 # =============================================================================
 # PIA tunnel for chosen apps: fail-closed network namespace (opt-in)
 # =============================================================================
-# pia_tunnel_apps (a hardware profile's `pia_tunnel_apps`; empty = off) lists
+# workstation_pia_tunnel_apps (a hardware profile's `pia_tunnel_apps`; empty = off) lists
 # apps that must reach the network ONLY through Private Internet Access. Each
 # runs inside the `pia` network namespace, which holds loopback and one
 # WireGuard interface and nothing else, so with the tunnel down the app has no
@@ -35,28 +35,28 @@
 - name: Validate the PIA tunnel settings
   ansible.builtin.assert:
     that:
-      - pia_tunnel_apps is sequence
-      - pia_tunnel_apps is not string
-      - pia_tunnel_apps | unique | list | length == pia_tunnel_apps | length
-      - pia_tunnel_apps | select('in', pia_tunnel_app_definitions) | list | length == pia_tunnel_apps | length
-      - pia_tunnel_netns is match('^[a-z][a-z0-9_-]{0,14}$')
-      - pia_tunnel_interface is match('^[a-z][a-z0-9_-]{0,14}$')
-      - pia_tunnel_region == 'auto' or pia_tunnel_region is match('^[a-z0-9_-]{1,64}$')
-      - pia_tunnel_login_file is match('^/[^ ]+$')
-      - pia_tunnel_mtu | int >= 1280
-      - pia_tunnel_mtu | int <= 1500
-      - pia_tunnel_keepalive | int >= 0
-      - pia_tunnel_max_handshake_age | int >= 60
-      - pia_tunnel_session_max_hours | int >= 0
-      - pia_tunnel_watchdog_interval is match('^[0-9]+(s|min|h)$')
-      - pia_tunnel_bind_interval is match('^([1-9]|1[0-4])min$')
-      - pia_tunnel_users is sequence
-      - pia_tunnel_users is not string
-      - pia_tunnel_users | length > 0
-      - pia_tunnel_users | select('match', '^[a-z_][a-z0-9_-]*$') | list | length == pia_tunnel_users | length
+      - workstation_pia_tunnel_apps is sequence
+      - workstation_pia_tunnel_apps is not string
+      - workstation_pia_tunnel_apps | unique | list | length == workstation_pia_tunnel_apps | length
+      - workstation_pia_tunnel_apps | select('in', workstation_pia_tunnel_app_definitions) | list | length == workstation_pia_tunnel_apps | length
+      - workstation_pia_tunnel_netns is match('^[a-z][a-z0-9_-]{0,14}$')
+      - workstation_pia_tunnel_interface is match('^[a-z][a-z0-9_-]{0,14}$')
+      - workstation_pia_tunnel_region == 'auto' or workstation_pia_tunnel_region is match('^[a-z0-9_-]{1,64}$')
+      - workstation_pia_tunnel_login_file is match('^/[^ ]+$')
+      - workstation_pia_tunnel_mtu | int >= 1280
+      - workstation_pia_tunnel_mtu | int <= 1500
+      - workstation_pia_tunnel_keepalive | int >= 0
+      - workstation_pia_tunnel_max_handshake_age | int >= 60
+      - workstation_pia_tunnel_session_max_hours | int >= 0
+      - workstation_pia_tunnel_watchdog_interval is match('^[0-9]+(s|min|h)$')
+      - workstation_pia_tunnel_bind_interval is match('^([1-9]|1[0-4])min$')
+      - workstation_pia_tunnel_users is sequence
+      - workstation_pia_tunnel_users is not string
+      - workstation_pia_tunnel_users | length > 0
+      - workstation_pia_tunnel_users | select('match', '^[a-z_][a-z0-9_-]*$') | list | length == workstation_pia_tunnel_users | length
     fail_msg: >-
-      pia_tunnel_apps must be a list of unique names that are keys of
-      pia_tunnel_app_definitions (got {{ pia_tunnel_apps }}), and the namespace
+      workstation_pia_tunnel_apps must be a list of unique names that are keys of
+      workstation_pia_tunnel_app_definitions (got {{ workstation_pia_tunnel_apps }}), and the namespace
       and interface names, region, login file path, mtu (1280-1500), handshake
       age (at least 60), session hours, watchdog interval (for example 1min),
       bind interval (1-14 minutes: PIA drops a port binding after 15) and user
@@ -65,10 +65,10 @@
 - name: Refuse the PIA desktop app split tunnel and the PIA namespace together
   ansible.builtin.assert:
     that:
-      - (pia_tunnel_apps | length == 0) or not ((hardware_profiles.get(hardware_profile, {})).get('pia_vpn', false) | bool)
+      - (workstation_pia_tunnel_apps | length == 0) or not ((workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('pia_vpn', false) | bool)
     fail_msg: >-
-      Hardware profile {{ hardware_profile }} sets pia_vpn: true (the PIA desktop
-      app split tunnel) and also lists pia_tunnel_apps. Use one mechanism per
+      Hardware profile {{ workstation_hardware_profile }} sets pia_vpn: true (the PIA desktop
+      app split tunnel) and also lists workstation_pia_tunnel_apps. Use one mechanism per
       host: the namespace (fail-closed by construction) or the desktop app.
 
 # -----------------------------------------------------------------------------
@@ -76,18 +76,18 @@
 # -----------------------------------------------------------------------------
 
 - name: Install the PIA tunnel
-  when: pia_tunnel_apps | length > 0
+  when: workstation_pia_tunnel_apps | length > 0
   vars:
     _pia_tunnel_routed_definitions: >-
-      {{ pia_tunnel_app_definitions | dict2items
-         | selectattr('key', 'in', pia_tunnel_apps) | map(attribute='value') | list }}
+      {{ workstation_pia_tunnel_app_definitions | dict2items
+         | selectattr('key', 'in', workstation_pia_tunnel_apps) | map(attribute='value') | list }}
     _pia_tunnel_routed_packages: >-
       {{ _pia_tunnel_routed_definitions | map(attribute='packages', default=[]) | flatten | unique | list }}
     _pia_tunnel_retired_units: >-
       {{ _pia_tunnel_routed_definitions | map(attribute='retire_user_units', default=[]) | flatten | unique | list }}
     _pia_tunnel_routed_policies: >-
-      {{ pia_tunnel_app_definitions | dict2items
-         | selectattr('key', 'in', pia_tunnel_apps)
+      {{ workstation_pia_tunnel_app_definitions | dict2items
+         | selectattr('key', 'in', workstation_pia_tunnel_apps)
          | map(attribute='value') | map(attribute='managed_policies', default=[])
          | flatten }}
   block:
@@ -188,7 +188,7 @@
       loop:
         - curiosity-pia-tunnel-bind.service
         - curiosity-pia-tunnel-bind.timer
-      when: pia_tunnel_port_forward | bool
+      when: workstation_pia_tunnel_port_forward | bool
       notify: Reload systemd
 
     - name: Create the managed policy directories of the routed apps
@@ -218,8 +218,8 @@
         path: "{{ item.path }}"
         state: absent
       loop: >-
-        {{ pia_tunnel_app_definitions | dict2items
-           | rejectattr('key', 'in', pia_tunnel_apps)
+        {{ workstation_pia_tunnel_app_definitions | dict2items
+           | rejectattr('key', 'in', workstation_pia_tunnel_apps)
            | map(attribute='value') | map(attribute='managed_policies', default=[])
            | flatten }}
       loop_control:
@@ -228,7 +228,7 @@
     - name: Route the app launch paths (diverted symlinks, entries, wrappers) through the launcher
       ansible.builtin.command:
         argv: >-
-          {{ ['/usr/local/bin/curiosity-pia-run', 'sync', '--homes'] + (dev_users | map(attribute='home') | list) }}
+          {{ ['/usr/local/bin/curiosity-pia-run', 'sync', '--homes'] + (workstation_dev_users | map(attribute='home') | list) }}
       register: _pia_tunnel_sync
       changed_when: "'changed:' in _pia_tunnel_sync.stdout"
       notify: Refresh the local desktop entry cache
@@ -237,7 +237,7 @@
       ansible.builtin.getent:
         database: passwd
         key: "{{ item.name }}"
-      loop: "{{ dev_users }}"
+      loop: "{{ workstation_dev_users }}"
       loop_control:
         label: "{{ item.name }}"
       register: _pia_tunnel_accounts
@@ -271,12 +271,12 @@
 
     - name: Check for the PIA login file
       ansible.builtin.stat:
-        path: "{{ pia_tunnel_login_file }}"
+        path: "{{ workstation_pia_tunnel_login_file }}"
       register: _pia_tunnel_login
 
     - name: Keep the PIA login file root-only
       ansible.builtin.file:
-        path: "{{ pia_tunnel_login_file }}"
+        path: "{{ workstation_pia_tunnel_login_file }}"
         owner: root
         group: root
         mode: "0600"
@@ -308,18 +308,18 @@
         state: started
         daemon_reload: true
       when:
-        - pia_tunnel_port_forward | bool
+        - workstation_pia_tunnel_port_forward | bool
         - _pia_tunnel_login.stat.exists
 
     - name: Look for bind units left from when port forwarding was on
       ansible.builtin.stat:
         path: /etc/systemd/system/curiosity-pia-tunnel-bind.timer
       register: _pia_tunnel_bind_timer
-      when: not (pia_tunnel_port_forward | bool)
+      when: not (workstation_pia_tunnel_port_forward | bool)
 
     - name: Stop and remove the bind units when port forwarding is off
       when:
-        - not (pia_tunnel_port_forward | bool)
+        - not (workstation_pia_tunnel_port_forward | bool)
         - _pia_tunnel_bind_timer.stat.exists
       block:
         - name: Stop and disable the PIA port-forwarding bind timer
@@ -340,8 +340,8 @@
     - name: Say what is missing when the PIA login is not provisioned
       ansible.builtin.debug:
         msg: >-
-          {{ pia_tunnel_login_file }} does not exist, so the PIA tunnel is not
-          started and {{ pia_tunnel_apps | join(', ') }} will not launch (no
+          {{ workstation_pia_tunnel_login_file }} does not exist, so the PIA tunnel is not
+          started and {{ workstation_pia_tunnel_apps | join(', ') }} will not launch (no
           tunnel, no network, by design). Provision it from Bitwarden as
           described in docs/pia-tunnel.md; the next pull starts the tunnel.
       when: not _pia_tunnel_login.stat.exists
@@ -351,7 +351,7 @@
 # -----------------------------------------------------------------------------
 
 - name: Remove the PIA tunnel when no app is routed through it
-  when: pia_tunnel_apps | length == 0
+  when: workstation_pia_tunnel_apps | length == 0
   block:
     - name: Look for a previously installed PIA launcher
       ansible.builtin.stat:
@@ -376,7 +376,7 @@
     - name: Restore the launch paths (diversions, entries, wrappers) of the routed apps
       ansible.builtin.command:
         argv: >-
-          {{ ['/usr/local/bin/curiosity-pia-run', 'sync', '--remove-all', '--homes'] + (dev_users | map(attribute='home') | list) }}
+          {{ ['/usr/local/bin/curiosity-pia-run', 'sync', '--remove-all', '--homes'] + (workstation_dev_users | map(attribute='home') | list) }}
       register: _pia_tunnel_unsync
       changed_when: "'changed:' in _pia_tunnel_unsync.stdout"
       notify: Refresh the local desktop entry cache
@@ -418,5 +418,5 @@
           '/usr/share/curiosity/pia-tunnel/ca.rsa.4096.crt',
           '/usr/local/sbin/curiosity-pia-tunnel',
           '/usr/local/bin/curiosity-pia-run',
-        ] + (pia_tunnel_app_definitions.values() | map(attribute='managed_policies', default=[]) | flatten | map(attribute='path') | list) }}
+        ] + (workstation_pia_tunnel_app_definitions.values() | map(attribute='managed_policies', default=[]) | flatten | map(attribute='path') | list) }}
       notify: Reload systemd

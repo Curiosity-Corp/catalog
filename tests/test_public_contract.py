@@ -41,17 +41,17 @@ def test_collection_metadata_is_publishable() -> None:
 
 def test_defaults_are_safe_for_unrelated_machines() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["coder_cli_enabled"] is False
-    assert defaults["cloud_clis_enabled"] is True
-    assert defaults["keycloak_sso_enabled"] is False
-    assert defaults["ziti_enabled"] is False
-    assert defaults["sunshine_enabled"] is False
-    assert defaults["profile_cleanup_enabled"] is False
-    assert defaults["fleetd_enabled"] is False
-    assert defaults["ziti_etc_hosts_pins"] == []
-    assert defaults["ziti_intercept_domains"] == []
-    assert defaults["custom_ca_certificates"] == []
-    assert defaults["sunshine_default_pass"] == ""
+    assert defaults["workstation_coder_cli_enabled"] is False
+    assert defaults["workstation_cloud_clis_enabled"] is True
+    assert defaults["workstation_keycloak_sso_enabled"] is False
+    assert defaults["workstation_ziti_enabled"] is False
+    assert defaults["workstation_sunshine_enabled"] is False
+    assert defaults["workstation_profile_cleanup_enabled"] is False
+    assert defaults["workstation_fleetd_enabled"] is False
+    assert defaults["workstation_ziti_etc_hosts_pins"] == []
+    assert defaults["workstation_ziti_intercept_domains"] == []
+    assert defaults["workstation_custom_ca_certificates"] == []
+    assert defaults["workstation_sunshine_default_pass"] == ""
 
 
 def test_private_material_is_not_in_the_public_surface() -> None:

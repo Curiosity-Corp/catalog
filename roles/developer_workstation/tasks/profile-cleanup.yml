@@ -3,7 +3,7 @@
 # Stale Profile Cleanup (Shared PC mode equivalent)
 # =============================================================================
 # Removes home directories for Entra ID users (user@domain format) who
-# haven't logged in for profile_cleanup_days. Runs weekly via systemd timer.
+# haven't logged in for workstation_profile_cleanup_days. Runs weekly via systemd timer.
 # Local users (no @ in name) are never touched.
 # =============================================================================
 
@@ -15,10 +15,10 @@
     mode: "0755"
     content: |
       #!/bin/bash
-      # Cleanup home directories for Entra ID users inactive > {{ profile_cleanup_days }} days
+      # Cleanup home directories for Entra ID users inactive > {{ workstation_profile_cleanup_days }} days
       set -euo pipefail
 
-      MAX_DAYS="{{ profile_cleanup_days }}"
+      MAX_DAYS="{{ workstation_profile_cleanup_days }}"
       NOW=$(date +%s)
       CUTOFF=$((NOW - MAX_DAYS * 86400))
 

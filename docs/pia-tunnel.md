@@ -7,7 +7,7 @@ PIA's desktop app split tunnel. Everything not listed (Chrome, Ziti, the system,
 StreamStack and the rest) keeps the normal network.
 
 Applied by `tasks/pia-tunnel.yml` on any desktop host whose hardware profile sets
-`pia_tunnel_apps` to a non-empty list. `deskmeet-b760` lists `brave-browser` and
+`workstation_pia_tunnel_apps` to a non-empty list. `deskmeet-b760` lists `brave-browser` and
 `qbittorrent` (catalog#147).
 
 ## How it works
@@ -31,10 +31,10 @@ Applied by `tasks/pia-tunnel.yml` on any desktop host whose hardware profile set
   bind-mounted over the host's by `ip netns exec`).
 * `curiosity-pia-tunnel.service` (root, oneshot, `RemainAfterExit`) registers
   with PIA and builds the tunnel at boot. `curiosity-pia-tunnel-watchdog.timer`
-  checks every `pia_tunnel_watchdog_interval` (default 1 min); when the
-  last WireGuard handshake is older than `pia_tunnel_max_handshake_age` (default
+  checks every `workstation_pia_tunnel_watchdog_interval` (default 1 min); when the
+  last WireGuard handshake is older than `workstation_pia_tunnel_max_handshake_age` (default
   240 s), the interface is gone, or the session is older than
-  `pia_tunnel_session_max_hours` (default 0 = never), it rebuilds the tunnel. A
+  `workstation_pia_tunnel_session_max_hours` (default 0 = never), it rebuilds the tunnel. A
   rebuild registers the new key first and replaces the old tunnel only after
   that works, so a PIA API outage never removes a working tunnel.
 * `curiosity-pia-run APP` (`/usr/local/bin`) starts an app inside the namespace.
@@ -89,7 +89,7 @@ Applied by `tasks/pia-tunnel.yml` on any desktop host whose hardware profile set
 ## Port forwarding (qBittorrent)
 
 An app definition with a `port_forward` entry takes PIA's forwarded port as its
-listen port. `qbittorrent` has one, so `pia_tunnel_port_forward` is on for
+listen port. `qbittorrent` has one, so `workstation_pia_tunnel_port_forward` is on for
 `deskmeet-b760` (it defaults to on exactly when a routed app takes the port).
 
 * **API.** PIA's `getSignature` and `bindPort` (port 19999 on the server's
@@ -105,9 +105,9 @@ listen port. `qbittorrent` has one, so `pia_tunnel_port_forward` is on for
   replaced.
 * **Region.** A forwarded port belongs to one server, and PIA offers it only in
   some regions (none in the US). With port forwarding on, the tunnel therefore
-  connects only to such regions, and with `pia_tunnel_region: auto` it keeps the
+  connects only to such regions, and with `workstation_pia_tunnel_region: auto` it keeps the
   server it had (the lowest-latency one at first) for as long as that server
-  answers. An explicit `pia_tunnel_region` must be a port-forwarding region, or
+  answers. An explicit `workstation_pia_tunnel_region` must be a port-forwarding region, or
   `up` fails and says which ones are. **Everything in the namespace, Brave included,
   leaves through that region**, so its exit IP is no longer in the US.
   Not every server PIA hands out in such a region runs the port API: on
@@ -117,7 +117,7 @@ listen port. `qbittorrent` has one, so `pia_tunnel_port_forward` is on for
   (`/run/curiosity-pia-tunnel/pf-unreachable.json`) and builds the tunnel again
   on another one, up to four servers; `bind` does the same when a server stops
   answering later. The last attempt's tunnel stays up even without a port.
-* **Renewal.** `curiosity-pia-tunnel-bind.timer` (every `pia_tunnel_bind_interval`,
+* **Renewal.** `curiosity-pia-tunnel-bind.timer` (every `workstation_pia_tunnel_bind_interval`,
   default 10 min, at most 14) runs `curiosity-pia-tunnel bind`, which re-binds the
   stored grant (or gets a new one when PIA refuses it), and then
   `curiosity-pia-run port-sync`. `up` does the same right after it builds a tunnel.
@@ -157,17 +157,17 @@ listen port. `qbittorrent` has one, so `pia_tunnel_port_forward` is on for
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `pia_tunnel_apps` | profile key `pia_tunnel_apps`, else `[]` | Apps routed through PIA (keys of `pia_tunnel_app_definitions`). Empty removes the feature. |
-| `pia_tunnel_region` | `auto` | `auto` picks the lowest-latency real region (virtual geo regions are skipped); or a PIA region id such as `us_chicago`. Without port forwarding `auto` can choose another region after a rebuild, so the exit IP changes; set a region for a stable exit. With port forwarding only port-forwarding regions qualify and `auto` keeps its server. |
-| `pia_tunnel_port_forward` | on when a routed app has `port_forward` | Get and keep a forwarded port (see "Port forwarding"). |
-| `pia_tunnel_bind_interval` | `10min` | Re-bind period, 1 to 14 minutes. |
-| `pia_tunnel_login_file` | `pia_login_file`, else `/etc/curiosity/pia-tunnel/login` | Root-only login file (see below). |
-| `pia_tunnel_netns`, `pia_tunnel_interface` | `pia`, `wgpia` | Names. |
-| `pia_tunnel_mtu`, `pia_tunnel_keepalive` | 1420, 25 | WireGuard settings. |
-| `pia_tunnel_max_handshake_age` | 240 | Seconds without a handshake before the tunnel counts as dead. |
-| `pia_tunnel_session_max_hours` | 0 | Rebuild at this age (0 = never). |
-| `pia_tunnel_watchdog_interval` | `1min` | Watchdog period. |
-| `pia_tunnel_users` | `dev_users` names | Users the sudoers rule covers. |
+| `workstation_pia_tunnel_apps` | profile key `pia_tunnel_apps`, else `[]` | Apps routed through PIA (keys of `workstation_pia_tunnel_app_definitions`). Empty removes the feature. |
+| `workstation_pia_tunnel_region` | `auto` | `auto` picks the lowest-latency real region (virtual geo regions are skipped); or a PIA region id such as `us_chicago`. Without port forwarding `auto` can choose another region after a rebuild, so the exit IP changes; set a region for a stable exit. With port forwarding only port-forwarding regions qualify and `auto` keeps its server. |
+| `workstation_pia_tunnel_port_forward` | on when a routed app has `port_forward` | Get and keep a forwarded port (see "Port forwarding"). |
+| `workstation_pia_tunnel_bind_interval` | `10min` | Re-bind period, 1 to 14 minutes. |
+| `workstation_pia_tunnel_login_file` | `workstation_pia_login_file`, else `/etc/curiosity/pia-tunnel/login` | Root-only login file (see below). |
+| `workstation_pia_tunnel_netns`, `workstation_pia_tunnel_interface` | `pia`, `wgpia` | Names. |
+| `workstation_pia_tunnel_mtu`, `workstation_pia_tunnel_keepalive` | 1420, 25 | WireGuard settings. |
+| `workstation_pia_tunnel_max_handshake_age` | 240 | Seconds without a handshake before the tunnel counts as dead. |
+| `workstation_pia_tunnel_session_max_hours` | 0 | Rebuild at this age (0 = never). |
+| `workstation_pia_tunnel_watchdog_interval` | `1min` | Watchdog period. |
+| `workstation_pia_tunnel_users` | `workstation_dev_users` names | Users the sudoers rule covers. |
 
 The feature is mutually exclusive with `pia_vpn` (the PIA desktop app split
 tunnel, see `docs/pia-vpn-and-wifi.md`); the role asserts that.
@@ -192,7 +192,7 @@ design). The next ansible-pull starts the tunnel.
 
 ## Add an app
 
-1. Make sure `pia_tunnel_app_definitions` (`defaults/main.yml`) has an entry
+1. Make sure `workstation_pia_tunnel_app_definitions` (`defaults/main.yml`) has an entry
    for it. Brave is the template:
    `command` (the real binary, as a list), `guard_exe` (the executable the
    stray-process guard looks for), `desktop_ids`, `desktop_commands` (every
@@ -209,7 +209,7 @@ design). The next ansible-pull starts the tunnel.
 2. Add its name to the host's hardware profile:
 
    ```yaml
-   hardware_profiles:
+   workstation_hardware_profiles:
      deskmeet-b760:
        pia_tunnel_apps: [brave-browser, thunderbird]
    ```

@@ -2,8 +2,8 @@
 # =============================================================================
 # StreamStack low-latency tuning and current media drivers
 # =============================================================================
-# Included from main.yml for StreamStack hosts (streamstack_enabled) while
-# streamstack_low_latency is true. Everything is detected or matched by
+# Included from main.yml for StreamStack hosts (workstation_streamstack_enabled) while
+# workstation_streamstack_low_latency is true. Everything is detected or matched by
 # hardware id, so a host without a given device (a Scarlett 2i2 instead of the
 # Wave XLR, no Intel GPU) gets only the rules that apply to it, and a missing
 # device is never an error. Nothing here restarts PipeWire, reloads a module or
@@ -15,24 +15,24 @@
 - name: Validate the StreamStack low-latency settings
   ansible.builtin.assert:
     that:
-      - streamstack_audio_rate | int in [44100, 48000, 96000]
-      - streamstack_audio_min_quantum | int >= 32
-      - streamstack_audio_min_quantum | int <= streamstack_audio_quantum | int
-      - streamstack_audio_quantum | int <= streamstack_audio_max_quantum | int
-      - streamstack_audio_max_quantum | int <= 8192
-      - streamstack_audio_period_size | int >= 32
-      - streamstack_audio_headroom | int >= 0
-      - streamstack_realtime_rtprio | int >= 1
-      - streamstack_realtime_rtprio | int <= 99
-      - streamstack_audio_node_patterns | reject('match', '^[]A-Za-z0-9_.()|*+?^$[-]+$') | list | length == 0
-      - streamstack_audio_owner_users is iterable
-      - streamstack_seat_guest_dropin is match('^[A-Za-z0-9_.-]+[.]conf$')
-      - streamstack_seat_marker_dir is match('^/etc/[A-Za-z0-9_./-]+$')
-      - "'..' not in streamstack_seat_marker_dir"
-      - streamstack_realtime_group is match('^[a-z_][a-z0-9_-]*$')
-      - streamstack_usb_no_autosuspend_ids | select('match', '^[0-9a-f]{4}:([0-9a-f]{4}|[*])$') | list | length == streamstack_usb_no_autosuspend_ids | length
-      - streamstack_media_package_state in ['latest', 'present']
-      - streamstack_kernel_args | select('match', '^[A-Za-z0-9_.=,:@/-]+$') | list | length == streamstack_kernel_args | length
+      - workstation_streamstack_audio_rate | int in [44100, 48000, 96000]
+      - workstation_streamstack_audio_min_quantum | int >= 32
+      - workstation_streamstack_audio_min_quantum | int <= workstation_streamstack_audio_quantum | int
+      - workstation_streamstack_audio_quantum | int <= workstation_streamstack_audio_max_quantum | int
+      - workstation_streamstack_audio_max_quantum | int <= 8192
+      - workstation_streamstack_audio_period_size | int >= 32
+      - workstation_streamstack_audio_headroom | int >= 0
+      - workstation_streamstack_realtime_rtprio | int >= 1
+      - workstation_streamstack_realtime_rtprio | int <= 99
+      - workstation_streamstack_audio_node_patterns | reject('match', '^[]A-Za-z0-9_.()|*+?^$[-]+$') | list | length == 0
+      - workstation_streamstack_audio_owner_users is iterable
+      - workstation_streamstack_seat_guest_dropin is match('^[A-Za-z0-9_.-]+[.]conf$')
+      - workstation_streamstack_seat_marker_dir is match('^/etc/[A-Za-z0-9_./-]+$')
+      - "'..' not in workstation_streamstack_seat_marker_dir"
+      - workstation_streamstack_realtime_group is match('^[a-z_][a-z0-9_-]*$')
+      - workstation_streamstack_usb_no_autosuspend_ids | select('match', '^[0-9a-f]{4}:([0-9a-f]{4}|[*])$') | list | length == workstation_streamstack_usb_no_autosuspend_ids | length
+      - workstation_streamstack_media_package_state in ['latest', 'present']
+      - workstation_streamstack_kernel_args | select('match', '^[A-Za-z0-9_.=,:@/-]+$') | list | length == workstation_streamstack_kernel_args | length
     fail_msg: >-
       Invalid StreamStack low-latency setting: quantums must satisfy
       32 <= min <= default <= max <= 8192, USB ids are lowercase
@@ -64,11 +64,11 @@
       # Managed by the curiosity workstation role (streamstack-low-latency task group).
       # Overridable per host with streamstack_audio_* or a later-sorting drop-in.
       context.properties = {
-          default.clock.rate          = {{ streamstack_audio_rate | int }}
-          default.clock.allowed-rates = [ {{ streamstack_audio_rate | int }} ]
-          default.clock.quantum       = {{ streamstack_audio_quantum | int }}
-          default.clock.min-quantum   = {{ streamstack_audio_min_quantum | int }}
-          default.clock.max-quantum   = {{ streamstack_audio_max_quantum | int }}
+          default.clock.rate          = {{ workstation_streamstack_audio_rate | int }}
+          default.clock.allowed-rates = [ {{ workstation_streamstack_audio_rate | int }} ]
+          default.clock.quantum       = {{ workstation_streamstack_audio_quantum | int }}
+          default.clock.min-quantum   = {{ workstation_streamstack_audio_min_quantum | int }}
+          default.clock.max-quantum   = {{ workstation_streamstack_audio_max_quantum | int }}
       }
 
 - name: Match the PulseAudio clients (browsers, Teams, Zoom) to the graph clock
@@ -80,9 +80,9 @@
     content: |
       # Managed by the curiosity workstation role (streamstack-low-latency task group).
       pulse.properties = {
-          pulse.min.req     = {{ streamstack_audio_min_quantum | int }}/{{ streamstack_audio_rate | int }}
-          pulse.default.req = {{ streamstack_audio_quantum | int }}/{{ streamstack_audio_rate | int }}
-          pulse.min.quantum = {{ streamstack_audio_min_quantum | int }}/{{ streamstack_audio_rate | int }}
+          pulse.min.req     = {{ workstation_streamstack_audio_min_quantum | int }}/{{ workstation_streamstack_audio_rate | int }}
+          pulse.default.req = {{ workstation_streamstack_audio_quantum | int }}/{{ workstation_streamstack_audio_rate | int }}
+          pulse.min.quantum = {{ workstation_streamstack_audio_min_quantum | int }}/{{ workstation_streamstack_audio_rate | int }}
       }
 
 - name: Pin the audio interface ALSA period and keep it awake
@@ -95,7 +95,7 @@
       # Managed by the curiosity workstation role (streamstack-low-latency task group).
       # Matches by node name, so it is inert on a host without these interfaces.
       monitor.alsa.rules = [
-      {% for pattern in streamstack_audio_node_patterns %}
+      {% for pattern in workstation_streamstack_audio_node_patterns %}
         {
           matches = [
             { node.name = "~{{ pattern }}" }
@@ -104,8 +104,8 @@
             update-props = {
               session.suspend-timeout-seconds = 0
               node.pause-on-idle = false
-              api.alsa.period-size = {{ streamstack_audio_period_size | int }}
-              api.alsa.headroom = {{ streamstack_audio_headroom | int }}
+              api.alsa.period-size = {{ workstation_streamstack_audio_period_size | int }}
+              api.alsa.headroom = {{ workstation_streamstack_audio_headroom | int }}
             }
           }
         }
@@ -127,9 +127,9 @@
     mode: "0644"
     content: |
       # Managed by the curiosity workstation role (streamstack-low-latency task group).
-      @{{ streamstack_realtime_group }}   -   rtprio    {{ streamstack_realtime_rtprio | int }}
-      @{{ streamstack_realtime_group }}   -   memlock   unlimited
-      @{{ streamstack_realtime_group }}   -   nice      -19
+      @{{ workstation_streamstack_realtime_group }}   -   rtprio    {{ workstation_streamstack_realtime_rtprio | int }}
+      @{{ workstation_streamstack_realtime_group }}   -   memlock   unlimited
+      @{{ workstation_streamstack_realtime_group }}   -   nice      -19
 
 # `user: groups=... append=true` creates a user that does not exist, so only
 # accounts that are already on the host are touched.
@@ -138,7 +138,7 @@
     database: passwd
     key: "{{ item.name }}"
     fail_key: false
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     label: "{{ item.name }}"
   register: _streamstack_rt_users
@@ -146,7 +146,7 @@
 - name: Put the managed users in the realtime group
   ansible.builtin.user:
     name: "{{ item.item.name }}"
-    groups: "{{ streamstack_realtime_group }}"
+    groups: "{{ workstation_streamstack_realtime_group }}"
     append: true
   loop: "{{ _streamstack_rt_users.results }}"
   loop_control:
@@ -166,7 +166,7 @@
 # /etc/streamstack/seat-guarded.d lets `streamstack doctor` see the policy
 # although it cannot read the other user's home. Applies at that user's next
 # WirePlumber start; nothing is restarted here (a restart drops that user's
-# streams, and a call may be running). See streamstack_audio_exclusive.
+# streams, and a call may be running). See workstation_streamstack_audio_exclusive.
 
 - name: Decide which users must not manage the studio audio cards
   ansible.builtin.set_fact:
@@ -182,8 +182,8 @@
 - name: Choose the accounts that get the studio audio exclusion
   ansible.builtin.set_fact:
     _streamstack_audio_excluded: >-
-      {{ (_streamstack_audio_present | difference(streamstack_audio_owner_users))
-         if (streamstack_audio_exclusive | bool and _streamstack_audio_present | intersect(streamstack_audio_owner_users) | length > 0)
+      {{ (_streamstack_audio_present | difference(workstation_streamstack_audio_owner_users))
+         if (workstation_streamstack_audio_exclusive | bool and _streamstack_audio_present | intersect(workstation_streamstack_audio_owner_users) | length > 0)
          else [] }}
 
 - name: Ensure the excluded users' WirePlumber drop-in directory exists
@@ -200,11 +200,11 @@
 
 - name: Keep the studio hardware out of the other users' WirePlumber
   ansible.builtin.copy:
-    dest: "{{ item.ansible_facts.getent_passwd[item.item.name][4] }}/.config/wireplumber/wireplumber.conf.d/{{ streamstack_seat_guest_dropin }}"
+    dest: "{{ item.ansible_facts.getent_passwd[item.item.name][4] }}/.config/wireplumber/wireplumber.conf.d/{{ workstation_streamstack_seat_guest_dropin }}"
     owner: "{{ item.item.name }}"
     group: "{{ item.ansible_facts.getent_passwd[item.item.name][2] }}"
     mode: "0644"
-    content: "{{ streamstack_seat_guest_dropin_content }}"
+    content: "{{ workstation_streamstack_seat_guest_dropin_content }}"
   loop: "{{ _streamstack_rt_users.results }}"
   loop_control:
     label: "{{ item.item.name }}"
@@ -212,7 +212,7 @@
 
 - name: Ensure the seat policy marker directory exists
   ansible.builtin.file:
-    path: "{{ streamstack_seat_marker_dir }}"
+    path: "{{ workstation_streamstack_seat_marker_dir }}"
     state: directory
     owner: root
     group: root
@@ -223,7 +223,7 @@
 # marker (and its mtime, which the doctor compares with the WirePlumber start).
 - name: Record the seat policy for StreamStack's doctor
   ansible.builtin.copy:
-    dest: "{{ streamstack_seat_marker_dir }}/{{ item }}"
+    dest: "{{ workstation_streamstack_seat_marker_dir }}/{{ item }}"
     owner: root
     group: root
     mode: "0644"
@@ -232,8 +232,8 @@
       # {{ item }}'s WirePlumber has a drop-in that disables its ALSA and V4L2 device monitors
       # (StreamStack #127). `streamstack doctor` reads this file because it cannot read that home.
       user={{ item }}
-      dropin={{ streamstack_seat_guest_dropin }}
-      sha256={{ streamstack_seat_guest_dropin_content | hash('sha256') }}
+      dropin={{ workstation_streamstack_seat_guest_dropin }}
+      sha256={{ workstation_streamstack_seat_guest_dropin_content | hash('sha256') }}
   loop: "{{ _streamstack_audio_excluded }}"
 
 - name: Remove the retired per-card studio audio exclusion
@@ -247,7 +247,7 @@
 
 - name: Remove the seat policy from owners and when it is switched off
   ansible.builtin.file:
-    path: "{{ item.ansible_facts.getent_passwd[item.item.name][4] }}/.config/wireplumber/wireplumber.conf.d/{{ streamstack_seat_guest_dropin }}"
+    path: "{{ item.ansible_facts.getent_passwd[item.item.name][4] }}/.config/wireplumber/wireplumber.conf.d/{{ workstation_streamstack_seat_guest_dropin }}"
     state: absent
   loop: "{{ _streamstack_rt_users.results }}"
   loop_control:
@@ -258,7 +258,7 @@
 
 - name: Remove the seat policy marker of users that no longer have it
   ansible.builtin.file:
-    path: "{{ streamstack_seat_marker_dir }}/{{ item.item.name }}"
+    path: "{{ workstation_streamstack_seat_marker_dir }}/{{ item.item.name }}"
     state: absent
   loop: "{{ _streamstack_rt_users.results }}"
   loop_control:
@@ -276,7 +276,7 @@
 
 - name: Look for each user's Canon bridge unit
   ansible.builtin.stat:
-    path: "{{ item.ansible_facts.getent_passwd[item.item.name][4] }}/.config/systemd/user/{{ streamstack_canonctl_webcam_unit }}"
+    path: "{{ item.ansible_facts.getent_passwd[item.item.name][4] }}/.config/systemd/user/{{ workstation_streamstack_canonctl_webcam_unit }}"
   loop: "{{ _streamstack_rt_users.results }}"
   loop_control:
     label: "{{ item.item.name }}"
@@ -284,11 +284,11 @@
   register: _streamstack_canonctl_units
 
 - name: Make the Canon bridge unit resilient to boot races
-  when: streamstack_canonctl_webcam_resilience | bool
+  when: workstation_streamstack_canonctl_webcam_resilience | bool
   block:
     - name: Ensure the Canon bridge drop-in directory exists
       ansible.builtin.file:
-        path: "{{ item.item.ansible_facts.getent_passwd[item.item.item.name][4] }}/.config/systemd/user/{{ streamstack_canonctl_webcam_unit }}.d"
+        path: "{{ item.item.ansible_facts.getent_passwd[item.item.item.name][4] }}/.config/systemd/user/{{ workstation_streamstack_canonctl_webcam_unit }}.d"
         state: directory
         owner: "{{ item.item.item.name }}"
         group: "{{ item.item.ansible_facts.getent_passwd[item.item.item.name][2] }}"
@@ -299,7 +299,7 @@
 
     - name: Write the Canon bridge restart policy drop-in
       ansible.builtin.copy:
-        dest: "{{ item.item.ansible_facts.getent_passwd[item.item.item.name][4] }}/.config/systemd/user/{{ streamstack_canonctl_webcam_unit }}.d/10-curiosity-resilience.conf"
+        dest: "{{ item.item.ansible_facts.getent_passwd[item.item.item.name][4] }}/.config/systemd/user/{{ workstation_streamstack_canonctl_webcam_unit }}.d/10-curiosity-resilience.conf"
         owner: "{{ item.item.item.name }}"
         group: "{{ item.item.ansible_facts.getent_passwd[item.item.item.name][2] }}"
         mode: "0644"
@@ -329,7 +329,7 @@
       # Managed by the curiosity workstation role (streamstack-low-latency task group).
       # Audio interfaces and capture devices must never autosuspend: the wake-up
       # is an audible dropout or a frozen picture.
-      {% for usb_id in streamstack_usb_no_autosuspend_ids %}
+      {% for usb_id in workstation_streamstack_usb_no_autosuspend_ids %}
       ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="{{ usb_id.split(':')[0] }}"{% if usb_id.split(':')[1] != '*' %}, ATTR{idProduct}=="{{ usb_id.split(':')[1] }}"{% endif %}, TEST=="power/control", ATTR{power/control}="on"
       {% endfor %}
   register: _streamstack_usb_power
@@ -349,7 +349,7 @@
         [ -r "$dev/idVendor" ] && [ -w "$dev/power/control" ] || continue
         vendor="$(cat "$dev/idVendor")"
         product="$(cat "$dev/idProduct")"
-        for want in {{ streamstack_usb_no_autosuspend_ids | map('quote') | join(' ') }}; do
+        for want in {{ workstation_streamstack_usb_no_autosuspend_ids | map('quote') | join(' ') }}; do
           [ "${want%%:*}" = "$vendor" ] || continue
           [ "${want##*:}" = '*' ] || [ "${want##*:}" = "$product" ] || continue
           if [ "$(cat "$dev/power/control")" != on ]; then
@@ -376,9 +376,9 @@
 - name: Install the current Intel media stack
   ansible.builtin.apt:
     name: >-
-      {{ streamstack_intel_media_packages
-         + (['intel-media-va-driver-non-free'] if streamstack_intel_media_non_free | bool else ['intel-media-va-driver']) }}
-    state: "{{ streamstack_media_package_state }}"
+      {{ workstation_streamstack_intel_media_packages
+         + (['intel-media-va-driver-non-free'] if workstation_streamstack_intel_media_non_free | bool else ['intel-media-va-driver']) }}
+    state: "{{ workstation_streamstack_media_package_state }}"
   when: _streamstack_intel_gpu.rc == 0
 
 # --- Optional kernel arguments (opt-in; reversible by emptying the list) -----
@@ -390,7 +390,7 @@
 
 - name: Install the StreamStack kernel-argument drop-in
   when:
-    - streamstack_kernel_args | length > 0
+    - workstation_streamstack_kernel_args | length > 0
     - _streamstack_grub.stat.exists
   block:
     - name: Ensure the GRUB defaults drop-in directory exists
@@ -410,14 +410,14 @@
         content: |
           # Managed by the curiosity workstation role (streamstack-low-latency task group).
           # Appends to whatever earlier GRUB files set; never replaces GRUB_CMDLINE_LINUX_DEFAULT.
-          GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT:+$GRUB_CMDLINE_LINUX_DEFAULT }{{ streamstack_kernel_args | join(' ') }}"
+          GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT:+$GRUB_CMDLINE_LINUX_DEFAULT }{{ workstation_streamstack_kernel_args | join(' ') }}"
       register: _streamstack_grub_installed
 
 - name: Remove the StreamStack kernel-argument drop-in when no arguments are set
   ansible.builtin.file:
     path: /etc/default/grub.d/93-curiosity-streamstack.cfg
     state: absent
-  when: streamstack_kernel_args | length == 0
+  when: workstation_streamstack_kernel_args | length == 0
   register: _streamstack_grub_removed
 
 - name: Locate update-grub

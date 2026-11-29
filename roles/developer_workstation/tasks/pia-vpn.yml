@@ -5,7 +5,7 @@
 # Included from hardware-drivers.yml after the daemon is enabled. The daemon
 # persists these in /opt/piavpn/etc/settings.json; this file only converges the
 # keys below by comparing `piactl dump daemon-settings` first, so a converged
-# host reports no change. Credentials are never stored here (see pia_login_file).
+# host reports no change. Credentials are never stored here (see workstation_pia_login_file).
 #
 # Mode must be "include" for split-tunnel rules; "vpn" is rejected by piactl.
 # The PIA GUI autostart entry (~/.config/autostart/pia-client.desktop) and its
@@ -56,22 +56,22 @@
 
     - name: Check for the PIA login file
       ansible.builtin.stat:
-        path: "{{ pia_login_file }}"
+        path: "{{ workstation_pia_login_file }}"
       register: _pia_login_stat
-      when: pia_login_file | length > 0
+      when: workstation_pia_login_file | length > 0
 
     - name: Log in to PIA
       ansible.builtin.command:
         argv:
           - /opt/piavpn/bin/piactl
           - login
-          - "{{ pia_login_file }}"
+          - "{{ workstation_pia_login_file }}"
       register: _pia_login
       no_log: true
       changed_when: true
       failed_when: false
       when:
-        - pia_login_file | length > 0
+        - workstation_pia_login_file | length > 0
         - _pia_login_stat.stat.exists
         - _pia_account.content is not defined or not ((_pia_account.content | b64decode | from_json).loggedIn | default(false))
 
@@ -82,7 +82,7 @@
         that:
           - _pia_login is skipped or _pia_login.rc == 0
         fail_msg: >-
-          piactl login {{ pia_login_file }} failed (exit {{ _pia_login.rc | default('unknown') }}).
+          piactl login {{ workstation_pia_login_file }} failed (exit {{ _pia_login.rc | default('unknown') }}).
           Check the login file's format and the account, then run piactl login by hand.
         quiet: true
 
@@ -101,12 +101,12 @@
         _pia_desired:
           splitTunnelEnabled: true
           defaultRoute: false
-          splitTunnelDNS: "{{ pia_split_tunnel_dns | bool }}"
-          killswitch: "{{ pia_killswitch }}"
-          persistDaemon: "{{ pia_persist_daemon | bool }}"
+          splitTunnelDNS: "{{ workstation_pia_split_tunnel_dns | bool }}"
+          killswitch: "{{ workstation_pia_killswitch }}"
+          persistDaemon: "{{ workstation_pia_persist_daemon | bool }}"
           splitTunnelRules: >-
             {%- set rules = [] -%}
-            {%- for app in pia_split_tunnel_apps -%}
+            {%- for app in workstation_pia_split_tunnel_apps -%}
             {%- set _ = rules.append({'path': app, 'linkTarget': '', 'mode': 'include'}) -%}
             {%- endfor -%}
             {{ rules }}

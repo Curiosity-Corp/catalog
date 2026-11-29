@@ -2,12 +2,12 @@
 # =============================================================================
 # Minimal Desktop — Tint2 Panel Configuration
 # =============================================================================
-# Included once per item of dev_users with loop_var dw_user. The layout comes
-# from the item's optional tint2_layout, else minimal_desktop_tint2_layout.
+# Included once per item of workstation_dev_users with loop_var dw_user. The layout comes
+# from the item's optional tint2_layout, else workstation_minimal_desktop_tint2_layout.
 
 - name: Select the tint2 panel layout for this user
   ansible.builtin.set_fact:
-    _minimal_desktop_tint2_layout: "{{ dw_user.tint2_layout | default(minimal_desktop_tint2_layout) }}"
+    _minimal_desktop_tint2_layout: "{{ dw_user.tint2_layout | default(workstation_minimal_desktop_tint2_layout) }}"
 
 - name: Validate the tint2 panel layout
   ansible.builtin.assert:
@@ -15,7 +15,7 @@
       - _minimal_desktop_tint2_layout in ['bottom', 'top']
     fail_msg: >-
       Unknown tint2 layout '{{ _minimal_desktop_tint2_layout }}' for
-      {{ dw_user.name }}. Set minimal_desktop_tint2_layout or the dev_users
+      {{ dw_user.name }}. Set workstation_minimal_desktop_tint2_layout or the workstation_dev_users
       item's tint2_layout to one of: bottom, top.
 
 - name: Ensure tint2 config directory exists
@@ -33,7 +33,7 @@
     owner: "{{ dw_user.name }}"
     group: "{{ dw_user.name }}"
     mode: "0644"
-  when: minimal_desktop_display_scale | float <= 1
+  when: workstation_minimal_desktop_display_scale | float <= 1
 
 # At a display scale above 1 the layout's panel height and launcher icon size
 # are multiplied by the scale and rounded to the nearest whole pixel (halves
@@ -46,12 +46,12 @@
     _minimal_desktop_tint2_panel_height: >-
       {{ ((lookup('ansible.builtin.file', 'minimal-desktop/tint2/' ~ _minimal_desktop_tint2_layout ~ '.tint2rc')
       | regex_findall('(?m)^panel_size = 100% ([0-9]+)$') | first | int)
-      * (minimal_desktop_display_scale | float)) | round | int }}
+      * (workstation_minimal_desktop_display_scale | float)) | round | int }}
     _minimal_desktop_tint2_launcher_size: >-
       {{ ((lookup('ansible.builtin.file', 'minimal-desktop/tint2/' ~ _minimal_desktop_tint2_layout ~ '.tint2rc')
       | regex_findall('(?m)^launcher_icon_size = ([0-9]+)$') | first | default(0) | int)
-      * (minimal_desktop_display_scale | float)) | round | int }}
-  when: minimal_desktop_display_scale | float > 1
+      * (workstation_minimal_desktop_display_scale | float)) | round | int }}
+  when: workstation_minimal_desktop_display_scale | float > 1
 
 - name: Deploy the selected tint2 panel layout scaled for the display
   ansible.builtin.copy:
@@ -65,4 +65,4 @@
       {{ _minimal_desktop_tint2_source
       | regex_replace('(?m)^panel_size = 100% [0-9]+$', 'panel_size = 100% ' ~ _minimal_desktop_tint2_panel_height)
       | regex_replace('(?m)^launcher_icon_size = [0-9]+$', 'launcher_icon_size = ' ~ _minimal_desktop_tint2_launcher_size) }}
-  when: minimal_desktop_display_scale | float > 1
+  when: workstation_minimal_desktop_display_scale | float > 1

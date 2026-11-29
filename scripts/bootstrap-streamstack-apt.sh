@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Give a host the root-only apt credentials for the StreamStack apt repository
-# (catalog#183), before its inventory sets `streamstack_source: apt`.
+# (catalog#183), before its inventory sets `workstation_streamstack_source: apt`.
 #
 # Run on the host as an operator who is logged in to Azure (`az login`) and can
 # sudo:
@@ -8,12 +8,12 @@
 #   scripts/bootstrap-streamstack-apt.sh --host <gitlab host> --vault <key vault> \
 #       --secret <secret name> [--project-id <id>]
 #
-#   --host        the GitLab host serving the repository (streamstack_apt_gitlab_host)
+#   --host        the GitLab host serving the repository (workstation_streamstack_apt_gitlab_host)
 #   --vault       the Azure Key Vault holding the deploy token
 #   --secret      the Key Vault secret: a read-only GitLab deploy token
 #                 (read_package_registry on the StreamStack project), value
 #                 "<username>:<token>"
-#   --project-id  the StreamStack project id (streamstack_apt_project_id, default 2122)
+#   --project-id  the StreamStack project id (workstation_streamstack_apt_project_id, default 2122)
 #
 # It writes one apt auth.conf entry scoped to the project's Generic Package
 # Registry path to /etc/apt/auth.conf.d/streamstack.conf, root:root 0600,
@@ -104,4 +104,4 @@ sys.stdout.write(f"machine {machine} login {user} password {token}\n")
 
 sudo test -s "$auth_file" || die "$auth_file is empty"
 echo "Credentials written to $auth_file (root:root 0600)."
-echo "Next: set streamstack_source: apt and streamstack_apt_gitlab_host for this host; the next catalog run installs StreamStack from apt."
+echo "Next: set workstation_streamstack_source: apt and workstation_streamstack_apt_gitlab_host for this host; the next catalog run installs StreamStack from apt."

@@ -2,7 +2,7 @@
 # =============================================================================
 # Minimal Desktop — XDG autostart overrides
 # =============================================================================
-# Included once per item of dev_users with loop_var dw_user. Openbox runs
+# Included once per item of workstation_dev_users with loop_var dw_user. Openbox runs
 # openbox-xdg-autostart (python3-xdg) over /etc/xdg/autostart and
 # ~/.config/autostart. A same-named user entry with Hidden=true wins over the
 # system one, so the applets and lockers the Openbox autostart already handles
@@ -11,11 +11,11 @@
 - name: Validate the hidden XDG autostart ids
   ansible.builtin.assert:
     that:
-      - minimal_desktop_xdg_autostart_hidden is sequence
-      - minimal_desktop_xdg_autostart_hidden is not string
-      - minimal_desktop_xdg_autostart_hidden | map('string') | select('match', '^[A-Za-z0-9_.+-]+$') | list | length == minimal_desktop_xdg_autostart_hidden | length
+      - workstation_minimal_desktop_xdg_autostart_hidden is sequence
+      - workstation_minimal_desktop_xdg_autostart_hidden is not string
+      - workstation_minimal_desktop_xdg_autostart_hidden | map('string') | select('match', '^[A-Za-z0-9_.+-]+$') | list | length == workstation_minimal_desktop_xdg_autostart_hidden | length
     fail_msg: >-
-      minimal_desktop_xdg_autostart_hidden must list XDG autostart ids such as
+      workstation_minimal_desktop_xdg_autostart_hidden must list XDG autostart ids such as
       nm-applet (the .desktop file name without its extension).
 
 - name: Ensure the XDG autostart directory exists
@@ -38,4 +38,4 @@
       Type=Application
       Name={{ item }} (started by the Openbox autostart)
       Hidden=true
-  loop: "{{ minimal_desktop_xdg_autostart_hidden }}"
+  loop: "{{ workstation_minimal_desktop_xdg_autostart_hidden }}"

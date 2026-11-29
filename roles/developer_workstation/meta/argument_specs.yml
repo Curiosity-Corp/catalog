@@ -11,8 +11,8 @@
 #
 # Covered: every supported, experimental and private-hook variable of
 # docs/reference.md, including the ones whose default is a template (listed
-# last). authd_archive_distribution, fleetd_notation_url and
-# fleetd_package_file are left out: their defaults need host facts, which the
+# last). workstation_authd_archive_distribution, workstation_fleetd_notation_url and
+# workstation_fleetd_package_file are left out: their defaults need host facts, which the
 # check runs without (tests/test_argument_specs.py NOT_IN_SPEC). Most internal
 # variables are left out; the claude_native_* release settings are typed
 # because an operator mirroring the release may override them.
@@ -35,30 +35,30 @@ argument_specs:
       - The full variable reference, with defaults and safety impact, is docs/reference.md.
     author: Curiosity Research Corporation
     options:
-      dev_user: {type: str}
-      dev_user_home: {type: str}
-      dev_users: {type: list}
+      workstation_dev_user: {type: str}
+      workstation_dev_user_home: {type: str}
+      workstation_dev_users: {type: list}
       workstation_user_linger: {type: list}
-      earlyoom_mem_percent: {type: str}
-      earlyoom_swap_percent: {type: str}
-      earlyoom_report_interval: {type: int}
-      earlyoom_prefer_regex: {type: str}
-      earlyoom_avoid_regex: {type: str}
+      workstation_earlyoom_mem_percent: {type: str}
+      workstation_earlyoom_swap_percent: {type: str}
+      workstation_earlyoom_report_interval: {type: int}
+      workstation_earlyoom_prefer_regex: {type: str}
+      workstation_earlyoom_avoid_regex: {type: str}
       workstation_timezone: {type: str}
-      keyboard_layout: {type: str}
-      keyboard_model: {type: str}
-      keyboard_variant: {type: str}
-      keyboard_options: {type: str}
-      locale_manage: {type: bool}
-      locale_lang: {type: str}
-      locale_extra: {type: list}
+      workstation_keyboard_layout: {type: str}
+      workstation_keyboard_model: {type: str}
+      workstation_keyboard_variant: {type: str}
+      workstation_keyboard_options: {type: str}
+      workstation_locale_manage: {type: bool}
+      workstation_locale_lang: {type: str}
+      workstation_locale_extra: {type: list}
       # The reviewed list of decision record 0003; adding a name is a change
       # to the record, this spec and tests/test_accessibility_defaults.py.
-      accessibility_packages:
+      workstation_accessibility_packages:
         type: list
         elements: str
         choices: [orca, espeak-ng, brltty, onboard, xkbset]
-      developer_workstation_local_vars_file: {type: str}
+      workstation_local_vars_file: {type: str}
       workstation_user_systemd_masked_units: {type: list}
       workstation_system_masked_units: {type: list}
       workstation_removed_paths: {type: list}
@@ -71,54 +71,54 @@ argument_specs:
         type: list
         elements: str
         choices: ["packages", "system", "security", "updates", "developer", "science", "desktop", "hardware"]
-      preferred_editor: {type: str}
-      coder_cli_enabled: {type: bool}
-      cloud_clis_enabled: {type: bool}
-      thin_client_playwright_enabled: {type: bool}
-      missionctl_enabled: {type: bool}
-      missionctl_install_url: {type: str}
-      missionctl_install_sha256: {type: str}
-      missionctl_install_path: {type: str}
-      catalog_tools_enabled: {type: bool}
-      catalog_tools_install_url: {type: str}
-      catalog_tools_install_sha256: {type: str}
-      catalog_tools_install_path: {type: str}
-      catalog_tools_diagnostics_checks_path: {type: str}
-      catalog_tools_diagnostics_services: {type: list, elements: str}
-      catalog_tools_diagnostics_disk_paths: {type: list, elements: str}
-      catalog_tools_diagnostics_min_free_mib: {type: int}
-      catalog_tools_diagnostics_stale_after_days: {type: int}
-      catalog_tools_gpu_status_enabled: {type: bool}
-      catalog_tools_gpu_status_command_path: {type: str}
-      coder_deployment_url: {type: str}
-      github_api_token: {type: str, no_log: true}
-      latest_github_repositories: {type: dict}
-      latest_github_release_tag_prefixes: {type: dict}
-      bitwarden_desktop_enabled: {type: bool}
-      slack_desktop_enabled: {type: bool}
-      slack_desktop_snap_channel: {type: str}
-      slack_desktop_snap_id: {type: str}
+      workstation_preferred_editor: {type: str}
+      workstation_coder_cli_enabled: {type: bool}
+      workstation_cloud_clis_enabled: {type: bool}
+      workstation_thin_client_playwright_enabled: {type: bool}
+      workstation_missionctl_enabled: {type: bool}
+      workstation_missionctl_install_url: {type: str}
+      workstation_missionctl_install_sha256: {type: str}
+      workstation_missionctl_install_path: {type: str}
+      workstation_catalog_tools_enabled: {type: bool}
+      workstation_catalog_tools_install_url: {type: str}
+      workstation_catalog_tools_install_sha256: {type: str}
+      workstation_catalog_tools_install_path: {type: str}
+      workstation_catalog_tools_diagnostics_checks_path: {type: str}
+      workstation_catalog_tools_diagnostics_services: {type: list, elements: str}
+      workstation_catalog_tools_diagnostics_disk_paths: {type: list, elements: str}
+      workstation_catalog_tools_diagnostics_min_free_mib: {type: int}
+      workstation_catalog_tools_diagnostics_stale_after_days: {type: int}
+      workstation_catalog_tools_gpu_status_enabled: {type: bool}
+      workstation_catalog_tools_gpu_status_command_path: {type: str}
+      workstation_coder_deployment_url: {type: str}
+      workstation_github_api_token: {type: str, no_log: true}
+      workstation_latest_github_repositories: {type: dict}
+      workstation_latest_github_release_tag_prefixes: {type: dict}
+      workstation_bitwarden_desktop_enabled: {type: bool}
+      workstation_slack_desktop_enabled: {type: bool}
+      workstation_slack_desktop_snap_channel: {type: str}
+      workstation_slack_desktop_snap_id: {type: str}
       workstation_flatpak_flathub_remote: {type: str}
       workstation_flatpak_flathub_url: {type: str}
-      jellyfin_desktop_enabled: {type: bool}
-      jellyfin_desktop_flatpak_id: {type: str}
-      jellyfin_desktop_flatpak_ref: {type: str}
-      jellyfin_web_url: {type: str}
-      jellyfin_web_desktop_entry: {type: str}
-      media_folder_enabled: {type: bool}
-      media_folder_name: {type: str}
-      media_folder_web_domain: {type: str}
-      media_folder_web_entries: {type: list}
-      media_folder_desktop_dir: {type: str}
-      media_folder_flatpak_exports: {type: str}
-      media_folder_gnome_shell: {type: str}
-      media_folder_dconf_profile: {type: str}
-      media_folder_dconf_file: {type: str}
-      media_folder_check_helper: {type: str}
-      bitwarden_browser_extensions_enabled: {type: bool}
-      bitwarden_chromium_extension_targets: {type: list}
-      chromium_removed_extensions: {type: list}
-      latest_release_skip_disabled_sources: {type: bool}
+      workstation_jellyfin_desktop_enabled: {type: bool}
+      workstation_jellyfin_desktop_flatpak_id: {type: str}
+      workstation_jellyfin_desktop_flatpak_ref: {type: str}
+      workstation_jellyfin_web_url: {type: str}
+      workstation_jellyfin_web_desktop_entry: {type: str}
+      workstation_media_folder_enabled: {type: bool}
+      workstation_media_folder_name: {type: str}
+      workstation_media_folder_web_domain: {type: str}
+      workstation_media_folder_web_entries: {type: list}
+      workstation_media_folder_desktop_dir: {type: str}
+      workstation_media_folder_flatpak_exports: {type: str}
+      workstation_media_folder_gnome_shell: {type: str}
+      workstation_media_folder_dconf_profile: {type: str}
+      workstation_media_folder_dconf_file: {type: str}
+      workstation_media_folder_check_helper: {type: str}
+      workstation_bitwarden_browser_extensions_enabled: {type: bool}
+      workstation_bitwarden_chromium_extension_targets: {type: list}
+      workstation_chromium_removed_extensions: {type: list}
+      workstation_latest_release_skip_disabled_sources: {type: bool}
       workstation_update_ring: {type: str, choices: ["canary", "early", "general"]}
       workstation_update_ring_min_age_seconds: {type: dict}
       workstation_update_ring_randomized_delay_seconds: {type: dict}
@@ -130,457 +130,457 @@ argument_specs:
       workstation_update_healthcheck_enabled: {type: bool}
       workstation_update_sbom_enabled: {type: bool}
       workstation_update_managed_paths: {type: list}
-      catalog_integrity_mode: {type: str, choices: ["off", "warn", "enforce"]}
-      catalog_signing_key_fingerprint: {type: str}
-      science_python_venv: {type: str}
-      science_python_packages: {type: list}
-      science_python_upgrade_packages: {type: list}
-      science_python_pip_extra_args: {type: str}
-      pipx_repair_python: {type: str}
-      npm_global_executable: {type: str}
-      npm_global_packages: {type: list}
-      ai_assistant_packages: {type: list}
-      codex_standalone_enabled: {type: bool}
-      codex_standalone_release: {type: str}
-      claude_native_enabled: {type: bool}
-      claude_native_channel: {type: str}
-      claude_native_users: {type: list, elements: dict}
-      claude_native_release_base_url: {type: str}
-      claude_native_release_key_file: {type: str}
-      claude_native_release_key_fingerprint: {type: str}
-      claude_native_release_cache_dir: {type: str}
-      claude_native_platform_map: {type: dict}
-      m365_cli_packages: {type: list}
-      qwen_provider_enabled: {type: bool}
-      qwen_provider_secret_command: {type: str, no_log: true}
-      qwen_provider_base_url: {type: str}
-      qwen_provider_model: {type: str}
-      apt_upgrade_enabled: {type: bool}
-      nodesource_key_fingerprint: {type: str}
-      openziti_key_fingerprint: {type: str}
-      apt_fallback_release_by_distribution: {type: dict}
-      apt_vendor_repos: {type: dict}
-      apt_packages_not_in_distribution: {type: dict}
-      user_dotfiles_repo: {type: str}
-      chezmoi_user_name: {type: str}
-      chezmoi_user_email: {type: str}
-      chezmoi_editor: {type: str}
-      user_dotfiles_apply: {type: str, choices: ["force", "review"]}
-      user_dotfiles_review_argv: {type: list, elements: str}
-      ansible_pull_repo: {type: str}
-      ansible_pull_branch: {type: str}
-      ansible_pull_playbook: {type: str}
-      ansible_pull_dir: {type: str}
-      ansible_pull_extra_vars: {type: str}
-      ansible_pull_force_on_update_failure: {type: bool}
-      ansible_pull_credentials_file: {type: str}
-      ansible_pull_poll_enabled: {type: bool}
-      ansible_pull_poll_schedule: {type: str}
+      workstation_catalog_integrity_mode: {type: str, choices: ["off", "warn", "enforce"]}
+      workstation_catalog_signing_key_fingerprint: {type: str}
+      workstation_science_python_venv: {type: str}
+      workstation_science_python_packages: {type: list}
+      workstation_science_python_upgrade_packages: {type: list}
+      workstation_science_python_pip_extra_args: {type: str}
+      workstation_pipx_repair_python: {type: str}
+      workstation_npm_global_executable: {type: str}
+      workstation_npm_global_packages: {type: list}
+      workstation_ai_assistant_packages: {type: list}
+      workstation_codex_standalone_enabled: {type: bool}
+      workstation_codex_standalone_release: {type: str}
+      workstation_claude_native_enabled: {type: bool}
+      workstation_claude_native_channel: {type: str}
+      workstation_claude_native_users: {type: list, elements: dict}
+      workstation_claude_native_release_base_url: {type: str}
+      workstation_claude_native_release_key_file: {type: str}
+      workstation_claude_native_release_key_fingerprint: {type: str}
+      workstation_claude_native_release_cache_dir: {type: str}
+      workstation_claude_native_platform_map: {type: dict}
+      workstation_m365_cli_packages: {type: list}
+      workstation_qwen_provider_enabled: {type: bool}
+      workstation_qwen_provider_secret_command: {type: str, no_log: true}
+      workstation_qwen_provider_base_url: {type: str}
+      workstation_qwen_provider_model: {type: str}
+      workstation_apt_upgrade_enabled: {type: bool}
+      workstation_nodesource_key_fingerprint: {type: str}
+      workstation_openziti_key_fingerprint: {type: str}
+      workstation_apt_fallback_release_by_distribution: {type: dict}
+      workstation_apt_vendor_repos: {type: dict}
+      workstation_apt_packages_not_in_distribution: {type: dict}
+      workstation_user_dotfiles_repo: {type: str}
+      workstation_chezmoi_user_name: {type: str}
+      workstation_chezmoi_user_email: {type: str}
+      workstation_chezmoi_editor: {type: str}
+      workstation_user_dotfiles_apply: {type: str, choices: ["force", "review"]}
+      workstation_user_dotfiles_review_argv: {type: list, elements: str}
+      workstation_ansible_pull_repo: {type: str}
+      workstation_ansible_pull_branch: {type: str}
+      workstation_ansible_pull_playbook: {type: str}
+      workstation_ansible_pull_dir: {type: str}
+      workstation_ansible_pull_extra_vars: {type: str}
+      workstation_ansible_pull_force_on_update_failure: {type: bool}
+      workstation_ansible_pull_credentials_file: {type: str}
+      workstation_ansible_pull_poll_enabled: {type: bool}
+      workstation_ansible_pull_poll_schedule: {type: str}
       workstation_ansible_pull_memory_high: {type: str}
-      authd_archive_key_fingerprint: {type: str}
-      authd_archive_repo_url: {type: str}
+      workstation_authd_archive_key_fingerprint: {type: str}
+      workstation_authd_archive_repo_url: {type: str}
       workstation_logrotate_maxsize: {type: str}
       workstation_logrotate_rotate_count: {type: int}
       workstation_logrotate_ziti_maxsize: {type: str}
       workstation_rsyslog_ratelimit_interval: {type: int}
       workstation_rsyslog_ratelimit_burst: {type: int}
-      weechat_enabled: {type: bool}
-      weechat_teams_enabled: {type: bool}
-      weechat_teams_client_id: {type: str}
-      system_tuning_enabled: {type: bool}
-      swap_size_gb: {type: int}
-      zram_swap_enabled: {type: bool}
-      zram_swap_size_expression: {type: str}
-      zram_swap_algorithm: {type: str}
-      zram_swap_priority: {type: int}
-      browser_memory_cap_enabled: {type: bool}
-      browser_memory_cap_slice: {type: str}
-      browser_memory_cap_browsers: {type: list, elements: dict}
-      entra_id_enabled: {type: bool}
-      keycloak_sso_enabled: {type: bool}
-      keycloak_host: {type: str}
-      keycloak_realm: {type: str}
-      keycloak_desktop_client_id: {type: str}
-      keycloak_allowed_users: {type: str}
-      ziti_enabled: {type: bool}
-      ziti_service_name: {type: str}
-      ziti_manage_service: {type: bool}
-      ziti_oidc_provider: {type: str}
-      ziti_etc_hosts_pins: {type: list}
-      ziti_intercept_domains: {type: list}
-      ziti_pin_lifecycle_enabled: {type: bool}
-      ziti_pin_resolver: {type: str}
-      ziti_pin_wait: {type: int}
-      ziti_health_check_enabled: {type: bool}
-      ziti_health_check_interval: {type: str}
-      ziti_health_check_identities: {type: list}
-      ziti_health_check_probe_hosts: {type: list}
-      ziti_health_check_grace: {type: int}
-      ziti_health_check_min_interval: {type: int}
-      ziti_health_check_timeout: {type: int}
-      ziti_health_check_tunnel_bin: {type: str}
+      workstation_weechat_enabled: {type: bool}
+      workstation_weechat_teams_enabled: {type: bool}
+      workstation_weechat_teams_client_id: {type: str}
+      workstation_system_tuning_enabled: {type: bool}
+      workstation_swap_size_gb: {type: int}
+      workstation_zram_swap_enabled: {type: bool}
+      workstation_zram_swap_size_expression: {type: str}
+      workstation_zram_swap_algorithm: {type: str}
+      workstation_zram_swap_priority: {type: int}
+      workstation_browser_memory_cap_enabled: {type: bool}
+      workstation_browser_memory_cap_slice: {type: str}
+      workstation_browser_memory_cap_browsers: {type: list, elements: dict}
+      workstation_entra_id_enabled: {type: bool}
+      workstation_keycloak_sso_enabled: {type: bool}
+      workstation_keycloak_host: {type: str}
+      workstation_keycloak_realm: {type: str}
+      workstation_keycloak_desktop_client_id: {type: str}
+      workstation_keycloak_allowed_users: {type: str}
+      workstation_ziti_enabled: {type: bool}
+      workstation_ziti_service_name: {type: str}
+      workstation_ziti_manage_service: {type: bool}
+      workstation_ziti_oidc_provider: {type: str}
+      workstation_ziti_etc_hosts_pins: {type: list}
+      workstation_ziti_intercept_domains: {type: list}
+      workstation_ziti_pin_lifecycle_enabled: {type: bool}
+      workstation_ziti_pin_resolver: {type: str}
+      workstation_ziti_pin_wait: {type: int}
+      workstation_ziti_health_check_enabled: {type: bool}
+      workstation_ziti_health_check_interval: {type: str}
+      workstation_ziti_health_check_identities: {type: list}
+      workstation_ziti_health_check_probe_hosts: {type: list}
+      workstation_ziti_health_check_grace: {type: int}
+      workstation_ziti_health_check_min_interval: {type: int}
+      workstation_ziti_health_check_timeout: {type: int}
+      workstation_ziti_health_check_tunnel_bin: {type: str}
       # hypersystem-desktop (catalog#142, docs/hypersystem-desktop.md). The
       # catalog source, the browser target, the statuses, the identity and
       # service names and the rules between them are in validate-config.yml.
-      hypersystem_desktop_enabled: {type: bool}
-      hypersystem_desktop_catalog_src: {type: str}
-      hypersystem_desktop_catalog_sha256: {type: str}
-      hypersystem_desktop_catalog_headers: {type: dict, no_log: true}
-      hypersystem_desktop_catalog_timeout: {type: int}
-      hypersystem_desktop_catalog_prefiltered: {type: bool}
-      hypersystem_desktop_apps: {type: list, elements: dict}
-      hypersystem_desktop_catalog_strict: {type: bool}
-      hypersystem_desktop_roles: {type: list, elements: str}
-      hypersystem_desktop_statuses: {type: list, elements: str, choices: ["beta", "ga"]}
-      hypersystem_desktop_allow_empty: {type: bool}
-      hypersystem_desktop_local_apps: {type: list, elements: str}
-      hypersystem_desktop_require_ziti: {type: bool}
-      hypersystem_desktop_ziti_dns_ip_range: {type: str}
-      hypersystem_desktop_ziti_identity_name: {type: str}
-      hypersystem_desktop_ziti_enrollment_jwt: {type: str, no_log: true}
-      hypersystem_desktop_ziti_identity_dir: {type: str}
-      hypersystem_desktop_ziti_group: {type: str}
-      hypersystem_desktop_ziti_tunnel_command: {type: str}
-      hypersystem_desktop_ziti_services: {type: list, elements: str}
-      hypersystem_desktop_ziti_require_services: {type: bool}
-      hypersystem_desktop_ziti_service_wait: {type: int}
-      hypersystem_desktop_browser: {type: str}
-      hypersystem_desktop_install_browser: {type: bool}
-      hypersystem_desktop_browser_targets: {type: dict}
-      hypersystem_desktop_policy_file_name: {type: str}
-      hypersystem_desktop_config_dir: {type: str}
-      hypersystem_desktop_helper_path: {type: str}
-      hypersystem_desktop_applications_dir: {type: str}
-      hypersystem_desktop_ssh_config_path: {type: str}
-      hypersystem_desktop_suite_name: {type: str}
-      hypersystem_desktop_icon_map: {type: dict}
-      hypersystem_desktop_default_icon: {type: str}
-      hypersystem_desktop_hyperharness_enabled: {type: bool}
-      hypersystem_desktop_hyperharness_install_argv: {type: list, elements: str}
-      hypersystem_desktop_hyperharness_creates: {type: str}
-      custom_ca_certificates: {type: list}
-      custom_ca_bundle_path: {type: str}
-      workspace_git_auth_helper_enabled: {type: bool}
-      workspace_git_host: {type: str}
-      workspace_external_auth_provider: {type: str}
-      workspace_external_auth_binary: {type: str}
-      workspace_git_auth_username: {type: str}
-      workspace_login_env: {type: dict}
-      workspace_login_env_unset: {type: list, elements: str}
-      display_config_enabled: {type: bool}
-      t460_console_diagnostics_enabled: {type: bool}
-      t460_fbcon_horizontal_enabled: {type: bool}
-      t460_fbcon_kernel_parameter: {type: str}
-      t460_fbcon_video_args: {type: list}
-      t460_fbcon_cmdline_path: {type: str}
-      console_tuning_fill_framebuffer: {type: bool}
-      console_tuning_palette: {type: dict}
-      console_tuning_wait_seconds: {type: int}
-      console_tuning_settle_seconds: {type: int}
-      console_tuning_install_packages: {type: bool}
-      console_tuning_packages: {type: list}
-      console_tuning_extra_packages: {type: list}
-      console_tuning_apply_now: {type: bool}
-      tmp_hygiene_enabled: {type: bool}
-      tmp_hygiene_max_age: {type: str}
-      tmp_hygiene_pressure_enabled: {type: bool}
-      tmp_hygiene_pressure_threshold: {type: int}
-      tmp_hygiene_pressure_inode_threshold: {type: int}
-      tmp_hygiene_pressure_age: {type: str}
-      tmp_hygiene_pressure_interval: {type: str}
-      tmp_hygiene_exclusions: {type: list}
-      tmp_hygiene_extra_exclusions: {type: list}
-      tmp_hygiene_short_age_paths: {type: list}
-      tmp_hygiene_short_age: {type: str}
-      tmp_hygiene_short_age_interval: {type: str}
-      tmp_hygiene_tmpfiles_path: {type: str}
-      tmp_hygiene_pressure_script_path: {type: str}
-      tmp_hygiene_pressure_config_path: {type: str}
-      tmp_hygiene_nr_inodes: {type: str}
-      tmp_hygiene_nr_inodes_dropin_path: {type: str}
+      workstation_hypersystem_desktop_enabled: {type: bool}
+      workstation_hypersystem_desktop_catalog_src: {type: str}
+      workstation_hypersystem_desktop_catalog_sha256: {type: str}
+      workstation_hypersystem_desktop_catalog_headers: {type: dict, no_log: true}
+      workstation_hypersystem_desktop_catalog_timeout: {type: int}
+      workstation_hypersystem_desktop_catalog_prefiltered: {type: bool}
+      workstation_hypersystem_desktop_apps: {type: list, elements: dict}
+      workstation_hypersystem_desktop_catalog_strict: {type: bool}
+      workstation_hypersystem_desktop_roles: {type: list, elements: str}
+      workstation_hypersystem_desktop_statuses: {type: list, elements: str, choices: ["beta", "ga"]}
+      workstation_hypersystem_desktop_allow_empty: {type: bool}
+      workstation_hypersystem_desktop_local_apps: {type: list, elements: str}
+      workstation_hypersystem_desktop_require_ziti: {type: bool}
+      workstation_hypersystem_desktop_ziti_dns_ip_range: {type: str}
+      workstation_hypersystem_desktop_ziti_identity_name: {type: str}
+      workstation_hypersystem_desktop_ziti_enrollment_jwt: {type: str, no_log: true}
+      workstation_hypersystem_desktop_ziti_identity_dir: {type: str}
+      workstation_hypersystem_desktop_ziti_group: {type: str}
+      workstation_hypersystem_desktop_ziti_tunnel_command: {type: str}
+      workstation_hypersystem_desktop_ziti_services: {type: list, elements: str}
+      workstation_hypersystem_desktop_ziti_require_services: {type: bool}
+      workstation_hypersystem_desktop_ziti_service_wait: {type: int}
+      workstation_hypersystem_desktop_browser: {type: str}
+      workstation_hypersystem_desktop_install_browser: {type: bool}
+      workstation_hypersystem_desktop_browser_targets: {type: dict}
+      workstation_hypersystem_desktop_policy_file_name: {type: str}
+      workstation_hypersystem_desktop_config_dir: {type: str}
+      workstation_hypersystem_desktop_helper_path: {type: str}
+      workstation_hypersystem_desktop_applications_dir: {type: str}
+      workstation_hypersystem_desktop_ssh_config_path: {type: str}
+      workstation_hypersystem_desktop_suite_name: {type: str}
+      workstation_hypersystem_desktop_icon_map: {type: dict}
+      workstation_hypersystem_desktop_default_icon: {type: str}
+      workstation_hypersystem_desktop_hyperharness_enabled: {type: bool}
+      workstation_hypersystem_desktop_hyperharness_install_argv: {type: list, elements: str}
+      workstation_hypersystem_desktop_hyperharness_creates: {type: str}
+      workstation_custom_ca_certificates: {type: list}
+      workstation_custom_ca_bundle_path: {type: str}
+      workstation_workspace_git_auth_helper_enabled: {type: bool}
+      workstation_workspace_git_host: {type: str}
+      workstation_workspace_external_auth_provider: {type: str}
+      workstation_workspace_external_auth_binary: {type: str}
+      workstation_workspace_git_auth_username: {type: str}
+      workstation_workspace_login_env: {type: dict}
+      workstation_workspace_login_env_unset: {type: list, elements: str}
+      workstation_display_config_enabled: {type: bool}
+      workstation_t460_console_diagnostics_enabled: {type: bool}
+      workstation_t460_fbcon_horizontal_enabled: {type: bool}
+      workstation_t460_fbcon_kernel_parameter: {type: str}
+      workstation_t460_fbcon_video_args: {type: list}
+      workstation_t460_fbcon_cmdline_path: {type: str}
+      workstation_console_tuning_fill_framebuffer: {type: bool}
+      workstation_console_tuning_palette: {type: dict}
+      workstation_console_tuning_wait_seconds: {type: int}
+      workstation_console_tuning_settle_seconds: {type: int}
+      workstation_console_tuning_install_packages: {type: bool}
+      workstation_console_tuning_packages: {type: list}
+      workstation_console_tuning_extra_packages: {type: list}
+      workstation_console_tuning_apply_now: {type: bool}
+      workstation_tmp_hygiene_enabled: {type: bool}
+      workstation_tmp_hygiene_max_age: {type: str}
+      workstation_tmp_hygiene_pressure_enabled: {type: bool}
+      workstation_tmp_hygiene_pressure_threshold: {type: int}
+      workstation_tmp_hygiene_pressure_inode_threshold: {type: int}
+      workstation_tmp_hygiene_pressure_age: {type: str}
+      workstation_tmp_hygiene_pressure_interval: {type: str}
+      workstation_tmp_hygiene_exclusions: {type: list}
+      workstation_tmp_hygiene_extra_exclusions: {type: list}
+      workstation_tmp_hygiene_short_age_paths: {type: list}
+      workstation_tmp_hygiene_short_age: {type: str}
+      workstation_tmp_hygiene_short_age_interval: {type: str}
+      workstation_tmp_hygiene_tmpfiles_path: {type: str}
+      workstation_tmp_hygiene_pressure_script_path: {type: str}
+      workstation_tmp_hygiene_pressure_config_path: {type: str}
+      workstation_tmp_hygiene_nr_inodes: {type: str}
+      workstation_tmp_hygiene_nr_inodes_dropin_path: {type: str}
       # Agent CPU policy (catalog#2, docs/agent-cpu-policy.md). Ranges, the
       # quota format and the shell-safe names are rules in validate-config.yml.
-      agent_cpu_policy_enabled: {type: bool}
-      agent_cpu_policy_quota: {type: str}
-      agent_cpu_policy_share_percent: {type: int}
-      agent_cpu_policy_reserve_cpus: {type: int}
-      agent_cpu_policy_split_across_users: {type: bool}
-      agent_cpu_policy_min_quota_percent: {type: int}
-      agent_cpu_policy_weight: {type: int}
-      agent_cpu_policy_wrapped_commands: {type: list, elements: str}
-      agent_cpu_policy_slice: {type: str}
-      agent_cpu_policy_slice_path: {type: str}
-      agent_cpu_policy_runner_path: {type: str}
-      agent_cpu_policy_bench_path: {type: str}
-      agent_cpu_policy_shell_path: {type: str}
-      minimal_desktop_enabled: {type: bool}
-      minimal_desktop_autologin: {type: bool}
-      minimal_desktop_firefox_tweaks: {type: bool}
-      minimal_desktop_greeter: {type: str, choices: ["gtk", "slick"]}
-      minimal_desktop_integrity_enabled: {type: bool}
-      minimal_desktop_integrity_interval: {type: str}
-      minimal_desktop_integrity_packages: {type: list}
-      minimal_desktop_lightdm_minimum_vt: {type: int}
-      minimal_desktop_lightdm_vtswitch_wrapper: {type: bool}
-      minimal_desktop_lightdm_remove_dropins: {type: list}
-      minimal_desktop_lightdm_restart_sec: {type: int}
-      minimal_desktop_lightdm_start_limit_interval_sec: {type: int}
-      minimal_desktop_lightdm_start_limit_burst: {type: int}
-      minimal_desktop_pinned_vt_sessions: {type: list}
-      minimal_desktop_display_setup_enabled: {type: bool}
-      minimal_desktop_display_outputs: {type: list}
-      minimal_desktop_display_layout: {type: list}
-      minimal_desktop_touch_outputs: {type: list}
-      minimal_desktop_tint2_layout: {type: str, choices: ["bottom", "top"]}
-      minimal_desktop_xdg_autostart_hidden: {type: list}
-      focuspass_screenlock_enabled: {type: bool}
-      focuspass_screenlock_install_url: {type: str}
-      focuspass_screenlock_install_sha256: {type: str}
-      sunshine_enabled: {type: bool}
-      sunshine_default_user: {type: str}
-      sunshine_default_pass: {type: str, no_log: true}
-      vscode_extensions: {type: list}
-      kiosk_target_url: {type: str}
-      firewall_enabled: {type: bool}
-      firewall_ssh_interfaces: {type: list}
-      firewall_mosh: {type: bool}
-      dns_over_tls_interfaces: {type: list}
-      dns_over_tls_servers: {type: list}
-      profile_cleanup_enabled: {type: bool}
-      profile_cleanup_days: {type: int}
-      ubuntu_pro_token: {type: str, no_log: true}
-      fwupd_auto_apply: {type: bool}
-      failed_sweep_webhook_url: {type: str, no_log: true}
-      aide_check_memory_high: {type: str}
-      aide_check_memory_swap_max: {type: str}
-      pro_mimic_needrestart_auto: {type: bool}
-      pro_mimic_needrestart_blacklist: {type: list}
-      pro_mimic_ssh_password_auth: {type: bool}
-      pro_mimic_cis_remediate: {type: bool}
-      display_manager_mode: {type: str, choices: ["always", "ondemand", "disabled"]}
-      pro_mimic_motd_news_enabled: {type: bool}
-      hardware_profile: {type: str}
-      hhtest_user: {type: str}
-      hhtest_uid: {type: int}
-      hhtest_home: {type: str}
-      hhtest_memory_max: {type: str}
-      hhtest_memory_high: {type: str}
-      hhtest_cpu_quota: {type: str}
-      hhtest_cpu_weight: {type: int}
-      hhtest_tasks_max: {type: int}
-      hhtest_cleanup_age_days: {type: int}
-      hhtest_tools_dir: {type: str}
-      hhtest_tmux_release: {type: str}
-      hhtest_tmux_sha256: {type: str}
-      logitech_g604_copy_button: {type: int}
-      logitech_g604_paste_button: {type: int}
-      logitech_g604_lightbar_keycode: {type: int}
-      logitech_g604_desktop_prev_keycode: {type: int}
-      logitech_g604_desktop_next_keycode: {type: int}
-      logitech_g604_back_keycode: {type: int}
-      logitech_g604_forward_keycode: {type: int}
-      logitech_g604_onboard_buttons: {type: bool}
-      logitech_g604_dpi: {type: int}
-      logitech_g604_mic_keycode: {type: int}
-      logitech_g604_zone_keycode: {type: int}
-      logitech_g604_screenshot_keycode: {type: int}
-      logitech_g604_screenshot_command: {type: str}
-      logitech_g604_lightbar_command: {type: str}
-      samsung_tv_key_vault: {type: str}
-      samsung_tv_key_vault_secret: {type: str, no_log: true}
-      developer_workstation_browser_hw_decode_features: {type: list}
-      pointer_accel_conf_path: {type: str}
-      streamstack_source:
+      workstation_agent_cpu_policy_enabled: {type: bool}
+      workstation_agent_cpu_policy_quota: {type: str}
+      workstation_agent_cpu_policy_share_percent: {type: int}
+      workstation_agent_cpu_policy_reserve_cpus: {type: int}
+      workstation_agent_cpu_policy_split_across_users: {type: bool}
+      workstation_agent_cpu_policy_min_quota_percent: {type: int}
+      workstation_agent_cpu_policy_weight: {type: int}
+      workstation_agent_cpu_policy_wrapped_commands: {type: list, elements: str}
+      workstation_agent_cpu_policy_slice: {type: str}
+      workstation_agent_cpu_policy_slice_path: {type: str}
+      workstation_agent_cpu_policy_runner_path: {type: str}
+      workstation_agent_cpu_policy_bench_path: {type: str}
+      workstation_agent_cpu_policy_shell_path: {type: str}
+      workstation_minimal_desktop_enabled: {type: bool}
+      workstation_minimal_desktop_autologin: {type: bool}
+      workstation_minimal_desktop_firefox_tweaks: {type: bool}
+      workstation_minimal_desktop_greeter: {type: str, choices: ["gtk", "slick"]}
+      workstation_minimal_desktop_integrity_enabled: {type: bool}
+      workstation_minimal_desktop_integrity_interval: {type: str}
+      workstation_minimal_desktop_integrity_packages: {type: list}
+      workstation_minimal_desktop_lightdm_minimum_vt: {type: int}
+      workstation_minimal_desktop_lightdm_vtswitch_wrapper: {type: bool}
+      workstation_minimal_desktop_lightdm_remove_dropins: {type: list}
+      workstation_minimal_desktop_lightdm_restart_sec: {type: int}
+      workstation_minimal_desktop_lightdm_start_limit_interval_sec: {type: int}
+      workstation_minimal_desktop_lightdm_start_limit_burst: {type: int}
+      workstation_minimal_desktop_pinned_vt_sessions: {type: list}
+      workstation_minimal_desktop_display_setup_enabled: {type: bool}
+      workstation_minimal_desktop_display_outputs: {type: list}
+      workstation_minimal_desktop_display_layout: {type: list}
+      workstation_minimal_desktop_touch_outputs: {type: list}
+      workstation_minimal_desktop_tint2_layout: {type: str, choices: ["bottom", "top"]}
+      workstation_minimal_desktop_xdg_autostart_hidden: {type: list}
+      workstation_focuspass_screenlock_enabled: {type: bool}
+      workstation_focuspass_screenlock_install_url: {type: str}
+      workstation_focuspass_screenlock_install_sha256: {type: str}
+      workstation_sunshine_enabled: {type: bool}
+      workstation_sunshine_default_user: {type: str}
+      workstation_sunshine_default_pass: {type: str, no_log: true}
+      workstation_vscode_extensions: {type: list}
+      workstation_kiosk_target_url: {type: str}
+      workstation_firewall_enabled: {type: bool}
+      workstation_firewall_ssh_interfaces: {type: list}
+      workstation_firewall_mosh: {type: bool}
+      workstation_dns_over_tls_interfaces: {type: list}
+      workstation_dns_over_tls_servers: {type: list}
+      workstation_profile_cleanup_enabled: {type: bool}
+      workstation_profile_cleanup_days: {type: int}
+      workstation_ubuntu_pro_token: {type: str, no_log: true}
+      workstation_fwupd_auto_apply: {type: bool}
+      workstation_failed_sweep_webhook_url: {type: str, no_log: true}
+      workstation_aide_check_memory_high: {type: str}
+      workstation_aide_check_memory_swap_max: {type: str}
+      workstation_pro_mimic_needrestart_auto: {type: bool}
+      workstation_pro_mimic_needrestart_blacklist: {type: list}
+      workstation_pro_mimic_ssh_password_auth: {type: bool}
+      workstation_pro_mimic_cis_remediate: {type: bool}
+      workstation_display_manager_mode: {type: str, choices: ["always", "ondemand", "disabled"]}
+      workstation_pro_mimic_motd_news_enabled: {type: bool}
+      workstation_hardware_profile: {type: str}
+      workstation_hhtest_user: {type: str}
+      workstation_hhtest_uid: {type: int}
+      workstation_hhtest_home: {type: str}
+      workstation_hhtest_memory_max: {type: str}
+      workstation_hhtest_memory_high: {type: str}
+      workstation_hhtest_cpu_quota: {type: str}
+      workstation_hhtest_cpu_weight: {type: int}
+      workstation_hhtest_tasks_max: {type: int}
+      workstation_hhtest_cleanup_age_days: {type: int}
+      workstation_hhtest_tools_dir: {type: str}
+      workstation_hhtest_tmux_release: {type: str}
+      workstation_hhtest_tmux_sha256: {type: str}
+      workstation_logitech_g604_copy_button: {type: int}
+      workstation_logitech_g604_paste_button: {type: int}
+      workstation_logitech_g604_lightbar_keycode: {type: int}
+      workstation_logitech_g604_desktop_prev_keycode: {type: int}
+      workstation_logitech_g604_desktop_next_keycode: {type: int}
+      workstation_logitech_g604_back_keycode: {type: int}
+      workstation_logitech_g604_forward_keycode: {type: int}
+      workstation_logitech_g604_onboard_buttons: {type: bool}
+      workstation_logitech_g604_dpi: {type: int}
+      workstation_logitech_g604_mic_keycode: {type: int}
+      workstation_logitech_g604_zone_keycode: {type: int}
+      workstation_logitech_g604_screenshot_keycode: {type: int}
+      workstation_logitech_g604_screenshot_command: {type: str}
+      workstation_logitech_g604_lightbar_command: {type: str}
+      workstation_samsung_tv_key_vault: {type: str}
+      workstation_samsung_tv_key_vault_secret: {type: str, no_log: true}
+      workstation_browser_hw_decode_features: {type: list}
+      workstation_pointer_accel_conf_path: {type: str}
+      workstation_streamstack_source:
         type: str
         choices: [vendored, apt]
-      streamstack_apt_release: {type: str}
-      streamstack_apt_gitlab_host: {type: str}
-      streamstack_apt_project_id: {type: int}
-      streamstack_apt_repo_url: {type: str}
-      streamstack_apt_keyring: {type: str}
-      streamstack_apt_auth_file: {type: str}
-      streamstack_camera_video_nr: {type: int}
-      streamstack_camera_label: {type: str}
-      streamstack_camera_card_label: {type: str}
-      streamstack_camera_external: {type: bool}
-      streamstack_program_video_nr: {type: int}
-      streamstack_program_label: {type: str}
-      streamstack_width: {type: int}
-      streamstack_height: {type: int}
-      streamstack_fps: {type: int}
-      streamstack_canon_bridge: {type: str}
-      streamstack_canon_bridge_command: {type: str}
-      streamstack_canon_bridge_autostart: {type: bool}
-      streamstack_console_users: {type: list}
-      streamstack_voice_preset: {type: str}
-      streamstack_microphone: {type: str}
-      streamstack_auto_backend: {type: str}
-      streamstack_auto_model: {type: str}
-      streamstack_auto_interval: {type: int}
-      streamstack_auto_ai_interval: {type: int}
-      streamstack_auto_video: {type: bool}
-      streamstack_auto_audio: {type: bool}
-      streamstack_auto_notify: {type: bool}
-      streamstack_auto_autostart: {type: bool}
-      streamstack_lights_autostart: {type: bool}
-      streamstack_property: {type: str}
-      streamstack_latitude: {type: str}
-      streamstack_longitude: {type: str}
-      streamstack_tray_autostart: {type: bool}
-      streamstack_video_group_users: {type: list}
-      streamstack_camlink_usb_ids: {type: list}
-      streamstack_low_latency: {type: bool}
-      streamstack_audio_rate: {type: int}
-      streamstack_audio_quantum: {type: int}
-      streamstack_audio_min_quantum: {type: int}
-      streamstack_audio_max_quantum: {type: int}
-      streamstack_audio_node_patterns: {type: list}
-      streamstack_audio_exclusive: {type: bool}
-      streamstack_audio_owner_users: {type: list}
-      streamstack_seat_guest_dropin: {type: str}
-      streamstack_seat_marker_dir: {type: str}
-      streamstack_audio_period_size: {type: int}
-      streamstack_audio_headroom: {type: int}
-      streamstack_canonctl_webcam_unit: {type: str}
-      streamstack_canonctl_webcam_resilience: {type: bool}
-      streamstack_realtime_group: {type: str}
-      streamstack_realtime_rtprio: {type: int}
-      streamstack_usb_no_autosuspend_ids: {type: list}
-      streamstack_media_package_state: {type: str}
-      streamstack_intel_media_packages: {type: list}
-      streamstack_kernel_args: {type: list}
-      streamstack_framing_enabled: {type: bool}
-      streamstack_deepfilter_enabled: {type: bool}
-      streamstack_deepfilter_release: {type: str}
-      streamstack_deepfilter_sha256: {type: str}
-      streamstack_deepfilter_dest: {type: str}
-      streamstack_deepfilter_marker: {type: str}
-      streamstack_framing_packages: {type: list}
-      streamstack_openvino_release: {type: str}
-      streamstack_openvino_python_tag: {type: str}
-      streamstack_openvino_wheel: {type: str}
-      streamstack_openvino_wheel_url: {type: str}
-      streamstack_openvino_wheel_sha256: {type: str}
-      streamstack_openvino_telemetry_release: {type: str}
-      streamstack_openvino_telemetry_wheel: {type: str}
-      streamstack_openvino_telemetry_wheel_url: {type: str}
-      streamstack_openvino_telemetry_wheel_sha256: {type: str}
-      streamstack_openvino_target: {type: str}
-      streamstack_compute_runtime_packages: {type: list}
-      streamstack_framing_model_file: {type: str}
-      streamstack_framing_model_url: {type: str}
-      streamstack_framing_model_sha256: {type: str}
-      streamstack_packages: {type: list}
-      streamstack_retired_packages: {type: list}
-      hardware_profiles: {type: dict}
-      grub_autoboot_enabled: {type: bool}
-      pia_split_tunnel_apps: {type: list}
-      pia_split_tunnel_dns: {type: bool}
-      pia_killswitch: {type: str}
-      pia_persist_daemon: {type: bool}
-      pia_autoconnect_on_daemon_start: {type: bool}
-      pia_daemon_oom_score_adjust: {type: int}
-      pia_login_file: {type: str, no_log: true}
-      pia_installer_build: {type: str}
-      pia_installer_x86_64_sha256: {type: str}
-      pia_installer_aarch64_sha256: {type: str}
-      pia_installer_state_file: {type: str}
-      pia_tunnel_netns: {type: str}
-      pia_tunnel_interface: {type: str}
-      pia_tunnel_region: {type: str}
-      pia_tunnel_bind_interval: {type: str}
-      pia_tunnel_mtu: {type: int}
-      pia_tunnel_keepalive: {type: int}
-      pia_tunnel_max_handshake_age: {type: int}
-      pia_tunnel_session_max_hours: {type: int}
-      pia_tunnel_watchdog_interval: {type: str}
-      pia_tunnel_app_definitions: {type: dict}
-      wifi_ssid: {type: str}
-      wifi_psk: {type: str, no_log: true}
-      wifi_netplan_name: {type: str}
-      wifi_netplan_match: {type: str}
-      wifi_nm_uuid: {type: str}
-      fleetd_enabled: {type: bool}
-      fleetd_registry_id: {type: str}
-      fleetd_device_class: {type: str}
-      fleetd_package_class: {type: str}
-      fleetd_package_base_url: {type: str}
-      fleetd_package_release: {type: str}
-      fleetd_package_name: {type: str}
-      fleetd_package_netrc_file: {type: str}
-      fleetd_enroll_secret: {type: str, no_log: true}
-      fleetd_enroll_secret_env_file: {type: str, no_log: true}
-      fleetd_device_class_file: {type: str}
-      fleetd_registry_id_file: {type: str}
-      fleetd_cache_dir: {type: str}
-      fleetd_signature_verify: {type: bool}
-      fleetd_signing_certificate: {type: str}
-      fleetd_sha256sums_sha256: {type: str}
-      fleetd_notation_policy_name: {type: str}
-      fleetd_notation_dir: {type: str}
-      fleetd_notation_config_dir: {type: str}
-      fleetd_notation_release: {type: str}
-      fleetd_notation_sha256: {type: dict}
-      fleetd_architecture_map: {type: dict}
+      workstation_streamstack_apt_release: {type: str}
+      workstation_streamstack_apt_gitlab_host: {type: str}
+      workstation_streamstack_apt_project_id: {type: int}
+      workstation_streamstack_apt_repo_url: {type: str}
+      workstation_streamstack_apt_keyring: {type: str}
+      workstation_streamstack_apt_auth_file: {type: str}
+      workstation_streamstack_camera_video_nr: {type: int}
+      workstation_streamstack_camera_label: {type: str}
+      workstation_streamstack_camera_card_label: {type: str}
+      workstation_streamstack_camera_external: {type: bool}
+      workstation_streamstack_program_video_nr: {type: int}
+      workstation_streamstack_program_label: {type: str}
+      workstation_streamstack_width: {type: int}
+      workstation_streamstack_height: {type: int}
+      workstation_streamstack_fps: {type: int}
+      workstation_streamstack_canon_bridge: {type: str}
+      workstation_streamstack_canon_bridge_command: {type: str}
+      workstation_streamstack_canon_bridge_autostart: {type: bool}
+      workstation_streamstack_console_users: {type: list}
+      workstation_streamstack_voice_preset: {type: str}
+      workstation_streamstack_microphone: {type: str}
+      workstation_streamstack_auto_backend: {type: str}
+      workstation_streamstack_auto_model: {type: str}
+      workstation_streamstack_auto_interval: {type: int}
+      workstation_streamstack_auto_ai_interval: {type: int}
+      workstation_streamstack_auto_video: {type: bool}
+      workstation_streamstack_auto_audio: {type: bool}
+      workstation_streamstack_auto_notify: {type: bool}
+      workstation_streamstack_auto_autostart: {type: bool}
+      workstation_streamstack_lights_autostart: {type: bool}
+      workstation_streamstack_property: {type: str}
+      workstation_streamstack_latitude: {type: str}
+      workstation_streamstack_longitude: {type: str}
+      workstation_streamstack_tray_autostart: {type: bool}
+      workstation_streamstack_video_group_users: {type: list}
+      workstation_streamstack_camlink_usb_ids: {type: list}
+      workstation_streamstack_low_latency: {type: bool}
+      workstation_streamstack_audio_rate: {type: int}
+      workstation_streamstack_audio_quantum: {type: int}
+      workstation_streamstack_audio_min_quantum: {type: int}
+      workstation_streamstack_audio_max_quantum: {type: int}
+      workstation_streamstack_audio_node_patterns: {type: list}
+      workstation_streamstack_audio_exclusive: {type: bool}
+      workstation_streamstack_audio_owner_users: {type: list}
+      workstation_streamstack_seat_guest_dropin: {type: str}
+      workstation_streamstack_seat_marker_dir: {type: str}
+      workstation_streamstack_audio_period_size: {type: int}
+      workstation_streamstack_audio_headroom: {type: int}
+      workstation_streamstack_canonctl_webcam_unit: {type: str}
+      workstation_streamstack_canonctl_webcam_resilience: {type: bool}
+      workstation_streamstack_realtime_group: {type: str}
+      workstation_streamstack_realtime_rtprio: {type: int}
+      workstation_streamstack_usb_no_autosuspend_ids: {type: list}
+      workstation_streamstack_media_package_state: {type: str}
+      workstation_streamstack_intel_media_packages: {type: list}
+      workstation_streamstack_kernel_args: {type: list}
+      workstation_streamstack_framing_enabled: {type: bool}
+      workstation_streamstack_deepfilter_enabled: {type: bool}
+      workstation_streamstack_deepfilter_release: {type: str}
+      workstation_streamstack_deepfilter_sha256: {type: str}
+      workstation_streamstack_deepfilter_dest: {type: str}
+      workstation_streamstack_deepfilter_marker: {type: str}
+      workstation_streamstack_framing_packages: {type: list}
+      workstation_streamstack_openvino_release: {type: str}
+      workstation_streamstack_openvino_python_tag: {type: str}
+      workstation_streamstack_openvino_wheel: {type: str}
+      workstation_streamstack_openvino_wheel_url: {type: str}
+      workstation_streamstack_openvino_wheel_sha256: {type: str}
+      workstation_streamstack_openvino_telemetry_release: {type: str}
+      workstation_streamstack_openvino_telemetry_wheel: {type: str}
+      workstation_streamstack_openvino_telemetry_wheel_url: {type: str}
+      workstation_streamstack_openvino_telemetry_wheel_sha256: {type: str}
+      workstation_streamstack_openvino_target: {type: str}
+      workstation_streamstack_compute_runtime_packages: {type: list}
+      workstation_streamstack_framing_model_file: {type: str}
+      workstation_streamstack_framing_model_url: {type: str}
+      workstation_streamstack_framing_model_sha256: {type: str}
+      workstation_streamstack_packages: {type: list}
+      workstation_streamstack_retired_packages: {type: list}
+      workstation_hardware_profiles: {type: dict}
+      workstation_grub_autoboot_enabled: {type: bool}
+      workstation_pia_split_tunnel_apps: {type: list}
+      workstation_pia_split_tunnel_dns: {type: bool}
+      workstation_pia_killswitch: {type: str}
+      workstation_pia_persist_daemon: {type: bool}
+      workstation_pia_autoconnect_on_daemon_start: {type: bool}
+      workstation_pia_daemon_oom_score_adjust: {type: int}
+      workstation_pia_login_file: {type: str, no_log: true}
+      workstation_pia_installer_build: {type: str}
+      workstation_pia_installer_x86_64_sha256: {type: str}
+      workstation_pia_installer_aarch64_sha256: {type: str}
+      workstation_pia_installer_state_file: {type: str}
+      workstation_pia_tunnel_netns: {type: str}
+      workstation_pia_tunnel_interface: {type: str}
+      workstation_pia_tunnel_region: {type: str}
+      workstation_pia_tunnel_bind_interval: {type: str}
+      workstation_pia_tunnel_mtu: {type: int}
+      workstation_pia_tunnel_keepalive: {type: int}
+      workstation_pia_tunnel_max_handshake_age: {type: int}
+      workstation_pia_tunnel_session_max_hours: {type: int}
+      workstation_pia_tunnel_watchdog_interval: {type: str}
+      workstation_pia_tunnel_app_definitions: {type: dict}
+      workstation_wifi_ssid: {type: str}
+      workstation_wifi_psk: {type: str, no_log: true}
+      workstation_wifi_netplan_name: {type: str}
+      workstation_wifi_netplan_match: {type: str}
+      workstation_wifi_nm_uuid: {type: str}
+      workstation_fleetd_enabled: {type: bool}
+      workstation_fleetd_registry_id: {type: str}
+      workstation_fleetd_device_class: {type: str}
+      workstation_fleetd_package_class: {type: str}
+      workstation_fleetd_package_base_url: {type: str}
+      workstation_fleetd_package_release: {type: str}
+      workstation_fleetd_package_name: {type: str}
+      workstation_fleetd_package_netrc_file: {type: str}
+      workstation_fleetd_enroll_secret: {type: str, no_log: true}
+      workstation_fleetd_enroll_secret_env_file: {type: str, no_log: true}
+      workstation_fleetd_device_class_file: {type: str}
+      workstation_fleetd_registry_id_file: {type: str}
+      workstation_fleetd_cache_dir: {type: str}
+      workstation_fleetd_signature_verify: {type: bool}
+      workstation_fleetd_signing_certificate: {type: str}
+      workstation_fleetd_sha256sums_sha256: {type: str}
+      workstation_fleetd_notation_policy_name: {type: str}
+      workstation_fleetd_notation_dir: {type: str}
+      workstation_fleetd_notation_config_dir: {type: str}
+      workstation_fleetd_notation_release: {type: str}
+      workstation_fleetd_notation_sha256: {type: dict}
+      workstation_fleetd_architecture_map: {type: dict}
       workstation_converge_stamp_path: {type: str}
       # Derived defaults: templates over the hardware profile, the workstation
       # profile or another variable. The operator may still override them, so
       # the override is typed here; the default renders to the same type.
-      ansible_pull_verify_commit: {type: bool}
-      apt_fallback_release: {type: str}
-      apt_packages_excluded: {type: list, elements: str}
-      apt_vendor_family: {type: str, choices: ["debian", "ubuntu"]}
-      authd_archive_key_url: {type: str}
-      coder_cli_buildinfo_url: {type: str}
-      coder_cli_install_script_url: {type: str}
-      codex_standalone_home_dir: {type: str}
-      codex_standalone_install_dir: {type: str}
-      console_tuning_enabled: {type: bool}
-      console_tuning_font: {type: str}
-      console_tuning_manage_console_setup: {type: bool}
-      console_tuning_ttys: {type: list}
-      console_video: {type: str}
-      developer_workstation_browser_hw_video_decode: {type: bool}
-      developer_workstation_cpu_max_perf_pct: {type: raw}
-      developer_workstation_cpu_thermal_log: {type: bool}
-      developer_workstation_crash_diagnostics: {type: dict}
-      developer_workstation_intel_media_non_free: {type: bool}
-      developer_workstation_mouse_debounce_buttons: {type: list, elements: str}
-      developer_workstation_mouse_debounce_devices: {type: list}
-      developer_workstation_mouse_debounce_ms: {type: int}
-      hhtest_authorized_keys: {type: list}
-      hhtest_enabled: {type: bool}
-      hhtest_playwright_browsers_path: {type: str}
-      hhtest_required_hostname: {type: str}
-      i915_pcon_frl_444_enabled: {type: bool}
-      keyboard_manage: {type: bool}
-      litra_cli_enabled: {type: bool}
-      logitech_g604_accel_speed: {type: raw}
-      logitech_g604_enabled: {type: bool}
-      minimal_desktop_compositor_enabled: {type: bool}
-      minimal_desktop_display_broadcast_rgb: {type: str}
-      minimal_desktop_display_guard: {type: dict}
-      minimal_desktop_display_guard_enabled: {type: bool}
-      minimal_desktop_display_outputs_preferred: {type: list}
-      minimal_desktop_display_scale: {type: raw}
-      minimal_desktop_double_click_ms: {type: int}
-      minimal_desktop_idle_lock_minutes: {type: int}
-      minimal_desktop_screen_lock: {type: bool}
-      minimal_desktop_xorg_accel_method: {type: str}
-      minimal_desktop_xorg_auto_add_gpu: {type: raw}
-      minimal_desktop_xorg_gdb_trace: {type: bool}
-      minimal_desktop_xorg_preferred_modes: {type: dict}
-      monitor_sleep_minutes: {type: int}
-      npm_global_prefix: {type: str}
-      pia_tunnel_apps: {type: list, elements: str}
-      pia_tunnel_login_file: {type: str, no_log: true}
-      pia_tunnel_port_forward: {type: bool}
-      pia_tunnel_users: {type: list, elements: str}
-      pointer_accel_products: {type: list}
-      samsung_tv_cli_enabled: {type: bool}
-      streamstack_deepfilter_url: {type: str}
-      streamstack_enabled: {type: bool}
-      streamstack_intel_media_non_free: {type: bool}
-      vm_page_cluster: {type: raw}
-      vm_swappiness: {type: raw}
+      workstation_ansible_pull_verify_commit: {type: bool}
+      workstation_apt_fallback_release: {type: str}
+      workstation_apt_packages_excluded: {type: list, elements: str}
+      workstation_apt_vendor_family: {type: str, choices: ["debian", "ubuntu"]}
+      workstation_authd_archive_key_url: {type: str}
+      workstation_coder_cli_buildinfo_url: {type: str}
+      workstation_coder_cli_install_script_url: {type: str}
+      workstation_codex_standalone_home_dir: {type: str}
+      workstation_codex_standalone_install_dir: {type: str}
+      workstation_console_tuning_enabled: {type: bool}
+      workstation_console_tuning_font: {type: str}
+      workstation_console_tuning_manage_console_setup: {type: bool}
+      workstation_console_tuning_ttys: {type: list}
+      workstation_console_video: {type: str}
+      workstation_browser_hw_video_decode: {type: bool}
+      workstation_cpu_max_perf_pct: {type: raw}
+      workstation_cpu_thermal_log: {type: bool}
+      workstation_crash_diagnostics: {type: dict}
+      workstation_intel_media_non_free: {type: bool}
+      workstation_mouse_debounce_buttons: {type: list, elements: str}
+      workstation_mouse_debounce_devices: {type: list}
+      workstation_mouse_debounce_ms: {type: int}
+      workstation_hhtest_authorized_keys: {type: list}
+      workstation_hhtest_enabled: {type: bool}
+      workstation_hhtest_playwright_browsers_path: {type: str}
+      workstation_hhtest_required_hostname: {type: str}
+      workstation_i915_pcon_frl_444_enabled: {type: bool}
+      workstation_keyboard_manage: {type: bool}
+      workstation_litra_cli_enabled: {type: bool}
+      workstation_logitech_g604_accel_speed: {type: raw}
+      workstation_logitech_g604_enabled: {type: bool}
+      workstation_minimal_desktop_compositor_enabled: {type: bool}
+      workstation_minimal_desktop_display_broadcast_rgb: {type: str}
+      workstation_minimal_desktop_display_guard: {type: dict}
+      workstation_minimal_desktop_display_guard_enabled: {type: bool}
+      workstation_minimal_desktop_display_outputs_preferred: {type: list}
+      workstation_minimal_desktop_display_scale: {type: raw}
+      workstation_minimal_desktop_double_click_ms: {type: int}
+      workstation_minimal_desktop_idle_lock_minutes: {type: int}
+      workstation_minimal_desktop_screen_lock: {type: bool}
+      workstation_minimal_desktop_xorg_accel_method: {type: str}
+      workstation_minimal_desktop_xorg_auto_add_gpu: {type: raw}
+      workstation_minimal_desktop_xorg_gdb_trace: {type: bool}
+      workstation_minimal_desktop_xorg_preferred_modes: {type: dict}
+      workstation_monitor_sleep_minutes: {type: int}
+      workstation_npm_global_prefix: {type: str}
+      workstation_pia_tunnel_apps: {type: list, elements: str}
+      workstation_pia_tunnel_login_file: {type: str, no_log: true}
+      workstation_pia_tunnel_port_forward: {type: bool}
+      workstation_pia_tunnel_users: {type: list, elements: str}
+      workstation_pointer_accel_products: {type: list}
+      workstation_samsung_tv_cli_enabled: {type: bool}
+      workstation_streamstack_deepfilter_url: {type: str}
+      workstation_streamstack_enabled: {type: bool}
+      workstation_streamstack_intel_media_non_free: {type: bool}
+      workstation_vm_page_cluster: {type: raw}
+      workstation_vm_swappiness: {type: raw}
       workstation_converge_stamp_enabled: {type: bool}

@@ -35,7 +35,7 @@ def test_handler_runs_the_guarded_script_not_a_bare_restart() -> None:
     handler = handlers["Restart ziti-edge-tunnel"]
     assert "ansible.builtin.systemd" not in handler
     assert handler["ansible.builtin.script"]["cmd"] == "curiosity-ziti-safe-restart"
-    assert handler["environment"]["ZITI_SAFE_UNIT"] == "{{ ziti_service_name }}"
+    assert handler["environment"]["ZITI_SAFE_UNIT"] == "{{ workstation_ziti_service_name }}"
     assert "'restarted' in" in handler["changed_when"]
 
 
@@ -45,7 +45,7 @@ def test_no_task_restarts_the_tunnel_or_sshd_directly() -> None:
             module = task.get("ansible.builtin.systemd") or {}
             unit = str(module.get("name", ""))
             if module.get("state") == "restarted":
-                assert "ziti-edge-tunnel" not in unit and "ziti_service_name" not in unit, path
+                assert "ziti-edge-tunnel" not in unit and "workstation_ziti_service_name" not in unit, path
                 assert unit not in {"ssh", "sshd", "ssh.service", "sshd.service"}, path
 
 

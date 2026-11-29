@@ -69,10 +69,12 @@ allowed_task() {
     "Run validate-config.yml" | \
     "Validating arguments against arg spec "* | \
     "Check for local workstation vars file" | "Load local workstation vars" | \
-    "Derive dev_user_home when only dev_user was locally overridden" | \
+    "Derive workstation_dev_user_home when only workstation_dev_user was locally overridden" | \
     "Report deprecated variable names" | \
     "Load the collection-scoped variable renames" | \
+    "Load the role defaults to tell a set new name from its default" | \
     "Find deprecated variable names that are still set" | \
+    "Carry a deprecated name's value over to its new name" | \
     "Warn about deprecated variable names" | \
     "Validate the public configuration" | \
     "Load the public variable specification" | \
@@ -104,18 +106,18 @@ for file in "$ROOT"/examples/*.yml "$CASES"/valid/*.yml; do
   fi
   run_valid "${file#"$ROOT"/}" -e "@$file"
 done
-mapfile -t hardware_profiles < <(
+mapfile -t workstation_hardware_profiles < <(
   ansible localhost -i localhost, -c local -m ansible.builtin.debug \
-    -a "msg={{ hardware_profiles | list | join(' ') }}" \
+    -a "msg={{ workstation_hardware_profiles | list | join(' ') }}" \
     -e "@$ROOT/roles/developer_workstation/defaults/main.yml" 2>/dev/null \
     | sed -n 's/.*"msg": "\(.*\)".*/\1/p' | tr ' ' '\n' | sed '/^$/d'
 )
-if [ "${#hardware_profiles[@]}" -lt 2 ]; then
-  record "hardware profile list" "read from defaults" "found ${#hardware_profiles[@]} profiles"
+if [ "${#workstation_hardware_profiles[@]}" -lt 2 ]; then
+  record "hardware profile list" "read from defaults" "found ${#workstation_hardware_profiles[@]} profiles"
 fi
-for hardware in "${hardware_profiles[@]}"; do
+for hardware in "${workstation_hardware_profiles[@]}"; do
   for profile in desktop workspace thin-client byod-kiosk; do
-    run_valid "profiles $hardware/$profile" -e "hardware_profile=$hardware" -e "workstation_profile=$profile"
+    run_valid "profiles $hardware/$profile" -e "workstation_hardware_profile=$hardware" -e "workstation_profile=$profile"
   done
 done
 

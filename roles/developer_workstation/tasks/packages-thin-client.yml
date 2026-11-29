@@ -60,7 +60,7 @@
       - nodejs
     state: present
     update_cache: true
-  when: thin_client_playwright_enabled | default(false)
+  when: workstation_thin_client_playwright_enabled | default(false)
 
 - name: Remove unwanted packages
   ansible.builtin.apt:

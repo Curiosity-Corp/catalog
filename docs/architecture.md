@@ -85,7 +85,7 @@ should be configured in host/group vars.
 - Secrets are consumed from protected variables or interactive login flows.
   They are not written to Git or emitted in task output where `no_log` applies.
 - Catalog commit verification is available through
-  `catalog_integrity_mode: enforce` once an operator has provisioned and
+  `workstation_catalog_integrity_mode: enforce` once an operator has provisioned and
   documented a signing key.
 
 The role has root-level effects. Run it against a disposable VM first and

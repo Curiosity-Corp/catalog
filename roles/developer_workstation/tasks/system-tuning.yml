@@ -26,7 +26,7 @@
 
 - name: Calculate desired swap size in bytes
   ansible.builtin.set_fact:
-    _desired_swap_bytes: "{{ swap_size_gb | int * 1073741824 }}"
+    _desired_swap_bytes: "{{ workstation_swap_size_gb | int * 1073741824 }}"
 
 - name: Resize swap file
   when: >
@@ -39,7 +39,7 @@
       changed_when: true
 
     - name: Allocate swap file
-      ansible.builtin.command: fallocate -l {{ swap_size_gb }}G /swap.img
+      ansible.builtin.command: fallocate -l {{ workstation_swap_size_gb }}G /swap.img
       changed_when: true
 
     - name: Set swap file permissions
@@ -63,7 +63,7 @@
     state: present
 
 # =============================================================================
-# zram swap (opt-in: zram_swap_enabled)
+# zram swap (opt-in: workstation_zram_swap_enabled)
 # =============================================================================
 # A compressed swap device in RAM, used before the swap file. Nothing is moved
 # or stopped while the device holds pages: a new size waits for the next boot.
@@ -71,7 +71,7 @@
 # =============================================================================
 
 - name: Configure zram swap
-  when: zram_swap_enabled | bool
+  when: workstation_zram_swap_enabled | bool
   block:
     - name: Install the zram generator
       ansible.builtin.apt:
@@ -104,7 +104,7 @@
 
     - name: Converge the zram device size
       ansible.builtin.script:
-        cmd: "curiosity-zram-converge {{ zram_swap_size_expression | quote }}"
+        cmd: "curiosity-zram-converge {{ workstation_zram_swap_size_expression | quote }}"
         executable: /usr/bin/python3
       register: _zram_converge
       changed_when: _zram_converge.stdout is search('^resized')
@@ -166,7 +166,7 @@
     state: started
 
 # =============================================================================
-# Memory-capped browser launcher (opt-in: browser_memory_cap_enabled)
+# Memory-capped browser launcher (opt-in: workstation_browser_memory_cap_enabled)
 # =============================================================================
 
 - name: Include the memory-capped browser launcher
@@ -236,7 +236,7 @@
       CPU_ENERGY_PERF_POLICY_ON_BAT=balance_performance
   when:
     - _is_laptop
-    - hardware_profiles[hardware_profile].performance_mode | default(false) | bool
+    - workstation_hardware_profiles[workstation_hardware_profile].performance_mode | default(false) | bool
   notify: Apply TLP power policy
 
 # Desktops (no TLP) get the same intent through power-profiles-daemon: the
@@ -245,7 +245,7 @@
 - name: Install and enable power-profiles-daemon (desktops)
   when:
     - not _is_laptop
-    - hardware_profiles[hardware_profile].performance_mode | default(false) | bool
+    - workstation_hardware_profiles[workstation_hardware_profile].performance_mode | default(false) | bool
   block:
     - name: Install power-profiles-daemon
       ansible.builtin.apt:
@@ -289,7 +289,7 @@
   register: _laptop_netplan_optional
   notify: Regenerate Netplan after laptop wired-link policy changes
   when:
-    - hardware_profile in ['t460', 'x86-byod-laptop']
+    - workstation_hardware_profile in ['t460', 'x86-byod-laptop']
 
 - name: Ensure no-sleep logind drop-in directory exists
   ansible.builtin.file:
@@ -299,7 +299,7 @@
     group: root
     mode: "0755"
   when:
-    - hardware_profiles[hardware_profile].disable_sleep | default(false) | bool
+    - workstation_hardware_profiles[workstation_hardware_profile].disable_sleep | default(false) | bool
 
 - name: Deploy no-sleep policy
   ansible.builtin.copy:
@@ -319,7 +319,7 @@
       IdleAction=ignore
       IdleActionSec=0
   when:
-    - hardware_profiles[hardware_profile].disable_sleep | default(false) | bool
+    - workstation_hardware_profiles[workstation_hardware_profile].disable_sleep | default(false) | bool
   notify: Reload systemd-logind
 
 - name: Mask sleep and hibernate targets
@@ -334,5 +334,5 @@
     - hybrid-sleep.target
     - suspend-then-hibernate.target
   when:
-    - hardware_profiles[hardware_profile].disable_sleep | default(false) | bool
+    - workstation_hardware_profiles[workstation_hardware_profile].disable_sleep | default(false) | bool
   failed_when: false

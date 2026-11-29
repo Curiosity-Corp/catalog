@@ -614,7 +614,7 @@ def test_startup_repair_runs_the_ladder_when_the_boot_came_up_broken(monkeypatch
 
 
 def test_profile_pins_the_tv_mac() -> None:
-    pin = DEFAULTS["hardware_profiles"]["deskmeet-b760"]["display_guard"]
+    pin = DEFAULTS["workstation_hardware_profiles"]["deskmeet-b760"]["display_guard"]
     assert pin["tv_mac"] == "70:09:71:93:5A:20" and pin["tv_host"] != "192.168.1.250"
 
 
@@ -695,19 +695,19 @@ def test_scripts_are_executable_and_valid() -> None:
 
 
 def test_deskmeet_profile_pins_dp4_8k60_consistently_with_console_video() -> None:
-    profile = DEFAULTS["hardware_profiles"]["deskmeet-b760"]
+    profile = DEFAULTS["workstation_hardware_profiles"]["deskmeet-b760"]
     pin = profile["display_guard"]
     assert profile["console_video"] == f"{pin['output']}:{pin['mode']}@{pin['rate']}"
     assert profile["display_outputs"][0] == pin["output"]
     assert pin["lane_count"] == 4 and pin["tv_host"]
-    for name, other in DEFAULTS["hardware_profiles"].items():
+    for name, other in DEFAULTS["workstation_hardware_profiles"].items():
         if name != "deskmeet-b760":
             assert "display_guard" not in other
 
 
 def test_guard_files_units_and_triggers_are_installed() -> None:
     conf = _task("Pin the display output and mode")["ansible.builtin.copy"]
-    assert "output={{ minimal_desktop_display_guard.output }}" in conf["content"]
+    assert "output={{ workstation_minimal_desktop_display_guard.output }}" in conf["content"]
     udev = _task("udev trigger")["ansible.builtin.copy"]["content"]
     assert 'ENV{HOTPLUG}=="1"' in udev and "curiosity-display-guard@hotplug.service" in udev
     sleep_hook = _task("resume hook")["ansible.builtin.copy"]
@@ -720,7 +720,7 @@ def test_guard_files_units_and_triggers_are_installed() -> None:
     assert "repair --reason %i" in units["curiosity-display-guard@.service"]
     for task in TASKS:
         if "guard" in task.get("name", "").lower() and "Remove" not in task["name"] and "Validate" not in task["name"]:
-            assert "minimal_desktop_display_guard_enabled" in str(task["when"])
+            assert "workstation_minimal_desktop_display_guard_enabled" in str(task["when"])
 
 
 def test_console_tuning_udev_cannot_amplify_a_probe_loop() -> None:

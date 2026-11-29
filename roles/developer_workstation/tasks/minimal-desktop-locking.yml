@@ -3,7 +3,7 @@
 # supplied by the host login stack, including a second factor when configured.
 - name: Configure per-user screen locking
   ansible.builtin.include_tasks: minimal-desktop-locking-user.yml
-  loop: "{{ dev_users }}"
+  loop: "{{ workstation_dev_users }}"
   loop_control:
     loop_var: dw_user
     label: "{{ dw_user.name }}"

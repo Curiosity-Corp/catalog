@@ -26,7 +26,7 @@ use super::host::{FileDigest, Host, Presence, first_line};
 use super::redact::Redactor;
 use super::{TAG, VERSION, WORD, checked};
 
-/// The check list the role installs (`catalog_tools_diagnostics_checks_path`).
+/// The check list the role installs (`workstation_catalog_tools_diagnostics_checks_path`).
 pub const DEFAULT_CHECKS: &str = "/etc/curiosity/diagnostics-checks.json";
 /// Its format.
 pub const CHECKS_SCHEMA: &str = "curiosity.workstation.diagnostics-checks/v1";

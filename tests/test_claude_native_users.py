@@ -1,9 +1,9 @@
-"""Native Claude Code for accounts that are not desktop users (claude_native_users).
+"""Native Claude Code for accounts that are not desktop users (workstation_claude_native_users).
 
 A person who works on a host over ssh only (Curiosity-Corp/catalog-internal#34:
-suzanne on dm313orange) needs the same managed native Claude Code as a dev_users
-account, but none of the desktop: a dev_users entry also gets the screen lock,
-which refuses an account with no password. claude_native_users feeds those
+suzanne on dm313orange) needs the same managed native Claude Code as a workstation_dev_users
+account, but none of the desktop: a workstation_dev_users entry also gets the screen lock,
+which refuses an account with no password. workstation_claude_native_users feeds those
 accounts through the one per-user task file, claude-code-user.yml.
 """
 from __future__ import annotations
@@ -42,15 +42,15 @@ def _expr(text: str) -> str:
     return inner[2:-2]
 
 
-def _loop(dev_users: list[dict], claude_native_users: list[dict]) -> list[dict]:
+def _loop(workstation_dev_users: list[dict], workstation_claude_native_users: list[dict]) -> list[dict]:
     loop = _task("Keep a single native Claude Code install for every managed user")["loop"]
-    return _env().compile_expression(_expr(loop))(dev_users=dev_users, claude_native_users=claude_native_users)
+    return _env().compile_expression(_expr(loop))(workstation_dev_users=workstation_dev_users, workstation_claude_native_users=workstation_claude_native_users)
 
 
-def _valid(claude_native_users: object) -> bool:
+def _valid(workstation_claude_native_users: object) -> bool:
     that = _task("Validate the Claude Code only accounts")["ansible.builtin.assert"]["that"]
     env = _env()
-    return all(env.compile_expression(cond)(claude_native_users=claude_native_users) for cond in that)
+    return all(env.compile_expression(cond)(workstation_claude_native_users=workstation_claude_native_users) for cond in that)
 
 
 MRH = {"name": "mrh", "home": "/home/mrh"}
@@ -59,7 +59,7 @@ SUZANNE = {"name": "suzanne", "home": "/home/suzanne"}
 
 def test_default_adds_no_account() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-    assert defaults["claude_native_users"] == []
+    assert defaults["workstation_claude_native_users"] == []
     assert _loop([MRH], []) == [MRH]
 
 
@@ -78,7 +78,7 @@ def test_validation_runs_before_the_install_and_under_the_same_switch() -> None:
     names = [t.get("name") for t in _tasks()]
     assert names.index("Validate the Claude Code only accounts") < names.index(
         "Keep a single native Claude Code install for every managed user")
-    assert _task("Validate the Claude Code only accounts")["when"] == "claude_native_enabled | default(true)"
+    assert _task("Validate the Claude Code only accounts")["when"] == "workstation_claude_native_enabled | default(true)"
 
 
 @pytest.mark.parametrize("users", [[], [SUZANNE], [MRH, SUZANNE]])
@@ -101,4 +101,4 @@ def test_malformed_accounts_fail(users: object) -> None:
 def test_argument_spec_declares_the_list() -> None:
     spec = yaml.safe_load((ROLE / "meta/argument_specs.yml").read_text())
     options = spec["argument_specs"]["main"]["options"]
-    assert options["claude_native_users"] == {"type": "list", "elements": "dict"}
+    assert options["workstation_claude_native_users"] == {"type": "list", "elements": "dict"}

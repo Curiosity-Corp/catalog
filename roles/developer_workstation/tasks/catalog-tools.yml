@@ -18,50 +18,50 @@
 - name: Require the catalog-tools release asset URL and its SHA-256
   ansible.builtin.assert:
     that:
-      - catalog_tools_install_url | default('') is match('^https://')
-      - catalog_tools_install_sha256 | default('') is match('^[0-9a-fA-F]{64}$')
+      - workstation_catalog_tools_install_url | default('') is match('^https://')
+      - workstation_catalog_tools_install_sha256 | default('') is match('^[0-9a-fA-F]{64}$')
     fail_msg: >-
-      Set catalog_tools_install_url to the https URL of the catalog-tools
-      release asset and catalog_tools_install_sha256 to its SHA-256 (the
+      Set workstation_catalog_tools_install_url to the https URL of the catalog-tools
+      release asset and workstation_catalog_tools_install_sha256 to its SHA-256 (the
       catalog-tools.sha256 file next to it) before enabling catalog-tools.
 
 - name: Require read-only diagnostics targets outside StreamStack and Sunshine
   ansible.builtin.assert:
     that:
-      - catalog_tools_diagnostics_services is sequence
-      - catalog_tools_diagnostics_services is not string
+      - workstation_catalog_tools_diagnostics_services is sequence
+      - workstation_catalog_tools_diagnostics_services is not string
       - >-
-        catalog_tools_diagnostics_services
+        workstation_catalog_tools_diagnostics_services
         | reject('match', '^[A-Za-z0-9][A-Za-z0-9@_.:-]*[.](service|timer|socket|path|mount)$')
         | list | length == 0
       - >-
-        catalog_tools_diagnostics_services
+        workstation_catalog_tools_diagnostics_services
         | select('search', '(?i)streamstack|sunshine')
         | list | length == 0
-      - catalog_tools_diagnostics_disk_paths is sequence
-      - catalog_tools_diagnostics_disk_paths is not string
-      - catalog_tools_diagnostics_disk_paths | reject('match', '^/') | list | length == 0
-      - catalog_tools_diagnostics_disk_paths | select('search', '(^|/)[.][.](/|$)') | list | length == 0
-      - catalog_tools_diagnostics_min_free_mib | string is match('^[1-9][0-9]*$')
-      - catalog_tools_diagnostics_stale_after_days | string is match('^[1-9][0-9]*$')
+      - workstation_catalog_tools_diagnostics_disk_paths is sequence
+      - workstation_catalog_tools_diagnostics_disk_paths is not string
+      - workstation_catalog_tools_diagnostics_disk_paths | reject('match', '^/') | list | length == 0
+      - workstation_catalog_tools_diagnostics_disk_paths | select('search', '(^|/)[.][.](/|$)') | list | length == 0
+      - workstation_catalog_tools_diagnostics_min_free_mib | string is match('^[1-9][0-9]*$')
+      - workstation_catalog_tools_diagnostics_stale_after_days | string is match('^[1-9][0-9]*$')
     fail_msg: >-
-      catalog_tools_diagnostics_services must list systemd unit names (none of
-      them StreamStack or Sunshine), catalog_tools_diagnostics_disk_paths
-      absolute paths, and catalog_tools_diagnostics_min_free_mib and
-      catalog_tools_diagnostics_stale_after_days positive integers.
+      workstation_catalog_tools_diagnostics_services must list systemd unit names (none of
+      them StreamStack or Sunshine), workstation_catalog_tools_diagnostics_disk_paths
+      absolute paths, and workstation_catalog_tools_diagnostics_min_free_mib and
+      workstation_catalog_tools_diagnostics_stale_after_days positive integers.
 
 - name: Install catalog-tools
   ansible.builtin.get_url:
-    url: "{{ catalog_tools_install_url }}"
-    dest: "{{ catalog_tools_install_path }}"
-    checksum: "sha256:{{ catalog_tools_install_sha256 }}"
+    url: "{{ workstation_catalog_tools_install_url }}"
+    dest: "{{ workstation_catalog_tools_install_path }}"
+    checksum: "sha256:{{ workstation_catalog_tools_install_sha256 }}"
     owner: root
     group: root
     mode: "0755"
 
 - name: Create the diagnostics check list folder
   ansible.builtin.file:
-    path: "{{ catalog_tools_diagnostics_checks_path | dirname }}"
+    path: "{{ workstation_catalog_tools_diagnostics_checks_path | dirname }}"
     state: directory
     owner: root
     group: root
@@ -73,13 +73,13 @@
       {{
         {
           'schema': 'curiosity.workstation.diagnostics-checks/v1',
-          'services': catalog_tools_diagnostics_services | list,
-          'disk_paths': catalog_tools_diagnostics_disk_paths | list,
-          'disk_min_free_mib': catalog_tools_diagnostics_min_free_mib | int,
-          'stale_after_days': catalog_tools_diagnostics_stale_after_days | int
+          'services': workstation_catalog_tools_diagnostics_services | list,
+          'disk_paths': workstation_catalog_tools_diagnostics_disk_paths | list,
+          'disk_min_free_mib': workstation_catalog_tools_diagnostics_min_free_mib | int,
+          'stale_after_days': workstation_catalog_tools_diagnostics_stale_after_days | int
         } | to_nice_json
       }}
-    dest: "{{ catalog_tools_diagnostics_checks_path }}"
+    dest: "{{ workstation_catalog_tools_diagnostics_checks_path }}"
     owner: root
     group: root
     mode: "0644"
@@ -90,15 +90,15 @@
       #!/bin/sh
       # Managed by Curiosity-Corp/catalog (developer_workstation, catalog-tools.yml).
       # Read-only GPU and accelerator report (docs/gpu-accelerators.md).
-      exec {{ catalog_tools_install_path | quote }} gpu-status "$@"
-    dest: "{{ catalog_tools_gpu_status_command_path }}"
+      exec {{ workstation_catalog_tools_install_path | quote }} gpu-status "$@"
+    dest: "{{ workstation_catalog_tools_gpu_status_command_path }}"
     owner: root
     group: root
     mode: "0755"
-  when: catalog_tools_gpu_status_enabled | bool
+  when: workstation_catalog_tools_gpu_status_enabled | bool
 
 - name: Remove the curiosity-gpu-status command when it is turned off
   ansible.builtin.file:
-    path: "{{ catalog_tools_gpu_status_command_path }}"
+    path: "{{ workstation_catalog_tools_gpu_status_command_path }}"
     state: absent
-  when: not (catalog_tools_gpu_status_enabled | bool)
+  when: not (workstation_catalog_tools_gpu_status_enabled | bool)

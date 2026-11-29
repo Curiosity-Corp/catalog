@@ -1,5 +1,5 @@
 # Managed by the curiosity workstation role (streamstack task group).
-# StreamStack Camera (/dev/video{{ streamstack_program_video_nr | int }} "{{ streamstack_program_label }}") is a v4l2loopback node with exclusive_caps=1: until the
+# StreamStack Camera (/dev/video{{ workstation_streamstack_program_video_nr | int }} "{{ workstation_streamstack_program_label }}") is a v4l2loopback node with exclusive_caps=1: until the
 # Console writes it, it offers only output capability. WirePlumber probes the node when udev announces it (module
 # load at boot) and never again, so PipeWire, Firefox and the camera portal do not list it until WirePlumber
 # probes it a second time. After the Console has fed the node, this one-shot asks `streamstack camera-publish` to
@@ -9,7 +9,7 @@
 Description=Publish StreamStack Camera to PipeWire (one WirePlumber restart after the Console feeds it)
 After=graphical-session.target pipewire.service wireplumber.service streamstack-console.service
 Wants=streamstack-console.service
-{% for user in streamstack_console_users %}
+{% for user in workstation_streamstack_console_users %}
 ConditionUser=|{{ user }}
 {% endfor %}
 
