@@ -87,11 +87,29 @@ pub fn parse_policy(output: &str) -> BTreeMap<String, Option<String>> {
     found
 }
 
-/// From `apt-cache showpkg NAME`: the packages that provide NAME.
-pub fn parse_reverse_provides(output: &str) -> Vec<String> {
-    let mut providers = Vec::new();
+/// From `apt-cache showpkg NAME`: the packages that provide NAME, or `None`
+/// when the output has no block for NAME itself.
+///
+/// apt treats a name it does not know as a pattern when the name holds a
+/// regular expression character: `g++` becomes the regex `g+`, and showpkg
+/// then prints a block for every matching package (catalog#192). Only the
+/// block headed `Package: NAME` speaks for NAME.
+pub fn parse_reverse_provides(output: &str, name: &str) -> Option<Vec<String>> {
+    let mut providers: Option<Vec<String>> = None;
+    let mut in_block = false;
     let mut inside = false;
     for line in output.lines() {
+        if let Some(package) = line.strip_prefix("Package:") {
+            in_block = package.trim() == name;
+            inside = false;
+            if in_block {
+                providers.get_or_insert_with(Vec::new);
+            }
+            continue;
+        }
+        if !in_block {
+            continue;
+        }
         if line.starts_with("Reverse Provides:") {
             inside = true;
             continue;
@@ -99,13 +117,15 @@ pub fn parse_reverse_provides(output: &str) -> Vec<String> {
         if !inside {
             continue;
         }
-        if line.ends_with(':') && !line.starts_with(char::is_whitespace) {
-            break;
+        if line.trim_end().ends_with(':') && !line.starts_with(char::is_whitespace) {
+            inside = false;
+            continue;
         }
         if let Some(package) = line.split_whitespace().next()
-            && !providers.iter().any(|known| known == package)
+            && let Some(known) = providers.as_mut()
+            && !known.iter().any(|seen| seen == package)
         {
-            providers.push(package.to_owned());
+            known.push(package.to_owned());
         }
     }
     providers
@@ -163,6 +183,21 @@ const TRANSIENT_MARKERS: &[&str] = &[
     "timeout",
 ];
 
+/// What apt prints when it could not fetch an index. `apt-get update` reports
+/// a network failure (no name resolution, no connection, a timeout) only as a
+/// warning and still exits 0, with that source's lists left out; only an
+/// archive fault such as a hash sum mismatch makes it exit 100 (catalog#192).
+const MISSED_INDEX_MARKERS: &[&str] = &["failed to fetch", "some index files failed to download"];
+
+/// True when apt's output shows that `update` left an index out, whatever
+/// its exit status.
+pub fn missed_an_index(output: &str) -> bool {
+    let output = output.to_lowercase();
+    MISSED_INDEX_MARKERS
+        .iter()
+        .any(|marker| output.contains(marker))
+}
+
 /// True when apt's output shows a failure that a later attempt can clear.
 pub fn is_transient_update_failure(output: &str) -> bool {
     let output = output.to_lowercase();
@@ -193,9 +228,10 @@ impl From<Output> for UpdateRun {
     }
 }
 
-/// Run `update` up to `attempts` times. A transient failure waits `backoff`,
-/// doubled each time, then retries; any other failure, a runner error, and a
-/// transient failure on the last attempt fail closed.
+/// Run `update` up to `attempts` times. A run that exits 0 but left an index
+/// out (see [`missed_an_index`]) is a failure too. A transient failure waits
+/// `backoff`, doubled each time, then retries; any other failure, a runner
+/// error, and a transient failure on the last attempt fail closed.
 pub fn update_with_retry(
     mut run: impl FnMut() -> Result<UpdateRun>,
     mut sleep: impl FnMut(Duration),
@@ -206,22 +242,26 @@ pub fn update_with_retry(
     let mut wait = backoff;
     for attempt in 1..=attempts {
         let result = run()?;
-        if result.success {
+        let missed = missed_an_index(&result.output);
+        if result.success && !missed {
             return Ok(());
         }
+        let status = if result.success {
+            format!("{}, but an index was not fetched", result.status)
+        } else {
+            result.status.clone()
+        };
         let said = tail(result.output.as_bytes());
         if !is_transient_update_failure(&result.output) {
             bail!(
-                "apt-get update failed ({}) on attempt {attempt} of {attempts}, \
-                 not a transient fetch failure, so not retried: {said}",
-                result.status
+                "apt-get update failed ({status}) on attempt {attempt} of {attempts}, \
+                 not a transient fetch failure, so not retried: {said}"
             );
         }
         if attempt == attempts {
             bail!(
-                "apt-get update failed ({}) on all {attempts} attempts; \
-                 the archive stayed unreachable or inconsistent: {said}",
-                result.status
+                "apt-get update failed ({status}) on all {attempts} attempts; \
+                 the archive stayed unreachable or inconsistent: {said}"
             );
         }
         eprintln!(
@@ -233,6 +273,15 @@ pub fn update_with_retry(
         wait = wait.saturating_mul(2);
     }
     unreachable!("the last attempt returns or fails")
+}
+
+/// How many of the file names in apt's lists directory are package indexes
+/// (`..._binary-amd64_Packages`, compressed or not).
+pub fn count_package_indexes<'a>(names: impl IntoIterator<Item = &'a str>) -> usize {
+    names
+        .into_iter()
+        .filter(|name| name.contains("_Packages"))
+        .count()
 }
 
 /// apt with its lists and caches in a private directory.
@@ -288,7 +337,29 @@ impl Apt {
             std::thread::sleep,
             UPDATE_ATTEMPTS,
             UPDATE_BACKOFF,
-        )
+        )?;
+        let lists = self.directory.join("lists");
+        if self.package_indexes()? == 0 {
+            bail!(
+                "apt-get update reported success but left no package index in {}; \
+                 the probe would see only the image's installed packages",
+                lists.display()
+            );
+        }
+        Ok(())
+    }
+
+    /// The package indexes in the private lists directory.
+    fn package_indexes(&self) -> Result<usize> {
+        let lists = self.directory.join("lists");
+        let entries = std::fs::read_dir(&lists)
+            .with_context(|| format!("cannot read {}", lists.display()))?;
+        let mut names = Vec::new();
+        for entry in entries {
+            let entry = entry.with_context(|| format!("cannot read {}", lists.display()))?;
+            names.push(entry.file_name().to_string_lossy().into_owned());
+        }
+        Ok(count_package_indexes(names.iter().map(String::as_str)))
     }
 
     /// Candidate versions of the named packages.
@@ -310,6 +381,13 @@ impl Apt {
     /// What apt would install for NAME, which has no candidate of its own:
     /// `None` when apt cannot install it, else the providing package.
     pub fn installs(&self, name: &str) -> Result<Option<String>> {
+        let showpkg = self.run("apt-cache", &["showpkg", name])?;
+        // No block for NAME: apt does not know it, and would act on a pattern
+        // match instead (`g++` as the regex `g+`), so NAME is missing.
+        let listing = String::from_utf8_lossy(&showpkg.stdout);
+        let Some(providers) = parse_reverse_provides(&listing, name) else {
+            return Ok(None);
+        };
         let output = self.run(
             "apt-get",
             &["--simulate", "--no-install-recommends", "install", name],
@@ -320,8 +398,6 @@ impl Apt {
         // apt 2.x writes its "Note, selecting ..." line to stderr, older apt to stdout.
         let mut simulation = String::from_utf8_lossy(&output.stdout).into_owned();
         simulation.push_str(&String::from_utf8_lossy(&output.stderr));
-        let showpkg = self.run("apt-cache", &["showpkg", name])?;
-        let providers = parse_reverse_provides(&String::from_utf8_lossy(&showpkg.stdout));
         match choose_provider(&simulation, name, &providers) {
             Some(provider) => Ok(Some(provider)),
             None => bail!(
@@ -427,8 +503,74 @@ jq:
     #[test]
     fn reverse_provides() {
         let output = "Package: dnsutils\nVersions: \n\nReverse Depends: \n  bind9-host,dnsutils\nDependencies: \nProvides: \nReverse Provides: \nbind9-dnsutils 1:9.20.15-1 (= )\nbind9-dnsutils 1:9.20.11-4 (= )\n";
-        assert_eq!(parse_reverse_provides(output), ["bind9-dnsutils"]);
-        assert!(parse_reverse_provides("Package: jq\nReverse Provides: \n").is_empty());
+        assert_eq!(
+            parse_reverse_provides(output, "dnsutils").as_deref(),
+            Some(&["bind9-dnsutils".to_owned()][..])
+        );
+        assert_eq!(
+            parse_reverse_provides("Package: jq\nReverse Provides: \n", "jq").as_deref(),
+            Some(&[][..])
+        );
+    }
+
+    /// `apt-cache showpkg g++` on Ubuntu 22.04 (apt 2.4.15) when `update`
+    /// fetched nothing: apt does not know `g++` and matches the regex `g+`
+    /// against the image's installed packages (catalog#192, CI job 3466750).
+    const SHOWPKG_GXX_AS_REGEX_2204: &str = concat!(
+        "Package: libgpg-error-l10n\n",
+        "Versions: \n",
+        "\n",
+        "Reverse Depends: \n",
+        "  libgpg-error0,libgpg-error-l10n\n",
+        "Dependencies: \n",
+        "Provides: \n",
+        "Reverse Provides: \n",
+        "Package: dpkg\n",
+        "Versions: \n",
+        "1.21.1ubuntu2.6 (/var/lib/dpkg/status)\n",
+        " Description Language: \n",
+        "                 File: /var/lib/dpkg/status\n",
+        "                  MD5: 2f156c6a30cc39895ad3487111e8c190\n",
+        "\n",
+        "\n",
+        "Reverse Depends: \n",
+        "  perl-base,dpkg 1.17.17\n",
+        "  libapt-pkg6.0,dpkg 1.20.8\n",
+        "Dependencies: \n",
+        "1.21.1ubuntu2.6 - libbz2-1.0 (0 (null)) tar (2 1.28-1) apt (0 (null)) \n",
+        "Provides: \n",
+        "1.21.1ubuntu2.6 - \n",
+        "Reverse Provides: \n",
+        "Package: manpages-fr-extra\n",
+        "Versions: \n",
+        "\n",
+        "Reverse Depends: \n",
+        "  procps,manpages-fr-extra\n",
+        "Dependencies: \n",
+        "Provides: \n",
+        "Reverse Provides: \n",
+    );
+
+    #[test]
+    fn reverse_provides_of_a_name_apt_only_matched_as_a_regex() {
+        assert_eq!(
+            parse_reverse_provides(SHOWPKG_GXX_AS_REGEX_2204, "g++"),
+            None
+        );
+    }
+
+    #[test]
+    fn reverse_provides_reads_only_the_named_block() {
+        let output = "Package: dnsutils\nVersions: \n\nReverse Depends: \n  bind9-host,dnsutils\nDependencies: \nProvides: \nReverse Provides: \nbind9-dnsutils 1:9.20.15-1 (= )\nPackage: dnsutils-extra\nVersions: \nReverse Provides: \nunrelated 1.0 (= )\n";
+        assert_eq!(
+            parse_reverse_provides(output, "dnsutils").as_deref(),
+            Some(&["bind9-dnsutils".to_owned()][..])
+        );
+        let later = format!("Package: other\nReverse Provides: \nnoise 1 (= )\n{output}");
+        assert_eq!(
+            parse_reverse_provides(&later, "dnsutils").as_deref(),
+            Some(&["bind9-dnsutils".to_owned()][..])
+        );
     }
 
     fn failed(output: &str) -> UpdateRun {
@@ -490,6 +632,76 @@ jq:
             "E: Could not open lock file /var/lib/apt/lists/lock - open (13: Permission denied)\n"
         ));
         assert!(!is_transient_update_failure(""));
+    }
+
+    /// `apt-get -qq update` on Ubuntu 22.04 (apt 2.4.15) with an unreachable
+    /// archive: exit status 0, warnings only, no lists (catalog#192).
+    const UNREACHABLE_2204: &str = "W: Failed to fetch http://archive.ubuntu.com/ubuntu/dists/jammy/InRelease  Could not resolve 'archive.ubuntu.com'\nW: Some index files failed to download. They have been ignored, or old ones used instead.\n";
+
+    fn exited_zero(output: &str) -> UpdateRun {
+        UpdateRun {
+            success: true,
+            status: "exit status: 0".into(),
+            output: output.into(),
+        }
+    }
+
+    #[test]
+    fn missed_indexes_are_seen_whatever_the_exit_status() {
+        assert!(missed_an_index(UNREACHABLE_2204));
+        assert!(missed_an_index(RESYNC_2204));
+        assert!(!missed_an_index(
+            "rm: cannot remove '/var/cache/apt/archives/partial/*.deb': Permission denied\n"
+        ));
+        assert!(!missed_an_index(""));
+    }
+
+    #[test]
+    fn update_retries_when_apt_exits_zero_but_missed_an_index() {
+        let (result, made, waits) = scripted(vec![exited_zero(UNREACHABLE_2204), succeeded()], 4);
+        assert!(result.is_ok());
+        assert_eq!(made, 2);
+        assert_eq!(waits, [Duration::from_secs(10)]);
+    }
+
+    #[test]
+    fn update_fails_closed_when_every_run_exits_zero_but_missed_an_index() {
+        let (result, made, _) = scripted(vec![exited_zero(UNREACHABLE_2204); 3], 3);
+        let message = result.unwrap_err().to_string();
+        assert_eq!(made, 3);
+        assert!(message.contains("on all 3 attempts"), "{message}");
+        assert!(message.contains("an index was not fetched"), "{message}");
+        assert!(
+            message.contains("Could not resolve 'archive.ubuntu.com'"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn package_indexes_are_counted_from_list_file_names() {
+        assert_eq!(
+            count_package_indexes([
+                "archive.ubuntu.com_ubuntu_dists_jammy_InRelease",
+                "archive.ubuntu.com_ubuntu_dists_jammy_main_binary-amd64_Packages.lz4",
+                "security.ubuntu.com_ubuntu_dists_jammy-security_main_binary-amd64_Packages",
+                "auxfiles",
+                "partial",
+            ]),
+            2
+        );
+        assert_eq!(count_package_indexes(["auxfiles", "partial"]), 0);
+    }
+
+    #[test]
+    fn empty_lists_directory_has_no_package_index() {
+        let directory = tempfile::tempdir().unwrap();
+        let apt = Apt::new(directory.path()).unwrap();
+        assert_eq!(apt.package_indexes().unwrap(), 0);
+        let index = directory
+            .path()
+            .join("lists/trixie_main_binary-amd64_Packages.lz4");
+        std::fs::write(index, "").unwrap();
+        assert_eq!(apt.package_indexes().unwrap(), 1);
     }
 
     #[test]
