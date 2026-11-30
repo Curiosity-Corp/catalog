@@ -16,11 +16,17 @@ stock image of each platform (`ubuntu:22.04`, `ubuntu:24.04`, `ubuntu:26.04`,
 (`public.ecr.aws/docker/library/`, catalog#97). The probe runs `apt-get update` with apt's lists and
 caches in a private directory, so it needs no root. A mirror resync or network hiccup
 (a failed fetch, a hash sum mismatch, a timeout) is retried, up to four attempts with
-backoff; any other apt error fails the probe at once (catalog#172). It then asks
+backoff; any other apt error fails the probe at once (catalog#172). apt reports a
+fetch it could not make for a network reason only as a warning and still exits 0, so a
+run that names a failed fetch counts as failed whatever its exit status, and the probe
+refuses to go on when the lists hold no package index (catalog#192); otherwise it would
+see only the image's installed packages. It then asks
 `apt-cache policy` for every package. A name without a candidate gets a
 simulated install (`apt-get --simulate install`). When that works, the name is
 virtual, and the probe records the package that provides it (from
-`apt-cache showpkg`). Otherwise the name is missing. `platform-evidence`
+`apt-cache showpkg`). A name apt does not know is missing without that step: apt
+would match `g++` as the regex `g+` and answer for other packages (catalog#192).
+Otherwise the name is missing. `platform-evidence`
 assembles the results into one dated file, its artifact
 `evidence/platform-packages-<date>.json`.
 
