@@ -51,6 +51,13 @@ def _include_file(task: dict) -> str | None:
     include = task.get("ansible.builtin.include_tasks")
     return include.get("file") if isinstance(include, dict) else include
 
+def _ansible_bool(value: object) -> bool:
+    """Ansible's `bool` filter: true for True, 1 and yes/on/true/y/1 strings."""
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("yes", "on", "1", "true", "y")
+
+
 def _render(name: str, **overrides: object) -> str:
     # Ansible's template module defaults to trim_blocks=True and keeps the
     # template's trailing newline.
@@ -60,6 +67,7 @@ def _render(name: str, **overrides: object) -> str:
         trim_blocks=True,
         keep_trailing_newline=True,
     )
+    env.filters["bool"] = _ansible_bool
     variables = {**DEFAULTS, **overrides}
     return env.get_template(name).render(**variables)
 
