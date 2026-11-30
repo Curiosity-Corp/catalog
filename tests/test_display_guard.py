@@ -329,7 +329,7 @@ def test_concurrent_triggers_coalesce(env: Path, monkeypatch: pytest.MonkeyPatch
     guard.STATE_DIR.mkdir(parents=True)
     with open(guard.STATE_DIR / "lock", "w") as held:
         fcntl.flock(held, fcntl.LOCK_EX)
-        assert guard.repair(_cfg(), "hotplug") == 0
+        assert guard.repair(_cfg(), "hotplug") == guard.BUSY
     assert x.calls == []
 
 
@@ -1045,3 +1045,161 @@ def test_helper_applies_a_pinned_8k30_not_the_listed_8k60() -> None:
     )
     calls = _run_helper(query, PIN30)
     assert calls[0] == "--output DP-4 --mode 7680x4320 --rate 30.00 --primary"
+
+
+# --- catalog#194 part 2: a forced repair is not lost to the lock, and a sink that
+# keeps dropping while the TV is on is a fault ---------------------------------------
+# 2026-11-30 23:05-23:13Z: every sink-return forced repair met the unforced udev
+# hotplug run holding the lock, was logged "coalesced" and dropped; ~15 were lost
+# before one won. Meanwhile the sink dropped hotplug every ~10 s with the TV on
+# and every assess still read ok.
+
+
+def _hold_lock() -> "object":
+    guard.STATE_DIR.mkdir(parents=True, exist_ok=True)
+    handle = open(guard.STATE_DIR / "lock", "w")  # noqa: SIM115 - held across ticks
+    guard.fcntl.flock(handle, guard.fcntl.LOCK_EX | guard.fcntl.LOCK_NB)
+    return handle
+
+
+def test_a_repair_that_meets_a_running_one_says_busy(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _kernel_connector(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    holder = _hold_lock()
+    try:
+        assert guard.repair(_cfg(), "sink-return", force=True) == guard.BUSY
+    finally:
+        holder.close()
+    assert x.offs() == 0
+
+
+def test_the_cli_keeps_exit_0_for_a_coalesced_udev_run(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The udev hotplug unit must not read "failed" because the watch loop's repair
+    # held the lock.
+    _kernel_connector(env)
+    monkeypatch.setattr(guard, "run", FakeX(("7680x4320", "60")).run)
+    monkeypatch.setattr(guard, "load_config", _cfg)
+    monkeypatch.setattr(guard.signal, "signal", lambda *a: None)
+    holder = _hold_lock()
+    try:
+        assert guard.main(["repair", "--reason", "hotplug"]) == 0
+    finally:
+        holder.close()
+
+
+def test_a_forced_repair_that_meets_the_lock_runs_when_it_frees(
+    env: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conn = _kernel_connector(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    held: dict[str, object] = {}
+
+    def tick(t: int) -> None:
+        if t == 8:
+            (conn / "status").write_text("disconnected\n")
+        if t == 9:
+            (conn / "status").write_text("connected\n")  # sink-return: forced, due in 5 s
+            held["lock"] = _hold_lock()  # the udev hotplug run takes the lock
+        if t == 13:
+            held.pop("lock").close()  # ... and finishes, verdict ok, no modeset
+
+    Clock(monkeypatch, ticks=30, on_tick=tick)
+    _watch()
+    assert x.offs() == 1, x.calls
+    out = capsys.readouterr().out
+    assert "another repair is running" in out
+    assert "kept pending" in out
+
+
+def test_a_forced_repair_answered_by_the_lock_holder_is_not_repeated(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The holder was a real repair that ended after the trigger: it answered it.
+    conn = _kernel_connector(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    held: dict[str, object] = {}
+
+    def tick(t: int) -> None:
+        if t == 8:
+            (conn / "status").write_text("disconnected\n")
+        if t == 9:
+            (conn / "status").write_text("connected\n")
+            held["lock"] = _hold_lock()
+        if t == 12:
+            state = guard.load_state()
+            state["last_repair_end"] = guard.time.time()
+            guard.save_state(state)
+            held.pop("lock").close()
+
+    Clock(monkeypatch, ticks=30, on_tick=tick)
+    _watch()
+    assert x.offs() == 0, x.calls
+
+
+def test_sink_flap_counts_a_sustained_run_of_returns_with_the_tv_on() -> None:
+    flap = guard.SinkFlap()
+    now = 1_000.0
+    verdicts = []
+    for i in range(12):  # a hotplug pair every ~10 s for two minutes
+        verdicts.append(flap.feed(now + 10 * i, returned=True, tv_on=True))
+    assert verdicts.count("fault") == 1
+    assert verdicts.index("fault") == guard.SINK_FLAP_COUNT - 1
+    assert flap.fault_since is not None
+    # the sink holds again: the fault clears once the window has no returns
+    assert flap.feed(now + 120 + guard.SINK_FLAP_WINDOW + 1, returned=False, tv_on=True) == "cleared"
+    assert flap.fault_since is None
+
+
+def test_sink_flap_ignores_the_tv_off_sparse_returns_and_double_reports() -> None:
+    off = guard.SinkFlap()
+    assert all(off.feed(1_000.0 + 10 * i, returned=True, tv_on=False) is None for i in range(20))
+    sparse = guard.SinkFlap()  # 3-4 an hour is what 8K60 did on a good day
+    assert all(sparse.feed(1_000.0 + 900 * i, returned=True, tv_on=True) is None for i in range(20))
+    double = guard.SinkFlap()  # sysfs and X report the same return
+    for i in range(guard.SINK_FLAP_COUNT - 1):
+        assert double.feed(1_000.0 + 10 * i, returned=True, tv_on=True) is None
+        assert double.feed(1_000.0 + 10 * i + 1, returned=True, tv_on=True) is None
+    # a TV that goes off ends a fault
+    on = guard.SinkFlap()
+    for i in range(guard.SINK_FLAP_COUNT):
+        on.feed(1_000.0 + 10 * i, returned=True, tv_on=True)
+    assert on.fault_since is not None
+    assert on.feed(1_100.0, returned=False, tv_on=False) == "cleared"
+
+
+def test_a_flapping_sink_with_the_tv_on_is_a_fault_not_ok(
+    env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conn = _kernel_connector(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    tv = tmp_path / "tv"
+    tv.write_text("on\n")
+    monkeypatch.setenv("CURIOSITY_DISPLAY_GUARD_TV_FILE", str(tv))
+    # disconnected on odd ticks, connected on even ones: a return every 10 s
+    Clock(monkeypatch, ticks=30, on_tick=lambda t: (conn / "status").write_text(
+        "disconnected\n" if t % 2 else "connected\n"))
+    _watch()
+    out = capsys.readouterr().out
+    assert out.count("FAULT: the sink is not locking") == 1, out
+    assert guard.load_state().get("sink_not_locking_since")
+    (conn / "status").write_text("connected\n")
+    verdict = guard.verdict(_cfg())
+    assert not verdict.ok and "sink-not-locking" in verdict.problems
+
+
+def test_a_healthy_sink_with_the_tv_on_stays_ok(env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _kernel_connector(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    tv = tmp_path / "tv"
+    tv.write_text("on\n")
+    monkeypatch.setenv("CURIOSITY_DISPLAY_GUARD_TV_FILE", str(tv))
+    Clock(monkeypatch, ticks=30)
+    _watch()
+    assert "sink_not_locking_since" not in guard.load_state()
+    assert guard.verdict(_cfg()).ok

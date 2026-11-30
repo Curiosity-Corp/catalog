@@ -115,6 +115,19 @@ FORCED_DEBOUNCE_MAX = 30
 # and re-applied only if the picture reads broken. Three of the four blanks of
 # 2026-11-30 19:46-19:47Z were such echoes. A sink returning is never an echo.
 WAKE_ECHOES = {"tv-wake", "sink-wake", "idle-wake"}
+# repair()'s answer when another repair holds the lock. The watch loop keeps a
+# forced repair pending on it and retries when the lock frees: on 2026-11-30
+# 23:05-23:13Z about 15 forced repairs were dropped this way while the unforced
+# udev hotplug run held the lock and read ok (catalog#194).
+BUSY = 3
+# A sink that keeps returning while the TV is on is not locking the pinned mode
+# (2026-11-30 23:05Z on: a hotplug pair on DP-4 every ~10 s at 8K30, against 3-4
+# an hour at 8K60, while X, sysfs and the DP link all read fine). This many
+# returns inside the window, with the TV on, is a fault. Returns closer than
+# SINK_FLAP_SAME apart are one (sysfs and X report the same return).
+SINK_FLAP_COUNT = 5
+SINK_FLAP_WINDOW = 120
+SINK_FLAP_SAME = 3
 
 
 def log(message: str, **fields: Any) -> None:
@@ -647,7 +660,7 @@ def repair(cfg: Config, reason: str, force: bool = False, since: float | None = 
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         log("another repair is running; this trigger is coalesced", reason=reason)
-        return 0
+        return BUSY
     try:
         force = force or reason in FORCED_REASONS
         state = load_state()
@@ -796,6 +809,37 @@ def idle_ms() -> int | None:
         return None
 
 
+class SinkFlap:
+    """Counts sink returns; a sustained run of them with the TV on is a fault. Pure."""
+
+    def __init__(self) -> None:
+        self.returns: list[float] = []
+        self.fault_since: float | None = None
+
+    def feed(self, now: float, returned: bool, tv_on: bool) -> str | None:
+        """"fault" when the run starts, "cleared" when it ends, else None."""
+        if returned and (not self.returns or now - self.returns[-1] >= SINK_FLAP_SAME):
+            self.returns.append(now)
+        self.returns = [t for t in self.returns if now - t <= SINK_FLAP_WINDOW]
+        if self.fault_since is None:
+            if tv_on and len(self.returns) >= SINK_FLAP_COUNT:
+                self.fault_since = now
+                return "fault"
+        elif not tv_on or not self.returns:
+            self.fault_since = None
+            return "cleared"
+        return None
+
+
+def verdict(cfg: Config, deep: bool = False) -> Assessment:
+    """assess(), plus the faults only the watch loop can see (state.json)."""
+    result = assess(cfg, deep=deep)
+    if load_state().get("sink_not_locking_since"):
+        result.problems.append("sink-not-locking")
+        result.ok = False
+    return result
+
+
 class WakeDetector:
     """Turns polled samples into wake events. Pure, so it is unit tested."""
 
@@ -901,6 +945,10 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
     x_disconnected = False
     last_tv_poll = 0.0
     tv: str | None = None
+    flap = SinkFlap()
+    state = load_state()
+    if state.pop("sink_not_locking_since", None) is not None:
+        save_state(state)  # a fault from an earlier run is re-measured, not assumed
     heal_forced_off(cfg, force_check=True)
     log("watching", output=cfg.output, mode=f"{cfg.mode}@{cfg.rate:g}", tv=cfg.tv_host or "none", tv_mac=cfg.tv_mac or "none")
     while True:
@@ -946,8 +994,14 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
             log("quiet window closed: assessing what was deferred")
             repair(cfg, "deferred")
         if forced is not None and forced.due <= now:
-            repair(cfg, forced.reason, force=True, since=forced.first)
-            forced = None
+            if repair(cfg, forced.reason, force=True, since=forced.first) == BUSY:
+                # Another repair holds the lock (the udev hotplug run, usually
+                # unforced). Retry next tick; if that run really repaired, the
+                # retry sees it through since= and does nothing.
+                forced.due = now + interval
+                log("forced repair kept pending until the running repair ends", reason=forced.reason)
+            else:
+                forced = None
         due = [item for item in pending if item[0] <= now]
         pending = [item for item in pending if item[0] > now]
         for _, event in due:
@@ -967,6 +1021,20 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
             x_disconnected = False
             log("wake edge detected", event="sink-return", source="x")
             forced = schedule_forced(forced, "sink-return", time.time())
+            events.append("sink-return")
+        flapped = flap.feed(now, "sink-return" in events, detector.tv == "on")
+        if flapped == "fault":
+            state = load_state()
+            state["sink_not_locking_since"] = now
+            save_state(state)
+            log("FAULT: the sink is not locking: it keeps dropping while the TV is on",
+                returns=len(flap.returns), window=SINK_FLAP_WINDOW, output=cfg.output,
+                mode=f"{cfg.mode}@{cfg.rate:g}")
+        elif flapped == "cleared":
+            state = load_state()
+            state.pop("sink_not_locking_since", None)
+            save_state(state)
+            log("sink is holding again", output=cfg.output, tv=detector.tv or "unknown")
         if result.ok:
             bad_ticks = 0
         else:
@@ -994,7 +1062,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     cfg = load_config()
     if args.command == "check":
-        result = assess(cfg, deep=args.deep)
+        result = verdict(cfg, deep=args.deep)
         if args.json:
             print(json.dumps({"ok": result.ok, "problems": result.problems, "facts": result.facts}))
         else:
@@ -1003,7 +1071,8 @@ def main(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGTERM, _terminate)
     if args.command == "repair":
         heal_forced_off(cfg)
-        return repair(cfg, args.reason, args.force)
+        code = repair(cfg, args.reason, args.force)
+        return 0 if code == BUSY else code  # coalesced into the running repair
     return watch(cfg)
 
 

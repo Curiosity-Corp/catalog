@@ -1088,7 +1088,12 @@ pinned output (`rc rcN: <output> as ...`), which means a renegotiated link that
 X still reports as lit, and answers a burst of them with one forced re-apply.
 It does not act on `User-defined mode not supported`: drm prints that line on
 every connector probe when the `video=` boot argument's mode fails validation,
-so it is not a refused modeset. When a panel cannot hold the top mode on its
+so it is not a refused modeset. A forced re-apply that finds another repair
+running (the udev hotplug run) stays pending and runs when the lock frees,
+unless that run already repaired. A sink that returns five times inside two
+minutes while the TV is on is a fault (`FAULT: the sink is not locking` in the
+journal, `sink-not-locking` from `curiosity-display-guard check`): the pinned
+mode does not train on that cable, and only a different pin or cable fixes it. When a panel cannot hold the top mode on its
 cable and port, pin the best mode it holds with the profile's `mode` and
 `rate` (and `console_video` to match): a stable picture outranks the top mode. `tv_mac` makes it find the TV by MAC when DHCP moves it (the TV went from
 `.250` to `.5`). Read the result with
