@@ -1065,6 +1065,18 @@ workstation_ziti_health_check_probe_hosts: []
 workstation_ziti_health_check_grace: 60
 workstation_ziti_health_check_min_interval: 600
 workstation_ziti_health_check_timeout: 15
+# Restart a tunnel stuck unauthenticated (catalog#193): the identity stays Loaded
+# and DNS resolves, but after a controller restart the SDK lost its controller
+# session and its journal repeats "status is not authorized" / "no API session" /
+# "is not fully authenticated" with no "authorization successful". Only when every
+# active identity in the unit is a cert identity (it re-authenticates from disk;
+# an OIDC identity would need a browser sign-in again), behind the same min-interval guard. false turns this check off.
+workstation_ziti_health_check_auth_restart: true
+# Seconds the signature must last before a restart. 90 s rides out a controller
+# fail-over the SDK recovers from by itself (seconds, and a token lifetime of
+# 5 minutes hides a shorter blip), while a real stall (8 to 20 minutes on
+# v1.20.0) ends within about 3.5 minutes with the 2-minute timer.
+workstation_ziti_health_check_auth_grace: 90
 # The tunneler the check queries. The OpenZiti package installs it under /opt,
 # which is not on systemd's PATH, so the unit is given the full path. Empty lets
 # the script search PATH and then this same package path.

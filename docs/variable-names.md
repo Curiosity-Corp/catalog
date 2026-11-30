@@ -313,6 +313,8 @@ No variable is left in the earlier **planned** state.
 | `ziti_health_check_grace` | `workstation_ziti_health_check_grace` | supported | renamed |
 | `ziti_health_check_min_interval` | `workstation_ziti_health_check_min_interval` | supported | renamed |
 | `ziti_health_check_timeout` | `workstation_ziti_health_check_timeout` | supported | renamed |
+| `workstation_ziti_health_check_auth_restart` | `workstation_ziti_health_check_auth_restart` | supported | scoped |
+| `workstation_ziti_health_check_auth_grace` | `workstation_ziti_health_check_auth_grace` | supported | scoped |
 | `ziti_health_check_tunnel_bin` | `workstation_ziti_health_check_tunnel_bin` | supported | renamed |
 | `ziti_health_check_script_path` | `workstation_ziti_health_check_script_path` | internal | renamed |
 | `hypersystem_desktop_enabled` | `workstation_hypersystem_desktop_enabled` | supported | renamed |

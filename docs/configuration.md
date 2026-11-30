@@ -687,6 +687,23 @@ one-line failed check naming where it looked (nothing is restarted). Set
 `workstation_ziti_health_check_enabled: false` to remove it. Activity:
 `journalctl -u curiosity-ziti-health --since today`.
 
+The same check restarts a tunnel stuck unauthenticated (catalog#193). After a
+controller restart the SDK's internal token refresh can fail and give up: the
+identity stays Loaded and DNS keeps resolving, but the tunnel's journal repeats
+`status is not authorized`, `no API session` and `is not fully authenticated`
+and every service is dark until the SDK retries on its own, 8 to 20 minutes later
+on v1.20.0. When those lines have run for `workstation_ziti_health_check_auth_grace`
+seconds (90) with no `authorization successful` since, the newest is at most five
+minutes old, and every active identity in the unit is a cert identity (a cert and
+key in its identity file, no external sign-in, no `-oidc.json` name), the unit is
+restarted behind the same min-interval guard; a cert identity re-authenticates from
+disk with no human step. A unit carrying an OIDC identity is never restarted
+for this, since that person would have to sign in again in a browser; the check logs why it held off. The 90 seconds ride out a controller
+fail-over the SDK recovers from by itself and still end a real stall within about
+three and a half minutes. Only the journal from the unit's start is read, and
+nothing from an identity file is logged. `workstation_ziti_health_check_auth_restart: false`
+turns this part off.
+
 ### Suite web apps on a laptop (hypersystem-desktop)
 
 `workstation_hypersystem_desktop_enabled: true` reads a suite app catalog

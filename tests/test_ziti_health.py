@@ -39,6 +39,8 @@ def _render(name: str, **overrides: object) -> str:
         undefined=jinja2.StrictUndefined,
         trim_blocks=True,
     )
+    # Ansible's `bool` filter, which plain Jinja lacks.
+    env.filters["bool"] = lambda v: v is True or str(v).lower() in ("1", "true", "yes", "on")
     return env.get_template(name).render(**{**DEFAULTS, **overrides})
 
 
@@ -55,6 +57,8 @@ def test_defaults() -> None:
     assert DEFAULTS["workstation_ziti_health_check_identities"] == []
     assert DEFAULTS["workstation_ziti_health_check_grace"] == 60
     assert DEFAULTS["workstation_ziti_health_check_min_interval"] == 600
+    assert DEFAULTS["workstation_ziti_health_check_auth_restart"] is True
+    assert DEFAULTS["workstation_ziti_health_check_auth_grace"] == 90
 
 
 def test_ziti_tasks_install_the_check_and_retire_it_when_disabled() -> None:
@@ -162,6 +166,10 @@ def test_service_runs_as_root_oneshot_against_the_configured_unit() -> None:
     assert "Environment=ZITI_HEALTH_IDENTITIES=a,b" in text
     assert "Environment=ZITI_HEALTH_PROBE_HOSTS=git.example.org,x.example.org" in text
     assert "Environment=ZITI_HEALTH_MIN_INTERVAL=600" in text
+    assert "Environment=ZITI_HEALTH_AUTH_RESTART=1" in text
+    assert "Environment=ZITI_HEALTH_AUTH_GRACE=90" in text
+    off = _render("curiosity-ziti-health.service.j2", workstation_ziti_health_check_auth_restart=False)
+    assert "Environment=ZITI_HEALTH_AUTH_RESTART=0" in off
     assert "ExecStart=/usr/local/sbin/curiosity-ziti-health" in text
     assert "StateDirectory=curiosity-ziti-health" in text
     assert "PrivateNetwork" not in text  # the probe needs the network
@@ -202,6 +210,11 @@ echo "tunnel $*" >> "$STUB_DIR/calls"
 cat "$STUB_DIR/status.json"
 exit "${STUB_TUNNEL_RC:-0}"
 """
+JOURNALCTL = """#!/bin/bash
+echo "journalctl $*" >> "$STUB_DIR/calls"
+[ -f "$STUB_DIR/journal.txt" ] && cat "$STUB_DIR/journal.txt"
+exit "${STUB_JOURNAL_RC:-0}"
+"""
 GETENT = """#!/bin/bash
 echo "getent $*" >> "$STUB_DIR/calls"
 case " $STUB_UNRESOLVABLE " in *" $2 "*) exit 2 ;; esac
@@ -225,7 +238,12 @@ def _status(*identities: tuple[str, bool, bool]) -> str:
 
 @pytest.fixture
 def stubs(tmp_path: Path) -> Path:
-    for name, body in (("systemctl", SYSTEMCTL), ("ziti-edge-tunnel", TUNNEL), ("getent", GETENT)):
+    for name, body in (
+        ("systemctl", SYSTEMCTL),
+        ("ziti-edge-tunnel", TUNNEL),
+        ("getent", GETENT),
+        ("journalctl", JOURNALCTL),
+    ):
         path = tmp_path / name
         path.write_text(body)
         path.chmod(0o755)
@@ -532,4 +550,184 @@ def test_a_configured_binary_that_does_not_exist_is_named_in_the_error(stubs: Pa
     result = _run(stubs, ZITI_HEALTH_TUNNEL_BIN=str(stubs / "nope"))
     assert result.returncode == 1
     assert "ZITI_HEALTH_TUNNEL_BIN=" in result.stdout and "nope" in result.stdout
+    assert _restarts(stubs) == []
+
+
+# ---------------------------------------------------------------------------
+# Stuck unauthenticated (#193): the tunnel is Loaded and DNS resolves, but the
+# controller session is gone. A cert identity re-authenticates from disk on a
+# restart with no human step; an OIDC identity would need a browser sign-in
+# again, so it is never restarted for this.
+# ---------------------------------------------------------------------------
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures/ziti-health"
+SECRET_MARKER = "NOT-A-REAL-KEY-must-never-be-logged"
+
+
+def _journal(stubs: Path, fixture: str, *, last_line_age: float = 10.0, upto: float | None = None) -> None:
+    """Write a fixture as short-unix journal text whose last kept line is last_line_age seconds old."""
+    rows = []
+    for line in (FIXTURES / fixture).read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        offset, message = line.split(" ", 1)
+        if upto is not None and float(offset) > upto:
+            continue
+        rows.append((float(offset), message))
+    end = time.time() - last_line_age
+    shift = end - rows[-1][0]
+    (stubs / "journal.txt").write_text(
+        "".join(f"{offset + shift:.6f} ws ziti-edge-tunnel[100]: {message}\n" for offset, message in rows)
+    )
+
+
+def _identity(stubs: Path, name: str, *, cert: bool = True, needs_ext_auth: bool | None = None,
+              file_name: str | None = None, identifier: bool = True) -> dict:
+    path = stubs / (file_name or f"{name}.json")
+    ident: dict[str, str] = {"ca": "pem:ca"}
+    if cert:
+        ident.update(cert="pem:cert", key=f"pem:{SECRET_MARKER}")
+    path.write_text(json.dumps({"ztAPI": "https://ctrl.example.org:443", "id": ident}))
+    item: dict[str, object] = {"Name": name, "Active": True, "Loaded": True}
+    if identifier:
+        item["Identifier"] = str(path)
+    if needs_ext_auth is not None:
+        item["NeedsExtAuth"] = needs_ext_auth
+    return item
+
+
+def _set_items(stubs: Path, *items: dict) -> None:
+    (stubs / "status.json").write_text(json.dumps({"Success": True, "Data": {"Identities": list(items)}}))
+
+
+def test_fixture_is_the_real_signature_and_names_no_private_host() -> None:
+    text = (FIXTURES / "stuck-unauthenticated.journal").read_text()
+    for signature in (
+        "status is not authorized",
+        "is not fully authenticated (auth_state[0]), delaying re-connect",
+        "verify_api_session() ctrl[https://ctrl1.example.org:443/edge/client/v1] no API session",
+        "OIDC token refresh failed (-9/bad file descriptor), attempt 8",
+    ):
+        assert signature in text
+    body = "\n".join(line for line in text.splitlines() if not line.startswith("#"))
+    assert "authorization successful" not in body
+    assert "focuspass" not in text and "dm313" not in text
+
+
+def test_stuck_cert_identity_is_restarted_once(stubs: Path) -> None:
+    _set_items(stubs, _identity(stubs, "ws"))
+    _journal(stubs, "stuck-unauthenticated.journal")
+    result = _run(stubs)
+    assert result.returncode == 0, result.stdout
+    assert _restarts(stubs) == ["systemctl restart ziti-edge-tunnel.service"]
+    assert "restarting ziti-edge-tunnel.service" in result.stdout
+    assert "not authorized" in result.stdout and "for 3" in result.stdout  # ~358s of the real outage
+    assert SECRET_MARKER not in result.stdout + result.stderr
+    # The next tick still reads the old process's lines (a stub journal), but the guard holds.
+    again = _run(stubs)
+    assert len(_restarts(stubs)) == 1
+    assert "backing off" in again.stdout
+
+
+def test_restart_is_skipped_inside_the_min_interval(stubs: Path) -> None:
+    _set_items(stubs, _identity(stubs, "ws"))
+    _journal(stubs, "stuck-unauthenticated.journal")
+    _set_state(stubs, last_restart=time.time() - 300)
+    result = _run(stubs)
+    assert _restarts(stubs) == []
+    assert "backing off" in result.stdout
+
+
+def test_a_signature_younger_than_the_grace_does_not_restart(stubs: Path) -> None:
+    _set_items(stubs, _identity(stubs, "ws"))
+    _journal(stubs, "stuck-unauthenticated.journal", upto=60, last_line_age=5)  # about 55s old
+    result = _run(stubs)
+    assert result.returncode == 0
+    assert _restarts(stubs) == []
+    assert "of 90s" in result.stdout
+    assert "healthy" not in result.stdout
+
+
+def test_a_blip_the_sdk_recovers_from_does_not_restart(stubs: Path) -> None:
+    _set_items(stubs, _identity(stubs, "ws"))
+    _journal(stubs, "transient-blip.journal", last_line_age=5)
+    result = _run(stubs, ZITI_HEALTH_AUTH_GRACE="0")
+    assert _restarts(stubs) == []
+    assert "healthy" in result.stdout
+
+
+def test_a_healthy_journal_does_not_restart(stubs: Path) -> None:
+    _set_items(stubs, _identity(stubs, "ws"))
+    _journal(stubs, "healthy.journal")
+    result = _run(stubs)
+    assert _restarts(stubs) == []
+    assert "healthy" in result.stdout
+
+
+def test_a_stale_signature_does_not_restart(stubs: Path) -> None:
+    # Nothing logged for 20 minutes is not a live stall; the alerting layer owns that.
+    _set_items(stubs, _identity(stubs, "ws"))
+    _journal(stubs, "stuck-unauthenticated.journal", last_line_age=1200)
+    _run(stubs)
+    assert _restarts(stubs) == []
+
+
+@pytest.mark.parametrize(
+    "item_kwargs",
+    [
+        {"cert": False},                              # ext-jwt identity: no cert on disk
+        {"needs_ext_auth": True},                     # the tunnel says it signs in through a browser
+        {"file_name": "ws-oidc.json"},                # the OIDC identity file naming convention
+        {"identifier": False},                        # cannot tell: never guess
+    ],
+)
+def test_a_non_cert_identity_is_never_restarted_for_the_signature(stubs: Path, item_kwargs: dict) -> None:
+    _set_items(stubs, _identity(stubs, "ws", **item_kwargs))
+    _journal(stubs, "stuck-unauthenticated.journal")
+    result = _run(stubs)
+    assert result.returncode == 0, result.stdout
+    assert _restarts(stubs) == []
+    assert "not a cert identity" in result.stdout
+    assert SECRET_MARKER not in result.stdout + result.stderr
+
+
+def test_one_oidc_identity_in_the_unit_blocks_the_restart(stubs: Path) -> None:
+    # A restart drops every identity in the unit, the human one's refresh token included.
+    _set_items(stubs, _identity(stubs, "ws"), _identity(stubs, "person", file_name="person-oidc.json"))
+    _journal(stubs, "stuck-unauthenticated.journal")
+    _run(stubs, ZITI_HEALTH_IDENTITIES="ws")
+    assert _restarts(stubs) == []
+
+
+def test_the_signature_check_can_be_turned_off(stubs: Path) -> None:
+    _set_items(stubs, _identity(stubs, "ws"))
+    _journal(stubs, "stuck-unauthenticated.journal")
+    result = _run(stubs, ZITI_HEALTH_AUTH_RESTART="0")
+    assert _restarts(stubs) == []
+    assert "healthy" in result.stdout
+    assert not any(c.startswith("journalctl") for c in _calls(stubs))
+
+
+def test_the_journal_is_read_for_the_one_unit_since_it_started(stubs: Path) -> None:
+    _set_items(stubs, _identity(stubs, "ws"))
+    _journal(stubs, "healthy.journal")
+    _run(stubs)
+    (call,) = [c for c in _calls(stubs) if c.startswith("journalctl")]
+    assert "-u ziti-edge-tunnel.service" in call
+    assert "-o short-unix" in call and "--since @" in call
+
+
+def test_lines_from_before_the_unit_started_are_ignored(stubs: Path) -> None:
+    uptime_us = int(float(Path("/proc/uptime").read_text().split()[0]) * 1_000_000)
+    _set_items(stubs, _identity(stubs, "ws"))
+    _journal(stubs, "stuck-unauthenticated.journal", last_line_age=200)  # the old process's lines
+    _run(stubs, STUB_ENTER_US=str(uptime_us - 150_000_000))  # the unit restarted 150s ago
+    assert _restarts(stubs) == []
+
+
+def test_an_unreadable_journal_is_a_warning_not_a_failed_check(stubs: Path) -> None:
+    _set_items(stubs, _identity(stubs, "ws"))
+    result = _run(stubs, STUB_JOURNAL_RC="1")
+    assert result.returncode == 0
+    assert "cannot read the journal" in result.stdout
     assert _restarts(stubs) == []

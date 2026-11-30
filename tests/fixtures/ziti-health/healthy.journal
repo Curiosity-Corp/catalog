@@ -1,0 +1,4 @@
+# A healthy tunnel: the SDK refreshes its session every few minutes and logs each success.
+0.000 (100)[   1000.000]    INFO tunnel-cbs:ziti_tunnel_ctrl.c:1209 on_ziti_event() ztx[/opt/openziti/etc/identities/ws.json/ws] authorization successful: (null)
+238.000 (100)[   1000.000]    INFO tunnel-cbs:ziti_tunnel_ctrl.c:1209 on_ziti_event() ztx[/opt/openziti/etc/identities/ws.json/ws] authorization successful: (null)
+445.000 (100)[   1000.000]    INFO tunnel-cbs:ziti_tunnel_ctrl.c:1209 on_ziti_event() ztx[/opt/openziti/etc/identities/ws.json/ws] authorization successful: (null)

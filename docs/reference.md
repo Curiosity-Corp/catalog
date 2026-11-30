@@ -313,7 +313,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 
 ### Role `developer_workstation`
 
-575 variables, from `roles/developer_workstation/defaults/main.yml`.
+577 variables, from `roles/developer_workstation/defaults/main.yml`.
 
 | Variable | Type | Default | Valid values | Status | Safety impact | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -526,6 +526,8 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_ziti_health_check_grace` | int | `60` |  | supported |  | (undocumented) |
 | `workstation_ziti_health_check_min_interval` | int | `600` |  | supported |  | (undocumented) |
 | `workstation_ziti_health_check_timeout` | int | `15` |  | supported |  | (undocumented) |
+| `workstation_ziti_health_check_auth_restart` | bool | `true` |  | supported |  | Restart a tunnel stuck unauthenticated (catalog#193): the identity stays Loaded and DNS resolves, but after a controller restart the SDK lost its controller session and its journal repeats "status is not authorized" / "no API session" / "is not fully authenticated" with no "authorization (...) |
+| `workstation_ziti_health_check_auth_grace` | int | `90` |  | supported |  | Seconds the signature must last before a restart. 90 s rides out a controller fail-over the SDK recovers from by itself (seconds, and a token lifetime of 5 minutes hides a shorter blip), while a real stall (8 to 20 minutes on v1.20.0) ends within about 3.5 minutes with the 2-minute timer. |
 | `workstation_ziti_health_check_tunnel_bin` | string | `"/opt/openziti/bin/ziti-edge-tunnel"` |  | supported |  | The tunneler the check queries. The OpenZiti package installs it under /opt, which is not on systemd's PATH, so the unit is given the full path. Empty lets the script search PATH and then this same package path. |
 | `workstation_ziti_health_check_script_path` | string | `"/usr/local/sbin/curiosity-ziti-health"` |  | internal |  | (undocumented) |
 | `workstation_hypersystem_desktop_enabled` | bool | `false` |  | supported |  | hypersystem-desktop: a suite's web apps on a laptop (tasks/hypersystem-desktop.yml, tag hypersystem-desktop, docs/hypersystem-desktop.md). OFF by default. (...) |

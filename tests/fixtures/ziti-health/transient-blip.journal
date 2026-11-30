@@ -1,0 +1,8 @@
+# A controller blip the SDK rides out: one failed refresh, then authorization succeeds again.
+# Message formats are copied from the real v1.20.0 journal; names are neutral stand-ins.
+0.000 (100)[   1000.000]    WARN ziti-sdk:oidc.c:961 oidc_refresh_cb() oidc[internal] OIDC token refresh failed (-110/connection timed out), attempt 1
+5.707 (100)[   1000.000]    INFO ziti-edge-tunnel:ziti-edge-tunnel.c:504 on_event() ztx[/opt/openziti/etc/identities/ws.json] context event : status is not authorized
+5.717 (100)[   1000.000]    WARN ziti-sdk:ziti_ctrl.c:800 verify_api_session() ctrl[https://ctrl2.example.org:443/edge/client/v1] no API session
+10.793 (100)[   1000.000]    INFO ziti-sdk:channel.c:1005 reconnect_cb() ch[1] ztx[1] is not fully authenticated (auth_state[0]), delaying re-connect
+15.707 (100)[   1000.000]    WARN ziti-sdk:oidc.c:961 oidc_refresh_cb() oidc[internal] OIDC token refresh failed (-110/connection timed out), attempt 2
+24.100 (100)[   1000.000]    INFO tunnel-cbs:ziti_tunnel_ctrl.c:1209 on_ziti_event() ztx[/opt/openziti/etc/identities/ws.json/ws] authorization successful: (null)
