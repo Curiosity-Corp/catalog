@@ -23,9 +23,12 @@ Usage:
                                     verify, and if broken (or --force) run the
                                     escalation ladder once; R is hotplug,
                                     resume, tv-wake, watchdog, manual, ...
-  curiosity-display-guard watch     the daemon: polls, detects wake edges
-                                    (TV power on the LAN, sink EDID returning,
-                                    DPMS on, input after idle) and repairs
+  curiosity-display-guard watch     the daemon: reads X's cached state, detects
+                                    wake edges (TV power on the LAN, the sink
+                                    returning after a disconnect, DPMS on, input
+                                    after idle), follows the kernel log for a
+                                    refused modeset of the pinned mode and the
+                                    sink's CEC re-registration, and repairs
 
 Why it exists. After the TV sleeps and wakes, the kernel may log nothing at
 all (the DP link of the active cable stays trained), so no hotplug event ever
@@ -33,6 +36,18 @@ fires, while X still believes the output is up and the picture is dead.
 Waiting for an event is not enough: this watches state and wake edges, and
 re-applies the pinned mode with a real modeset (output off, then the mode),
 escalating to a DP link retrain and a forced hotplug re-probe.
+
+It never re-probes the sink while the picture is healthy. A full RandR probe
+(`xrandr --query`) re-reads the EDID over DDC through the TV's HDMI 2.1
+converter; every 5 s that was ~17,000 transactions a day on the path that
+renegotiates (dm45s2, catalog#194). The routine check reads X's cached state
+(`xrandr --current`) and sysfs; only the repair ladder probes.
+
+A refused modeset is invisible to X: after the kernel logs
+`User-defined mode not supported` for the pinned mode, X and sysfs still read
+the mode, connected and On while the TV is dark. That line, the sink's CEC
+re-registration and a sink returning after a disconnect each schedule one
+forced re-apply, debounced so a burst of them is one modeset.
 
 Safety rules (each one has a test):
   * only the pinned mode is ever applied, never another resolution; when the
@@ -72,6 +87,7 @@ STATE_DIR = Path(os.environ.get("CURIOSITY_DISPLAY_GUARD_STATE", "/var/lib/curio
 SYSFS_DRM = os.environ.get("CURIOSITY_DISPLAY_GUARD_SYSFS", "/sys/class/drm")
 DEBUGFS_DRI = os.environ.get("CURIOSITY_DISPLAY_GUARD_DEBUGFS", "/sys/kernel/debug/dri")
 DEV_DIR = os.environ.get("CURIOSITY_DISPLAY_GUARD_DEV", "/dev")
+KMSG = os.environ.get("CURIOSITY_DISPLAY_GUARD_KMSG", "/dev/kmsg")
 HELPER = os.environ.get("CURIOSITY_DISPLAY_SETUP", "/usr/local/bin/curiosity-display-setup")
 
 # Rate limiting. A repair "modeset" is any step that blanks the output.
@@ -81,9 +97,18 @@ HOTPLUG_QUIET = 60  # seconds after a repair in which hotplug/sink-wake echoes o
 MIN_GAP = 15  # seconds between repair runs that actually change something
 COOLDOWN_AFTER_FAILURE = 120
 DISCONNECT_GRACE = 90  # a disconnected output is only "dead" after this long
-SETTLE = {"startup": 5, "hotplug": 3, "resume": 6, "tv-wake": 8, "sink-wake": 8, "dpms-on": 3, "idle-wake": 2}
+SETTLE = {"startup": 5, "hotplug": 3, "resume": 6, "tv-wake": 8, "sink-wake": 3, "sink-return": 3,
+          "mode-refused": 2, "dpms-on": 3, "idle-wake": 2}
 VERIFY_WAIT = 5
-FORCED_REASONS = {"resume", "tv-wake", "sink-wake", "idle-wake", "manual-force"}
+FORCED_REASONS = {"resume", "tv-wake", "sink-wake", "sink-return", "mode-refused", "idle-wake", "manual-force"}
+# The watch loop waits this long after a forced trigger before it repairs, and
+# every further trigger in the burst pushes the repair out (never past
+# FORCED_DEBOUNCE_MAX after the first), so a refusal, the sink's CEC
+# re-registration and a TV power edge arriving together are one modeset. The
+# old schedule re-applied twice per edge: one TV wake on 2026-11-30 14:45Z was
+# four blanks in 75 s.
+FORCED_DELAY = {"tv-wake": 10, "sink-wake": 5, "sink-return": 5, "mode-refused": 5, "idle-wake": 2}
+FORCED_DEBOUNCE_MAX = 30
 
 
 def log(message: str, **fields: Any) -> None:
@@ -298,6 +323,93 @@ def pipe_alive(conn: str) -> bool | None:
     return None
 
 
+def output_device(conn: str) -> str | None:
+    """The PCI address of the GPU behind a connector (card2-DP-4 -> 0000:03:00.0)."""
+    card = os.path.basename(conn).split("-", 1)[0]
+    link = f"{SYSFS_DRM}/{card}/device"
+    if not os.path.exists(link):
+        return None
+    return os.path.basename(os.path.realpath(link))
+
+
+REFUSED_LINE = re.compile(
+    r'^\S+ (?P<device>\S+): \[drm\] User-defined mode not supported: "(?P<name>[^"]+)": (?P<rate>\d+) ')
+CEC_LINE = re.compile(r"^rc rc\d+: (?P<output>\S+) as ")
+KMSG_PREFIX = re.compile(r"^\d+,\d+,\d+,[^;]*;")
+
+
+def kernel_events(messages: list[str], cfg: Config, device: str | None) -> list[str]:
+    """Kernel log lines that mean the pinned output is dark or its sink re-handshook.
+
+    mode-refused: i915 refused a modeset of exactly the pinned mode on our GPU
+    (X and sysfs keep reading that mode afterwards, so nothing else sees it).
+    sink-wake: the sink re-registered its CEC adapter on our connector, which it
+    does when it renegotiates the link (dm45s2: 20 refusals in one boot, most
+    followed by one)."""
+    events: list[str] = []
+    for message in messages:
+        refused = REFUSED_LINE.match(message)
+        if refused:
+            if (refused.group("name") == cfg.mode and abs(int(refused.group("rate")) - cfg.rate) < 0.5
+                    and (device is None or refused.group("device") == device)):
+                events.append("mode-refused")
+            continue
+        cec = CEC_LINE.match(message)
+        if cec and cec.group("output") == cfg.output:
+            events.append("sink-wake")
+    return events
+
+
+class KernelLog:
+    """Follows /dev/kmsg from the moment it is opened, without blocking.
+
+    Each reader of /dev/kmsg has its own position, so this reads nothing another
+    reader needs. A regular file works too (the tests seed one)."""
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+        self.buffer = b""
+        self.fd: int | None = None
+        try:
+            self.fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+            os.lseek(self.fd, 0, os.SEEK_END)
+        except OSError as exc:
+            if self.fd is not None:
+                os.close(self.fd)
+                self.fd = None
+            log("cannot read the kernel log; refused modesets will not be seen", path=path, error=exc)
+
+    def messages(self) -> list[str]:
+        if self.fd is None:
+            return []
+        chunks: list[bytes] = []
+        while True:
+            try:
+                chunk = os.read(self.fd, 8192)
+            except BlockingIOError:
+                break  # /dev/kmsg: nothing new
+            except BrokenPipeError:
+                continue  # records were overwritten before we read them; the next one follows
+            except OSError as exc:
+                log("kernel log read failed; refused modesets will not be seen", path=self.path, error=exc)
+                os.close(self.fd)
+                self.fd = None
+                break
+            if not chunk:
+                break  # a regular file at its end
+            chunks.append(chunk)
+        data = self.buffer + b"".join(chunks)
+        lines = data.split(b"\n")
+        self.buffer = lines.pop()
+        messages: list[str] = []
+        for raw in lines:
+            line = raw.decode("utf-8", "replace")
+            if not line or line.startswith(" "):
+                continue  # /dev/kmsg dictionary continuation lines (SUBSYSTEM=, DEVICE=)
+            messages.append(KMSG_PREFIX.sub("", line, count=1))
+        return messages
+
+
 def x_dpms_enabled(cfg: Config) -> bool | None:
     rc, out = run(["xset", "q"], cfg, timeout=10)
     if rc != 0:
@@ -322,7 +434,9 @@ class Assessment:
 def assess(cfg: Config, deep: bool = False) -> Assessment:
     problems: list[str] = []
     facts: dict[str, Any] = {}
-    rc, text = run(["xrandr", "--query"], cfg, timeout=20)
+    # X's cached state: no RandR probe, so no EDID re-read over DDC. X updates it
+    # itself when the kernel raises a hotplug uevent.
+    rc, text = run(["xrandr", "--current"], cfg, timeout=20)
     if rc != 0:
         # No X (greeter not up yet, or X restarting): the display manager and the
         # helper own that phase; there is nothing for the guard to repair.
@@ -365,8 +479,8 @@ def assess(cfg: Config, deep: bool = False) -> Assessment:
             facts["link"] = {True: "locked", False: "LOST", None: "unknown"}[lanes]
             if lanes is False:
                 problems.append("link-lost")
-            facts["edid"] = {True: "ok", False: "unreadable", None: "unknown"}[edid_readable(conn)]
             if deep:
+                facts["edid"] = {True: "ok", False: "unreadable", None: "unknown"}[edid_readable(conn)]
                 alive = pipe_alive(conn)
                 facts["scanout"] = {True: "running", False: "STALLED", None: "unknown"}[alive]
                 if alive is False:
@@ -530,8 +644,11 @@ LADDER = [("reprobe", stage_reprobe, False), ("reapply", stage_reapply, True),
           ("retrain", stage_retrain, True), ("hotplug", stage_hotplug, True)]
 
 
-def repair(cfg: Config, reason: str, force: bool = False) -> int:
-    """One repair run. 0 healthy or recovered, 1 not recovered, 2 held back by a limit."""
+def repair(cfg: Config, reason: str, force: bool = False, since: float | None = None) -> int:
+    """One repair run. 0 healthy or recovered, 1 not recovered, 2 held back by a limit.
+
+    since: when the trigger happened. A real repair that started after it (the
+    udev hotplug run, say) already answered it, so this one does nothing."""
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     lock = open(STATE_DIR / "lock", "w")
     try:
@@ -543,6 +660,9 @@ def repair(cfg: Config, reason: str, force: bool = False) -> int:
         force = force or reason in FORCED_REASONS
         state = load_state()
         now = time.time()
+        if since is not None and state.get("last_repair_end", 0) >= since:
+            log("already repaired since this trigger; not modesetting again", reason=reason)
+            return 0
         if reason == "hotplug" and now - state.get("last_repair_end", 0) < HOTPLUG_QUIET:
             # A full xrandr probe raises drm change uevents; without this the
             # hotplug rule re-triggers a repair every ~12 s (seen 2026-10-28).
@@ -561,6 +681,14 @@ def repair(cfg: Config, reason: str, force: bool = False) -> int:
             return 2
         sleep(SETTLE.get(reason, 3))
         result = assess(cfg)
+        if "output-disconnected" not in result.problems and state.pop("disconnected_since", None) is not None:
+            # The sink came back after a disconnect. X reads the mode as set, but
+            # the picture can be dark until a real modeset (dm45s2 2026-11-30
+            # 18:16Z: assessed unforced, verdict ok, TV dark until a person came).
+            save_state(state)
+            if not force:
+                log("sink returned after a disconnect; forcing a re-apply", reason=reason)
+            force = True
         log("assessed", reason=reason, forced=force, verdict=result.summary())
         if result.ok and not force:
             state["healthy_at"] = time.time()
@@ -578,14 +706,15 @@ def repair(cfg: Config, reason: str, force: bool = False) -> int:
             log("pinned output has no sink; not probing", reason=reason, output=cfg.output)
             return 0
         started = time.time()
-        state["last_repair_end"] = started  # refreshed again when the ladder ends
         if "output-disconnected" in result.problems:
             first = state.setdefault("disconnected_since", started)
             if started - first < DISCONNECT_GRACE:
+                # Waiting changes nothing on the display, so it opens no quiet
+                # window: the sink's return must not be deferred (catalog#194).
                 log("output is disconnected; waiting before acting", reason=reason)
                 save_state(state)
                 return 0
-        state.pop("disconnected_since", None) if "output-disconnected" not in result.problems else None
+        state["last_repair_end"] = started  # refreshed again when the ladder ends
         # A wake/resume repair does not wait for kernel state to look bad (the
         # HDMI side can be dead while DP looks fine): it starts at the link
         # retrain, which modesets on top. A plain watchdog repair starts with
@@ -688,12 +817,12 @@ class WakeDetector:
     def __init__(self) -> None:
         self.tv: str | None = None  # debounced power state
         self.tv_unanswered = 0  # consecutive "off" (unanswered) samples
-        self.edid: bool | None = None
+        self.sink: str | None = None  # the kernel connector status
         self.dpms: str | None = None
         self.idle_since_down = False
         self.was_idle = False
 
-    def feed(self, tv: str | None, edid: bool | None, dpms: str | None, idle: int | None) -> list[str]:
+    def feed(self, tv: str | None, sink: str | None, dpms: str | None, idle: int | None) -> list[str]:
         events: list[str] = []
         if tv is not None:
             if tv == "off":
@@ -707,10 +836,11 @@ class WakeDetector:
             if seen is not None and seen != "on":
                 self.idle_since_down = True
             self.tv = seen
-        if edid is not None:
-            if self.edid is False and edid is True:
-                events.append("sink-wake")
-            self.edid = edid
+        if sink is not None:
+            # A sysfs read, not a probe: the kernel's last detected status.
+            if self.sink == "disconnected" and sink == "connected":
+                events.append("sink-return")
+            self.sink = sink
         if dpms is not None:
             if self.dpms not in (None, "On") and dpms == "On":
                 events.append("dpms-on")
@@ -748,11 +878,33 @@ def _terminate(signum: int, _frame: object) -> None:
     raise SystemExit(128 + signum)
 
 
+@dataclass
+class ForcedRepair:
+    """One pending forced re-apply; a burst of triggers moves it, never multiplies it."""
+
+    first: float
+    due: float
+    reason: str
+
+
+def schedule_forced(slot: ForcedRepair | None, event: str, now: float) -> ForcedRepair:
+    due = now + FORCED_DELAY[event]
+    if slot is None:
+        return ForcedRepair(first=now, due=due, reason=event)
+    slot.due = min(max(slot.due, due), slot.first + FORCED_DEBOUNCE_MAX)
+    if event == "mode-refused":
+        slot.reason = event  # the most telling name for the log
+    return slot
+
+
 def watch(cfg: Config, interval: float = 5.0) -> int:
     detector = WakeDetector()
-    pending: list[tuple[float, str]] = []
+    kernel = KernelLog(KMSG)
+    pending: list[tuple[float, str]] = []  # unforced checks: dpms-on, startup
+    forced: ForcedRepair | None = None
     bad_ticks = 0
     x_up = False
+    x_disconnected = False
     last_tv_poll = 0.0
     tv: str | None = None
     heal_forced_off(cfg, force_check=True)
@@ -764,46 +916,66 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
             last_tv_poll = now
         heal_forced_off(cfg)
         conn = connector_dir(cfg.output)
-        edid = edid_readable(conn) if conn else None
+        sink = read_text(f"{conn}/status") if conn else None
         dpms = read_text(f"{conn}/dpms") if conn else None
         previous_tv = detector.tv
-        events = detector.feed(tv, edid, dpms, idle_ms())
+        events = detector.feed(tv, sink, dpms, idle_ms())
         if detector.tv != previous_tv:
             log("tv power", state=detector.tv, previous=previous_tv)
         elif tv == "off" and detector.tv_unanswered == 1:
             log("tv api unanswered; not counted as off until it persists",
                 state=detector.tv, polls=detector.UNREACHABLE_CONFIRM_SAMPLES)
+        events += kernel_events(kernel.messages(), cfg, output_device(conn) if conn else None)
         quiet = now - load_state().get("last_repair_end", 0) < HOTPLUG_QUIET
         for event in events:
-            if quiet and event in ("sink-wake", "dpms-on"):
+            if event in FORCED_DELAY:
+                # Evidence that the picture is or may be dark: never deferred by
+                # the quiet window; bounded by the modeset rate limit instead.
+                if event == "mode-refused":
+                    log("kernel refused the pinned mode; the picture is dark", event=event)
+                else:
+                    log("wake edge detected", event=event)
+                forced = schedule_forced(forced, event, now)
+                continue
+            if quiet and event == "dpms-on":
                 state = load_state()
                 state["deferred_at"] = now
                 save_state(state)
                 log("deferred: wake edge right after a repair; assessing when the window closes", event=event)
                 continue
             log("wake edge detected", event=event)
-            if event in ("tv-wake", "sink-wake"):
-                # The TV needs time to bring its HDMI side up: re-apply twice.
-                pending += [(now + 10, event), (now + 45, event)]
-            else:
-                pending.append((now + 2, event))
+            pending.append((now + 2, event))
         state = load_state()
         if state.get("deferred_at") and now - state.get("last_repair_end", 0) >= HOTPLUG_QUIET:
             # One assess for everything deferred. It repairs only when the mode
-            # is really wrong, and only a real repair re-opens the quiet window.
+            # is really wrong (or the sink came back), and only a real repair
+            # re-opens the quiet window.
             state.pop("deferred_at", None)
             save_state(state)
             log("quiet window closed: assessing what was deferred")
             repair(cfg, "deferred")
+        if forced is not None and forced.due <= now:
+            repair(cfg, forced.reason, force=True, since=forced.first)
+            forced = None
         due = [item for item in pending if item[0] <= now]
         pending = [item for item in pending if item[0] > now]
         for _, event in due:
-            repair(cfg, event, force=event not in ("dpms-on", "startup"))
+            repair(cfg, event)
+        # Our own ladder can take the connector off and back (the hotplug stage):
+        # start the next tick from what the kernel says now, not an edge of ours.
+        if conn:
+            detector.sink = read_text(f"{conn}/status")
         result = assess(cfg)
         x_up, started = x_came_up(x_up, result)
         if started:
             log("X session is up", event="startup")
             pending.append((now + 2, "startup"))
+        if "output-disconnected" in result.problems:
+            x_disconnected = True
+        elif x_disconnected and x_up:
+            x_disconnected = False
+            log("wake edge detected", event="sink-return", source="x")
+            forced = schedule_forced(forced, "sink-return", time.time())
         if result.ok:
             bad_ticks = 0
         else:

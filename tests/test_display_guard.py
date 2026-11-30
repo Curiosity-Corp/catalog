@@ -69,7 +69,7 @@ class FakeX:
 
     def run(self, cmd, cfg, timeout=60):
         self.calls.append(list(cmd))
-        if cmd[0] == "xrandr" and cmd[1:] in ([], ["--query"]):
+        if cmd[0] == "xrandr" and cmd[1:] in ([], ["--query"], ["--current"]):
             return 0, self.render()
         if cmd[:2] == ["xrandr", "--output"] and "--off" in cmd:
             self.active = None
@@ -104,7 +104,9 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(guard, "SYSFS_DRM", str(tmp_path / "drm"))
     monkeypatch.setattr(guard, "DEBUGFS_DRI", str(tmp_path / "dri"))
     monkeypatch.setattr(guard, "DEV_DIR", str(tmp_path / "dev"))
+    monkeypatch.setattr(guard, "KMSG", str(tmp_path / "kmsg"))
     (tmp_path / "dev").mkdir()
+    (tmp_path / "kmsg").write_text("")
     return tmp_path
 
 
@@ -225,7 +227,7 @@ def _x_without_the_pinned_output(cmds: list[list[str]]):
 
     def run(cmd, cfg, timeout=60):
         cmds.append(list(cmd))
-        if cmd[0] == "xrandr" and cmd[1:] in ([], ["--query"]):
+        if cmd[0] == "xrandr" and cmd[1:] in ([], ["--query"], ["--current"]):
             return 0, ("Screen 0: minimum 320 x 200, current 7680 x 4320, maximum 16384 x 16384\n"
                        "DP-3 connected primary 7680x4320+0+0 (normal left inverted right x axis y axis)\n"
                        "   7680x4320     30.00*+\n"
@@ -297,13 +299,26 @@ def test_the_modeset_window_limit_holds_back_a_repair(env: Path, monkeypatch: py
 
 def test_the_last_nights_8k30_user_mode_loop_cannot_recur(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # 2026-10-27 21:12-21:49: probes every 12.5 s. The guard never polls with a
-    # probing call: its watchdog assessment uses `xrandr --query` only, and the
-    # one probing step (`xrandr` with no arguments) is part of the bounded ladder.
+    # probing call: its assessment reads X's cached state (`xrandr --current`),
+    # and the probing steps (`xrandr`, `--query`) are part of the bounded ladder.
+    _kernel_connector(env)
     x = FakeX(("7680x4320", "60"))
     monkeypatch.setattr(guard, "run", x.run)
     for _ in range(50):
         guard.assess(_cfg())
-    assert all(c == ["xrandr", "--query"] or c[:1] == ["xset"] for c in x.calls)
+    assert all(c == ["xrandr", "--current"] or c[:1] == ["xset"] for c in x.calls)
+
+
+def test_routine_assess_reads_no_edid_over_ddc(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """catalog#194: an EDID read every 5 s into the TV's HDMI 2.1 converter, ~17,000 a day."""
+    _kernel_connector(env)
+    monkeypatch.setattr(guard, "run", FakeX(("7680x4320", "60")).run)
+
+    def no_ddc(conn: str) -> bool:
+        raise AssertionError("routine assess read the EDID over DDC")
+
+    monkeypatch.setattr(guard, "edid_readable", no_ddc)
+    assert guard.assess(_cfg()).ok
 
 
 def test_concurrent_triggers_coalesce(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -513,11 +528,12 @@ def test_a_short_api_gap_during_idle_does_not_reapply_on_return() -> None:
     assert d.feed("on", None, None, 500) == []
 
 
-def test_sink_edid_returning_and_dpms_unblank_are_wakes() -> None:
+def test_a_sink_returning_and_dpms_unblank_are_wakes() -> None:
     d = guard.WakeDetector()
-    assert d.feed(None, True, "On", None) == []
-    assert d.feed(None, False, "Off", None) == []
-    assert sorted(d.feed(None, True, "On", None)) == ["dpms-on", "sink-wake"]
+    assert d.feed(None, "connected", "On", None) == []
+    assert d.feed(None, "disconnected", "Off", None) == []
+    assert sorted(d.feed(None, "connected", "On", None)) == ["dpms-on", "sink-return"]
+    assert d.feed(None, "connected", "On", None) == []
 
 
 def test_input_after_long_idle_reapplies_only_if_the_tv_could_have_slept() -> None:
@@ -576,6 +592,7 @@ def test_x_coming_up_triggers_one_startup_check() -> None:
 
 
 def test_watch_queues_a_startup_repair_when_x_first_answers(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(guard, "KMSG", str(tmp_path / "no-kmsg"))
     calls: list[tuple[str, bool]] = []
     clock = [1000.0]
     monkeypatch.setattr(guard.time, "time", lambda: clock[0])
@@ -733,3 +750,236 @@ def test_console_tuning_udev_cannot_amplify_a_probe_loop() -> None:
     helper = (ROLE / "files/curiosity-console-tuning").read_text()
     assert "DEFAULT_DEBOUNCE_SECONDS = 10" in helper
     assert helper.index("recently_applied(args.stamp") < helper.index("apply_font(cfg, args.dry_run)")
+
+
+# --- catalog#194: no dark intervals ----------------------------------------------
+# A refused modeset and a sink that comes back after a disconnect both leave X
+# reading 7680x4320@60, connected and On while the TV is dark (dm45s2,
+# 2026-11-30 18:15Z and 18:30Z). The guard reads the kernel log for them, and
+# its routine assess no longer re-probes the sink.
+
+REFUSED = ('i915 0000:03:00.0: [drm] User-defined mode not supported: "7680x4320": 60 2376000 '
+           '7680 8232 8408 9000 4320 4336 4356 4400 0x60 0x5')
+CEC = "rc rc0: DP-4 as /devices/pci0000:00/0000:00:01.0/0000:01:00.0/0000:02:01.0/0000:03:00.0/rc/rc0"
+
+
+def _gpu(root: Path, pci: str = "0000:03:00.0") -> None:
+    """card2/device points at the GPU's PCI device, as in sysfs."""
+    target = root / "devices" / pci
+    target.mkdir(parents=True)
+    (root / "drm/card2").mkdir(parents=True, exist_ok=True)
+    (root / "drm/card2/device").symlink_to(target)
+
+
+def _kmsg_append(root: Path, message: str, seq: int = 1) -> None:
+    with (root / "kmsg").open("a") as handle:
+        handle.write(f"3,{seq},580877367000,-;{message}\n")
+
+
+def test_kernel_lines_for_the_pinned_mode_and_output_are_events() -> None:
+    cfg = _cfg()
+    assert guard.kernel_events([REFUSED], cfg, "0000:03:00.0") == ["mode-refused"]
+    assert guard.kernel_events([CEC], cfg, "0000:03:00.0") == ["sink-wake"]
+    # another GPU, another mode or another output is not ours
+    assert guard.kernel_events([REFUSED.replace("0000:03:00.0", "0000:00:02.0")], cfg, "0000:03:00.0") == []
+    assert guard.kernel_events([REFUSED.replace('"7680x4320": 60', '"7680x4320": 30')], cfg, "0000:03:00.0") == []
+    assert guard.kernel_events([REFUSED.replace("7680x4320", "3840x2160")], cfg, "0000:03:00.0") == []
+    assert guard.kernel_events([CEC.replace("DP-4", "DP-3")], cfg, "0000:03:00.0") == []
+    assert guard.kernel_events(["i915 0000:03:00.0: [drm] GT0: HuC: authenticated"], cfg, "0000:03:00.0") == []
+    # the GPU cannot be resolved: the mode and output still identify the line
+    assert guard.kernel_events([REFUSED], cfg, None) == ["mode-refused"]
+
+
+def test_the_kernel_log_follower_reads_only_new_records(tmp_path: Path) -> None:
+    kmsg = tmp_path / "kmsg"
+    kmsg.write_text(f"3,1,1,-;{REFUSED}\n")  # before the guard started: history, not news
+    follower = guard.KernelLog(str(kmsg))
+    assert follower.messages() == []
+    with kmsg.open("a") as handle:
+        handle.write(f"3,2,2,-;{REFUSED}\n SUBSYSTEM=drm\n6,3,3,-;{CEC}\n")
+    assert follower.messages() == [REFUSED, CEC]
+    assert follower.messages() == []
+
+
+def test_a_missing_kernel_log_is_logged_once_and_not_fatal(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    follower = guard.KernelLog(str(tmp_path / "absent"))
+    assert follower.messages() == [] and follower.messages() == []
+    assert capsys.readouterr().out.count("cannot read the kernel log") == 1
+
+
+class Clock:
+    """Drives watch(): every sleep advances time; the loop's own sleep ends a tick."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, ticks: int, on_tick=None) -> None:
+        self.now = 1_000_000.0
+        self.tick = 0
+        self.ticks = ticks
+        self.on_tick = on_tick or (lambda tick: None)
+        monkeypatch.setattr(guard.time, "time", lambda: self.now)
+        monkeypatch.setattr(guard, "sleep", self.sleep)
+        monkeypatch.setattr(guard, "idle_ms", lambda: None)
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+        if seconds == 5.0:  # the watch loop's interval
+            self.tick += 1
+            if self.tick >= self.ticks:
+                raise SystemExit(0)
+            self.on_tick(self.tick)
+
+
+def _watch(cfg: "guard.Config | None" = None) -> None:
+    with pytest.raises(SystemExit):
+        guard.watch(cfg or _cfg(), interval=5.0)
+
+
+def test_a_healthy_watch_loop_runs_no_probe_and_reads_no_edid(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Acceptance (d) of catalog#194: no `xrandr --query`, no DDC EDID read while healthy."""
+    _kernel_connector(env)
+    _gpu(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    monkeypatch.setattr(guard, "edid_readable", lambda conn: (_ for _ in ()).throw(AssertionError("DDC read")))
+    Clock(monkeypatch, ticks=60)
+    _watch()
+    xrandr = [c for c in x.calls if c[:1] == ["xrandr"]]
+    assert xrandr and all(c == ["xrandr", "--current"] for c in xrandr), xrandr
+    assert x.offs() == 0 and [guard.HELPER] not in x.calls
+
+
+def test_a_seeded_refused_mode_line_leads_to_exactly_one_forced_reapply(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Acceptance (e) of catalog#194. X and sysfs keep reading 8K60 / On after the refusal."""
+    _kernel_connector(env)
+    _gpu(env)
+    node = _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    Clock(monkeypatch, ticks=40, on_tick=lambda t: t == 2 and _kmsg_append(env, REFUSED))
+    _watch()
+    assert x.offs() == 1, x.calls
+    assert x.calls.count([guard.HELPER]) == 1
+    assert node.read_text() == "1"  # forced: it starts at the link retrain
+    assert x.applied_modes() <= {"7680x4320"}
+
+
+def test_a_refusal_burst_with_the_cec_reregistration_is_one_reapply(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # 2026-11-30 13:15:43 refused, 13:15:53 refused, 13:16:08 CEC re-registered.
+    _kernel_connector(env)
+    _gpu(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    script = {2: REFUSED, 3: CEC}
+    Clock(monkeypatch, ticks=40, on_tick=lambda t: t in script and _kmsg_append(env, script[t], seq=t))
+    _watch()
+    assert x.offs() == 1, x.calls
+
+
+def test_a_refusal_after_our_reapply_is_retried_inside_the_rate_limit(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The kernel refusing the mode again means the screen is still dark: try again,
+    # but never more often than the modeset window allows.
+    _kernel_connector(env)
+    _gpu(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    Clock(monkeypatch, ticks=120, on_tick=lambda t: _kmsg_append(env, REFUSED, seq=t))
+    _watch()
+    assert 1 < x.offs() <= guard.MAX_MODESETS_IN_WINDOW
+
+
+def test_a_sink_that_returns_right_after_a_disconnect_gets_a_forced_reapply(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # 18:15:56 the sink dropped, 18:16:08 it came back; X then read 8K60 and the
+    # guard did nothing, so the TV stayed dark (catalog#194).
+    conn = _kernel_connector(env)
+    _gpu(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    status = {2: "disconnected\n", 4: "connected\n"}
+    Clock(monkeypatch, ticks=40, on_tick=lambda t: t in status and (conn / "status").write_text(status[t]))
+    _watch()
+    assert x.offs() == 1, x.calls
+
+
+def _x_disconnected(x: FakeX):
+    def run(cmd, cfg, timeout=60):
+        if cmd[0] == "xrandr" and cmd[1:] in ([], ["--query"], ["--current"]):
+            x.calls.append(list(cmd))
+            return 0, ("Screen 0: minimum 320 x 200, current 320 x 200, maximum 16384 x 16384\n"
+                       "DP-4 disconnected (normal left inverted right x axis y axis)\n")
+        return x.run(cmd, cfg, timeout)
+
+    return run
+
+
+def test_waiting_out_a_disconnect_does_not_open_the_quiet_window(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The no-op "waiting before acting" path wrote last_repair_end, so the sink's
+    return was deferred and later assessed unforced (dm45s2, 2026-11-30 18:16Z)."""
+    _kernel_connector(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", _x_disconnected(x))
+    assert guard.repair(_cfg(), "hotplug") == 0
+    state = guard.load_state()
+    assert "last_repair_end" not in state and state["disconnected_since"]
+    assert x.offs() == 0
+    # the sink is back and X reads 8K60: a forced re-apply, not a deferral
+    monkeypatch.setattr(guard, "run", x.run)
+    assert guard.repair(_cfg(), "hotplug") == 0
+    assert x.offs() == 1
+    assert "disconnected_since" not in guard.load_state()
+
+
+def test_a_deferred_return_keeps_its_force(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # A return inside the quiet window of a real repair is deferred, and the
+    # deferred assess still re-applies because the disconnect is remembered.
+    _kernel_connector(env)
+    _retrain_node(env)
+    _open_quiet_window()
+    state = guard.load_state()
+    state["disconnected_since"] = time.time() - 20
+    guard.save_state(state)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    assert guard.repair(_cfg(), "hotplug") == 0
+    assert x.calls == []
+    _window_closes()
+    assert guard.repair(_cfg(), "deferred") == 0
+    assert x.offs() == 1
+
+
+def test_a_repair_after_the_trigger_already_answered_it(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The udev hotplug run re-applied the mode after the sink came back; the watch
+    # loop's own forced run for the same event must not blank the TV again.
+    _kernel_connector(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    trigger = time.time() - 10
+    guard.STATE_DIR.mkdir(parents=True)
+    guard.save_state({"last_repair_end": trigger + 3, "last_modeset": trigger + 1})
+    assert guard.repair(_cfg(), "sink-return", force=True, since=trigger) == 0
+    assert x.calls == []
+
+
+def test_one_tv_wake_is_one_forced_reapply(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # 2026-11-30 14:45:50: tv-wake and sink-wake each forced two repairs, four
+    # blanks in 75 s on a picture that was already back.
+    _kernel_connector(env)
+    _gpu(env)
+    _retrain_node(env)
+    tv = env / "tv"
+    tv.write_text("standby\n")
+    monkeypatch.setenv("CURIOSITY_DISPLAY_GUARD_TV_FILE", str(tv))
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+
+    def on_tick(t: int) -> None:
+        if t == 3:
+            tv.write_text("on\n")
+        if t == 4:
+            _kmsg_append(env, CEC)
+
+    Clock(monkeypatch, ticks=40, on_tick=on_tick)
+    _watch()
+    assert x.offs() == 1, x.calls
