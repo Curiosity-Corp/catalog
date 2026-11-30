@@ -34,8 +34,11 @@ def _environment() -> jinja2.Environment:
     from ansible.plugins.test.core import TestModule
 
     env = jinja2.Environment(trim_blocks=True, undefined=jinja2.StrictUndefined)
-    env.filters.update(FilterModule().filters())
-    env.tests.update(TestModule().tests())
+    # Add Ansible's filters and tests without replacing Jinja's own: newer
+    # ansible-core ships a `default` that does not accept a plain Jinja
+    # Undefined, which Ansible's templar never hands it (catalog#187).
+    env.filters.update({k: v for k, v in FilterModule().filters().items() if k not in env.filters})
+    env.tests.update({k: v for k, v in TestModule().tests().items() if k not in env.tests})
     return env
 
 
