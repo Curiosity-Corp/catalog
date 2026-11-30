@@ -5,18 +5,17 @@ diag-jammy-apt:
     matrix:
       - IMAGE: ["ubuntu:22.04", "ubuntu:24.04"]
   script:
-    - set -x
-    - cat /etc/os-release | head -4; date -u; apt-get --version | head -1
-    - ls -la /etc/apt /etc/apt/sources.list.d /etc/apt/apt.conf.d; cat /etc/apt/sources.list 2>/dev/null | grep -v '^#' | grep . || true; cat /etc/apt/sources.list.d/* 2>/dev/null || true
-    - cat /etc/apt/apt.conf.d/* 2>/dev/null | grep -v '^//' | grep . || true
-    - env | grep -i -E '^(http|https|no)_proxy=' | sed 's/=.*/=<set>/' || true
+    - cat /etc/os-release | sed -n 1,4p; date -u; apt-get --version | sed -n 1,1p || true
+    - ls -la /etc/apt /etc/apt/sources.list.d /etc/apt/apt.conf.d; cat /etc/apt/sources.list 2>/dev/null | grep -v '^#' | grep . || true; cat /etc/apt/sources.list.d/* 2>/dev/null || true || true
+    - cat /etc/apt/apt.conf.d/* 2>/dev/null | grep -v '^//' | grep . || true || true
+    - env | grep -i -E '^(http|https|no)_proxy=' | sed 's/=.*/=<set>/' || true || true
     - D=$CI_PROJECT_DIR/.apt-probe; mkdir -p $D/lists/partial $D/cache/archives/partial
     - O="-o Dir::State::Lists=$D/lists -o Dir::Cache=$D/cache -o Debug::NoLocking=1"
-    - LC_ALL=C apt-get $O -o Acquire::Retries=3 update; echo "update exit $?"
-    - LC_ALL=C apt-get $O -qq -o Acquire::Retries=3 update; echo "qq update exit $?"
-    - ls -la $D/lists $D/lists/partial
-    - LC_ALL=C apt-cache $O policy | head -40
-    - LC_ALL=C apt-cache $O policy g++ build-essential git | head -40
-    - LC_ALL=C apt-cache $O stats
-    - LC_ALL=C apt-get $O --simulate --no-install-recommends install 'g++' 2>&1 | tail -8; true
-    - LC_ALL=C apt-get update 2>&1 | tail -15; LC_ALL=C apt-cache policy g++ | head -6
+    - LC_ALL=C apt-get $O -o Acquire::Retries=3 update; echo "update exit $?" || true
+    - LC_ALL=C apt-get $O -qq -o Acquire::Retries=3 update; echo "qq update exit $?" || true
+    - ls -la $D/lists $D/lists/partial || true
+    - LC_ALL=C apt-cache $O policy | sed -n 1,40p || true
+    - LC_ALL=C apt-cache $O policy g++ build-essential git | sed -n 1,40p || true
+    - LC_ALL=C apt-cache $O stats || true
+    - LC_ALL=C apt-get $O --simulate --no-install-recommends install 'g++' 2>&1 | tail -n 8; true || true
+    - LC_ALL=C apt-get update 2>&1 | tail -n 15; LC_ALL=C apt-cache policy g++ | sed -n 1,6p || true
