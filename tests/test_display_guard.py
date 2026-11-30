@@ -983,3 +983,82 @@ def test_one_tv_wake_is_one_forced_reapply(env: Path, monkeypatch: pytest.Monkey
     Clock(monkeypatch, ticks=40, on_tick=on_tick)
     _watch()
     assert x.offs() == 1, x.calls
+
+
+def test_a_wake_episode_is_one_forced_repair(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Acceptance (f) of catalog#194: a tv-wake plus sink-wake pair, each delivered
+    twice within 60 s, is exactly one `output off`. The later edges are echoes of
+    the same wake: assessed, not re-applied (19:46-19:47Z: three blanks of a good picture)."""
+    _kernel_connector(env)
+    _gpu(env)
+    _retrain_node(env)
+    tv = env / "tv"
+    tv.write_text("standby\n")
+    monkeypatch.setenv("CURIOSITY_DISPLAY_GUARD_TV_FILE", str(tv))
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    script = {2: "on", 3: CEC, 6: "standby", 7: "on", 8: CEC}
+
+    def on_tick(t: int) -> None:
+        step = script.get(t)
+        if step in ("on", "standby"):
+            tv.write_text(step + "\n")
+        elif step:
+            _kmsg_append(env, step, seq=t)
+
+    clock = Clock(monkeypatch, ticks=40, on_tick=on_tick)
+    _watch()
+    assert x.offs() == 1, x.calls
+    del clock
+
+
+def test_a_wake_edge_right_after_a_forced_repair_only_assesses(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _kernel_connector(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    assert guard.repair(_cfg(), "tv-wake") == 0
+    assert x.offs() == 1
+    state = guard.load_state()
+    state["last_modeset"] = time.time() - 30  # past the minimum gap, inside the quiet window
+    guard.save_state(state)
+    for reason in ("sink-wake", "tv-wake"):
+        assert guard.repair(_cfg(), reason) == 0
+    assert x.offs() == 1
+    # ... but a refused mode in the same window is a dark screen: it re-applies
+    assert guard.repair(_cfg(), "mode-refused") == 0
+    assert x.offs() == 2
+
+
+def test_an_echo_that_finds_the_picture_broken_still_repairs(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _kernel_connector(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    guard.STATE_DIR.mkdir(parents=True)
+    now = time.time()
+    guard.save_state({"last_repair_end": now - 10, "last_modeset": now - 30})
+    x.active = None  # the mode really is gone
+    assert guard.repair(_cfg(), "tv-wake") == 0
+    assert x.active == ("7680x4320", "60")
+
+
+def test_deskmeet_pins_8k30_on_dp4() -> None:
+    """Owner's constraint (catalog#194, 2026-11-30): 7680x4320 stays,
+    the refresh drops to 30 (no DSC; the 2376 MHz 8K60 mode was refused 21 times)."""
+    profile = DEFAULTS["workstation_hardware_profiles"]["deskmeet-b760"]
+    pin = profile["display_guard"]
+    assert (pin["output"], pin["mode"], pin["rate"]) == ("DP-4", "7680x4320", 30)
+    assert profile["console_video"] == "DP-4:7680x4320@30"
+
+
+PIN30 = "output=DP-4\nmode=7680x4320\nrate=30\n"
+
+
+def test_helper_applies_a_pinned_8k30_not_the_listed_8k60() -> None:
+    query = PROP + (
+        "DP-4 connected primary 7680x4320+0+0 (normal left inverted right x axis y axis)\n"
+        "   3840x2160     60.00 +\n   7680x4320     60.00*   50.00    59.94    30.00\n"
+    )
+    calls = _run_helper(query, PIN30)
+    assert calls[0] == "--output DP-4 --mode 7680x4320 --rate 30.00 --primary"

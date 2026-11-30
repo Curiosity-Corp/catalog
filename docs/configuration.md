@@ -1053,8 +1053,8 @@ A hardware profile can also set `display_outputs` (derived variable
 `workstation_minimal_desktop_display_outputs_preferred`, empty by default): those names are
 written first and the host's `workstation_minimal_desktop_display_outputs` follow without
 repeats, so the profile's connector wins on that hardware and other hosts' files
-do not change. `deskmeet-b760` sets `display_outputs: [DP-4]`, so its 8K60 DSC
-output beats the 8K30 DP-3 fallback when both cables are connected.
+do not change. `deskmeet-b760` sets `display_outputs: [DP-4]`, so its 8K DP-4
+output (pinned at 7680x4320@30) beats the 8K30 DP-3 fallback when both cables are connected.
 
 A hardware profile can also set `display_guard` (`output`, `mode`, `rate`,
 `lane_count`, `tv_host`, `tv_mac`; derived variable `workstation_minimal_desktop_display_guard`, empty

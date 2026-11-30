@@ -109,6 +109,11 @@ FORCED_REASONS = {"resume", "tv-wake", "sink-wake", "sink-return", "mode-refused
 # four blanks in 75 s.
 FORCED_DELAY = {"tv-wake": 10, "sink-wake": 5, "sink-return": 5, "mode-refused": 5, "idle-wake": 2}
 FORCED_DEBOUNCE_MAX = 30
+# A wake edge (TV power, CEC re-registration) inside the quiet window after a
+# real repair belongs to the wake episode that repair answered: it is assessed,
+# and re-applied only if the picture reads broken. Three of the four blanks of
+# 2026-11-30 19:46-19:47Z were such echoes. A refused mode is never an echo.
+WAKE_ECHOES = {"tv-wake", "sink-wake", "idle-wake"}
 
 
 def log(message: str, **fields: Any) -> None:
@@ -679,6 +684,10 @@ def repair(cfg: Config, reason: str, force: bool = False, since: float | None = 
             log("held back: cooling down after a failed repair", reason=reason,
                 seconds=int(state["cooldown_until"] - now))
             return 2
+        if force and reason in WAKE_ECHOES and now - state.get("last_repair_end", 0) < HOTPLUG_QUIET:
+            log("wake edge inside the episode a repair just answered; assessing, not re-applying",
+                reason=reason)
+            force = False
         sleep(SETTLE.get(reason, 3))
         result = assess(cfg)
         if "output-disconnected" not in result.problems and state.pop("disconnected_since", None) is not None:
