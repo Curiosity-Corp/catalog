@@ -155,8 +155,11 @@ Renovate is the normal path. To bump something yourself, change it in one MR:
    and replace both tag and digest on every line that uses the image.
 2. Python tooling: edit the pin in `ci/requirements.in`, then regenerate the
    lock with the command in the header of `ci/requirements.txt`:
-   `uv pip compile ci/requirements.in --universal --python-version 3.13 --generate-hashes -o ci/requirements.txt`.
+   `uv pip compile ci/requirements.in --universal --python-version=3.13 --generate-hashes --output-file=ci/requirements.txt`.
    `--universal` keeps the lock valid for every interpreter CI uses (3.13 to 3.15).
+   Keep every option in the `--option=value` form: Renovate's pip-compile
+   manager reads this header and refuses `--option value` and `-o`, which
+   showed as "pip-compile error" on the dependency dashboard.
 3. Collections: edit the version in `ci/requirements.yml`.
 
 Review the lock diff like code: a new package, a changed source, or a hash
