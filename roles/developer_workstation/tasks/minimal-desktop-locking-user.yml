@@ -50,6 +50,19 @@
       This role will not change account passwords.
   when: _minimal_desktop_screen_lock | bool
 
+# The managed block owns each key it sets (catalog#187). XScreenSaver reads the
+# last value of a key, so an older prefs-body line (lock: True from the stock
+# file, say) would still work but leave the file saying two things. The keys the
+# block sets are named here once; the block below and the removal after it share
+# them, and tests/test_xscreensaver_single_key.py keeps the list equal to the
+# block's own keys.
+- name: Name the XScreenSaver keys the managed block sets
+  ansible.builtin.set_fact:
+    _minimal_desktop_xscreensaver_keys: >-
+      {{ ['timeout', 'lock', 'lockTimeout', 'mode', 'splash']
+         + (['dpmsEnabled', 'dpmsQuickOff', 'dpmsStandby', 'dpmsSuspend', 'dpmsOff']
+            if workstation_monitor_sleep_minutes | int > 0 else []) }}
+
 - name: Configure XScreenSaver to blank and lock after the configured idle period
   ansible.builtin.blockinfile:
     path: "{{ dw_user.home }}/.xscreensaver"
@@ -72,3 +85,20 @@
       dpmsSuspend: {{ _off }}
       dpmsOff: {{ _off }}
       {% endif %}
+
+# Remove every line outside the managed block that sets a key the block sets,
+# above the BEGIN marker and below the END marker, so one line states each
+# setting. Other keys in the user's file are left alone. Runs after the block so
+# both markers exist; idempotent once the duplicates are gone.
+- name: Remove XScreenSaver lines outside the managed block for keys it sets
+  ansible.builtin.replace:
+    path: "{{ dw_user.home }}/.xscreensaver"
+    regexp: '^(?:{{ _minimal_desktop_xscreensaver_keys | join("|") }})[ \t]*:.*\n?'
+    replace: ""
+    before: "{{ item.before | default(omit) }}"
+    after: "{{ item.after | default(omit) }}"
+  loop:
+    - before: "! BEGIN ANSIBLE MANAGED OPENBOX LOCK SETTINGS"
+    - after: "! END ANSIBLE MANAGED OPENBOX LOCK SETTINGS"
+  loop_control:
+    label: "{{ 'before the block' if item.before is defined else 'after the block' }}"
