@@ -17,7 +17,7 @@ Applied by `tasks/pia-vpn.yml` on hosts whose hardware profile sets
 | `splitTunnelEnabled` | `true` | Per-app routing instead of whole-host VPN. |
 | `defaultRoute` | `false` | Apps not listed bypass the VPN. |
 | `splitTunnelRules` | `workstation_pia_split_tunnel_apps`, mode `include` | Listed apps (default `/opt/brave.com/brave/brave`) are forced through the VPN. `piactl` rejects mode `vpn`. |
-| `splitTunnelDNS` | `true` | PIA DNS applies only to tunnelled apps, so Ziti and internal names such as `vault.focuspass.com` still resolve for the rest of the host. Without it PIA takes over DNS host-wide and internal names stop resolving. |
+| `splitTunnelDNS` | `true` | PIA DNS applies only to tunnelled apps, so Ziti and internal names (Ziti intercepts) still resolve for the rest of the host. Without it PIA takes over DNS host-wide and internal names stop resolving. |
 | `killswitch` | `auto` | Tunnelled apps are blocked, not leaked, if the VPN drops. The host is never blocked. |
 | `persistDaemon` | `true` | The daemon and killswitch stay active without the PIA GUI. |
 
@@ -93,7 +93,7 @@ curl -s https://api.ipify.org; echo
 # Public IP of a process inside the VPN cgroup (what Brave sees)
 sudo sh -c 'echo $$ > /opt/piavpn/etc/cgroup/net_cls/piavpnonly/cgroup.procs; curl -s https://api.ipify.org'; echo
 /opt/piavpn/bin/piactl get connectionstate
-getent hosts vault.focuspass.com
+getent hosts "$PIA_VERIFY_INTERNAL_HOST"   # any internal name the host must still resolve
 for p in $(pgrep -x brave); do grep net_cls /proc/$p/cgroup; done
 ```
 
@@ -175,7 +175,7 @@ re-entered.
 
 Root cause: not PIA. The WiFi card moved from PCI `0000:06:00.0` to
 `0000:08:00.0`, so its interface name changed from `wlp6s0` to `wlp8s0`. The
-only WiFi profile, `/etc/netplan/50-wifi-ravonics.yaml`, was pinned to `wlp6s0`
+only WiFi profile, `/etc/netplan/50-wifi-<ssid>.yaml`, was pinned to `wlp6s0`
 (networkd renderer), so after the rename no profile matched `wlp8s0` and
 NetworkManager had nothing to connect with. `netplan-wpa-wlp6s0.service` waited
 about 90 seconds for the missing device, which also delayed `network.target`
@@ -195,7 +195,7 @@ The only unverified claim is that WiFi autoconnects after a boot with the manage
 
 - **Why parked:** the workstation runs many live sessions, so rebooting, logging out or
   restarting the display manager is deferred to a maintenance window. Policy is tracked
-  in the `policy-gap` item "Maintenance-window and reboot policy" in `mrh/okto`.
+  as the maintainers' maintenance-window and reboot policy.
 - **Deferred since:** the netplan fix was applied 2026-10-23 18:00 local; the machine
   last booted 2026-10-23 15:12, before the fix.
 - **What runs after the next reboot:** `bash scripts/pia-vpn-postreboot-verify.sh`
@@ -208,9 +208,9 @@ The only unverified claim is that WiFi autoconnects after a boot with the manage
 - **Rollback:** see the header of the script (restore `/var/backups/netplan-wifi`).
 
 **Verified 2026-10-24 after the CEO-approved reboot (boot 18:44:57):** the verify script
-exits 0 with all 19 checks passing. `Ravonics` auto-activated on `wlp8s0` at 18:45:11, before
+exits 0 with all 19 checks passing. The managed WiFi connection auto-activated on `wlp8s0` at 18:45:11, before
 the greeter (18:45:12) and the first user login (18:45:22), with no secret-agent request, so
-the system-owned PSK was used. PIA reconnected on its own; Brave egressed via 193.56.117.4
-while the host stayed on 173.87.244.66. The first run flagged NetworkManager's routine
+the system-owned PSK was used. PIA reconnected on its own; Brave egressed via a PIA exit address
+while the host stayed on its own ISP address. The first run flagged NetworkManager's routine
 "secrets are required" line, which it always logs before "No new secrets needed"; the check
 now fails only on an unresolved need-auth or a `no-secrets` reason.

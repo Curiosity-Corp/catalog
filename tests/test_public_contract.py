@@ -67,6 +67,7 @@ def test_private_material_is_not_in_the_public_surface() -> None:
         "hardmagic.com",
         "hypersight.net",
         "slidee.net",
+        "focushive.com",
         "omlab-secrets",
         "harbor-internal-ca",
     )
