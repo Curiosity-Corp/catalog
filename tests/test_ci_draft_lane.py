@@ -352,6 +352,23 @@ def test_a_tag_builds_and_keeps_the_release() -> None:
     assert {"collection", "sbom", "provenance", "third_party", "release_assets", "release_evidence", "tools"} <= set(created)
 
 
+@pytest.mark.parametrize("context", FULL_CONTEXTS)
+def test_the_scanners_gate_t2_and_t3(context: str) -> None:
+    # catalog#19: gitleaks and dependency-scan gate every ready merge request,
+    # merge train, main and tag pipeline; a Draft keeps the fast lane.
+    created = _created(context)
+    assert created.get("gitleaks") == "on_success", context
+    assert created.get("dependency-scan") == "on_success", context
+    assert not {"gitleaks", "dependency-scan"} & DRAFT_LANE
+
+
+def test_the_release_path_is_proven_before_a_tag() -> None:
+    # catalog#19: the dry-run release evidence runs where the real one does not.
+    for context in ("ready-mr", "merge-train", "main"):
+        assert "release_evidence_dry_run" in _created(context), context
+    assert "release_evidence_dry_run" not in _created("tag")
+
+
 def test_heavy_jobs_wait_for_a_ready_merge_request() -> None:
     heavy = {
         "debian13-vm-run",
@@ -365,6 +382,7 @@ def test_heavy_jobs_wait_for_a_ready_merge_request() -> None:
         "third_party",
         "release_assets",
         "release_evidence",
+        "release_evidence_dry_run",
     }
     assert heavy <= set(LOCAL_JOBS)
     assert not heavy & DRAFT_LANE

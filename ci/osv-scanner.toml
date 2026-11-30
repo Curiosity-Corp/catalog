@@ -1,0 +1,15 @@
+# osv-scanner configuration of the dependency-scan CI job (catalog#19,
+# docs/release-checklist.md#secret-and-dependency-scanning).
+#
+# Any known vulnerability in ci/requirements.txt or tools/Cargo.lock fails the
+# job. The fix is a bump. When no fixed version exists, or the vulnerable code
+# is provably not reached, a reviewed exception goes here, one entry per
+# advisory, and tests/test_supply_chain_scans.py holds every entry to the
+# rules: the advisory id, a reason that names the issue tracking the fix, and
+# an ignoreUntil date at most 90 days ahead, after which the job fails again
+# and the exception is reviewed anew. A second maintainer approves each entry.
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-01-31T00:00:00Z
+# reason = "catalog#NNN: no fixed release yet; the affected parser is not used by CI"
