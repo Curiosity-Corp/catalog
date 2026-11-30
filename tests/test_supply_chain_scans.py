@@ -54,7 +54,8 @@ def test_each_scanner_is_the_pinned_release_checked_by_digest(job: str, version:
     assert url in script
     assert f'echo "${{{digest}}}  ' in script and "| sha256sum -c -" in script, f"{job} runs its scanner unchecked"
     assert script.index("sha256sum -c -") < script.index("--version" if job == "dependency-scan" else "gitleaks version")
-    assert "curl -fsSL" in script and "| sh" not in script and "| bash" not in script
+    assert "curl -fsSL" in script
+    assert not re.search(r"\|\s*(sh|bash)\b", script), f"{job} pipes a download into a shell"
 
 
 @pytest.mark.parametrize(("job", "expected_exit"), (("gitleaks", "3"), ("dependency-scan", "1")))
