@@ -127,11 +127,43 @@ filesystem holding `/tmp`. When blocks are at or above
 3. logs `cleanup done: blocks before% -> after%, inodes before% -> after%`,
    and warns if `/tmp` is still over a threshold. The service still exits 0.
 
-Below both thresholds it exits silently. A filesystem that reports no inode
+Below every threshold it exits silently. A filesystem that reports no inode
 counts (`df -iP` prints `-`) is judged on blocks alone. Nothing is deleted by name pattern, and
 the `systemd-private-*` directories of running services are never removed
 (the current-boot ones are excluded; stale ones from earlier boots are
 removed by the stock tmpfiles rules).
+
+### Per-user quota
+
+systemd mounts the `/tmp` tmpfs with `usrquota`, and pam_systemd gives each
+login user a quota of 80% of it. Every agent seat runs as the same account, so
+that account reaches its quota, and every write it makes fails with `Disk quota
+exceeded`, while the filesystem is still well below the 85% block threshold.
+On dm313red in November 2026 the account was at its cap with `/tmp` at 81%
+(catalog#175), and a `become_user` task of ansible-pull crashed on it
+(catalog#176).
+
+So when the mount holding `/tmp` has `usrquota` (`findmnt -o OPTIONS`) and
+`workstation_tmp_hygiene_pressure_user_enabled` is true, the helper also sums,
+per uid from 1000 up (system accounts get no quota), the space that user's
+files take on that filesystem (a read-only `find -xdev -printf` walk; a file
+with several hard links counts once, as in quota accounting). The largest user
+at or above `workstation_tmp_hygiene_pressure_user_threshold` percent of its
+quota (`user_quota_percent` of the tmpfs size) triggers the same two passes as
+block or inode pressure, and the log names that user:
+
+```text
+/tmp at 62% blocks, 9% inodes, largest user mrh (uid 1000) at 91% of its quota (thresholds 85% blocks, 85% inodes, 85% of a user quota of 80%): running age-based cleanup
+cleanup done: blocks 62% -> 41%, inodes 9% -> 6%, largest user quota 91% -> 58%
+```
+
+With the defaults the check acts at 68% of the tmpfs held by one user. The
+quota percentage is not read from the kernel (that needs the `quota` tools,
+which are not installed); keep `workstation_tmp_hygiene_user_quota_percent`
+equal to the users' `tmpLimit` when user records change it. On a mount without `usrquota` nothing is walked. The
+cleanup is the same age-based one: it removes old files of every user, not only
+of the user at its quota, and files younger than `workstation_tmp_hygiene_pressure_age`
+stay.
 
 View activity with `journalctl -u curiosity-tmp-pressure --since today`; check
 the schedule with `systemctl list-timers curiosity-tmp-pressure.timer
@@ -193,6 +225,9 @@ Check it with `systemctl list-timers curiosity-tmp-short-age.timer` and
 | `workstation_tmp_hygiene_pressure_enabled` | `true` | Install the hourly pressure timer (when the master switch is on) |
 | `workstation_tmp_hygiene_pressure_threshold` | `85` | Percent block usage that triggers the helper (1-100) |
 | `workstation_tmp_hygiene_pressure_inode_threshold` | `85` | Percent inode usage that triggers the helper (1-100) |
+| `workstation_tmp_hygiene_pressure_user_enabled` | `true` | Also act on the per-user quota of a `usrquota` tmpfs `/tmp` |
+| `workstation_tmp_hygiene_pressure_user_threshold` | `85` | Percent of its per-user quota used by the largest user that triggers the helper on a `usrquota` mount (1-100) |
+| `workstation_tmp_hygiene_user_quota_percent` | `80` | The per-user quota as a percentage of the tmpfs (systemd's default `tmpLimit`, 1-100) |
 | `workstation_tmp_hygiene_pressure_age` | `1d` | Age for the second pass; empty means warn only |
 | `workstation_tmp_hygiene_pressure_interval` | `1h` | Time between pressure checks |
 | `workstation_tmp_hygiene_exclusions` | X11, ICE, XIM, font sockets, `systemd-private-%b-*`, `tmux-*`, `ssh-*`, `snap-private-tmp`, Chromium singletons, AppImage mounts, `tsx-*`, `claude-*`, OpenZiti tunneler IPC sockets (`.ziti`) | tmpfiles `x`/`X` lines excluded from aging |

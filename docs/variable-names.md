@@ -391,6 +391,9 @@ No variable is left in the earlier **planned** state.
 | `tmp_hygiene_pressure_enabled` | `workstation_tmp_hygiene_pressure_enabled` | supported | renamed |
 | `tmp_hygiene_pressure_threshold` | `workstation_tmp_hygiene_pressure_threshold` | supported | renamed |
 | `tmp_hygiene_pressure_inode_threshold` | `workstation_tmp_hygiene_pressure_inode_threshold` | supported | renamed |
+| `workstation_tmp_hygiene_pressure_user_enabled` | `workstation_tmp_hygiene_pressure_user_enabled` | supported | scoped |
+| `workstation_tmp_hygiene_pressure_user_threshold` | `workstation_tmp_hygiene_pressure_user_threshold` | supported | scoped |
+| `workstation_tmp_hygiene_user_quota_percent` | `workstation_tmp_hygiene_user_quota_percent` | supported | scoped |
 | `tmp_hygiene_pressure_age` | `workstation_tmp_hygiene_pressure_age` | supported | renamed |
 | `tmp_hygiene_pressure_interval` | `workstation_tmp_hygiene_pressure_interval` | supported | renamed |
 | `tmp_hygiene_exclusions` | `workstation_tmp_hygiene_exclusions` | supported | renamed |

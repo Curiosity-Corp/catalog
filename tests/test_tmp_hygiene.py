@@ -51,6 +51,13 @@ def _include_file(task: dict) -> str | None:
     include = task.get("ansible.builtin.include_tasks")
     return include.get("file") if isinstance(include, dict) else include
 
+def _ansible_bool(value: object) -> bool:
+    """Ansible's `bool` filter: true for True, 1 and yes/on/true/y/1 strings."""
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("yes", "on", "1", "true", "y")
+
+
 def _render(name: str, **overrides: object) -> str:
     # Ansible's template module defaults to trim_blocks=True and keeps the
     # template's trailing newline.
@@ -60,6 +67,7 @@ def _render(name: str, **overrides: object) -> str:
         trim_blocks=True,
         keep_trailing_newline=True,
     )
+    env.filters["bool"] = _ansible_bool
     variables = {**DEFAULTS, **overrides}
     return env.get_template(name).render(**variables)
 
@@ -83,6 +91,10 @@ def test_tmp_hygiene_is_off_by_default_with_documented_values() -> None:
     assert DEFAULTS["workstation_tmp_hygiene_pressure_enabled"] is True
     assert DEFAULTS["workstation_tmp_hygiene_pressure_threshold"] == 85
     assert DEFAULTS["workstation_tmp_hygiene_pressure_inode_threshold"] == 85
+    # catalog#175: pam_systemd caps each user at 80% of the /tmp tmpfs.
+    assert DEFAULTS["workstation_tmp_hygiene_pressure_user_enabled"] is True
+    assert DEFAULTS["workstation_tmp_hygiene_pressure_user_threshold"] == 85
+    assert DEFAULTS["workstation_tmp_hygiene_user_quota_percent"] == 80
     assert DEFAULTS["workstation_tmp_hygiene_nr_inodes"] == "auto"
     assert (
         DEFAULTS["workstation_tmp_hygiene_nr_inodes_dropin_path"]
@@ -159,6 +171,10 @@ def test_inputs_are_validated() -> None:
     assert "workstation_tmp_hygiene_pressure_threshold | int <= 100" in text
     assert "workstation_tmp_hygiene_pressure_inode_threshold | int >= 1" in text
     assert "workstation_tmp_hygiene_pressure_inode_threshold | int <= 100" in text
+    assert "workstation_tmp_hygiene_pressure_user_threshold | int >= 1" in text
+    assert "workstation_tmp_hygiene_pressure_user_threshold | int <= 100" in text
+    assert "workstation_tmp_hygiene_user_quota_percent | int >= 1" in text
+    assert "workstation_tmp_hygiene_user_quota_percent | int <= 100" in text
     assert "workstation_tmp_hygiene_nr_inodes | string is match('^(auto|[1-9][0-9]*[kmg]?)?$')" in text
     assert "reject('match', '^[xX] /tmp/[^ ]+$')" in text
 
@@ -230,6 +246,10 @@ def test_service_unit_is_a_nice_idle_oneshot_that_sees_the_real_tmp() -> None:
     assert "IOSchedulingClass=idle" in unit
     assert "Environment=TMP_PRESSURE_THRESHOLD=85" in unit
     assert "Environment=TMP_PRESSURE_INODE_THRESHOLD=85" in unit
+    assert "Environment=TMP_PRESSURE_USER_QUOTA_PERCENT=80" in unit
+    assert "Environment=TMP_PRESSURE_USER_THRESHOLD=85" in unit
+    # The helper measures uids from 1000 up unless told otherwise.
+    assert "TMP_PRESSURE_USER_MIN_UID" not in unit
     assert "Environment=TMP_PRESSURE_CONFIG=/etc/curiosity/tmp-pressure-tmpfiles.conf" in unit
     assert "ExecStart=/usr/local/sbin/curiosity-tmp-pressure" in unit
     assert "RuntimeDirectory=curiosity-tmp-pressure" in unit
@@ -242,6 +262,14 @@ def test_service_unit_omits_the_config_when_the_second_pass_is_disabled() -> Non
     unit = _render("curiosity-tmp-pressure.service.j2", workstation_tmp_hygiene_pressure_age="")
     assert "TMP_PRESSURE_CONFIG" not in unit
     assert "TMP_PRESSURE_THRESHOLD=85" in unit
+
+
+def test_service_unit_turns_the_user_check_off_with_the_switch() -> None:
+    unit = _render("curiosity-tmp-pressure.service.j2", workstation_tmp_hygiene_pressure_user_enabled=False)
+    # Set but empty: the helper reads that as "off" (unset would mean 80).
+    assert "Environment=TMP_PRESSURE_USER_QUOTA_PERCENT=\n" in unit
+    tuned = _render("curiosity-tmp-pressure.service.j2", workstation_tmp_hygiene_user_quota_percent=50)
+    assert "Environment=TMP_PRESSURE_USER_QUOTA_PERCENT=50\n" in tuned
 
 
 def test_timer_is_hourly_and_not_calendar_persistent() -> None:
@@ -458,10 +486,19 @@ def test_helper_never_deletes_by_pattern_or_outside_tmp() -> None:
         line for line in SCRIPT.read_text().splitlines() if not line.lstrip().startswith("#")
     )
     recursive_rm = "rm -" + "rf"
+    # The per-user quota walk is the only find, and it only prints.
+    finds = [line.strip() for line in code.splitlines() if re.search(r"\bfind\b ", line)]
+    assert finds == [
+        "{ find \"$TARGET\" -xdev -printf '%U %n %i %b\\n' 2>/dev/null || true; } |"
+    ]
     for forbidden in (
         recursive_rm,
         "rm -r ",
-        "find ",
+        "-delete",
+        "-exec",
+        "-execdir",
+        "-ok ",
+        "xargs",
         "/var/tmp",
         "systemd-private",
         "*.png",
@@ -488,10 +525,13 @@ def test_role_files_do_not_reference_the_hand_installed_cleaner() -> None:
 
 # `df -P` reads block percentages from df-sequence and `df -iP` inode
 # percentages from df-inode-sequence; the last value repeats. An inode value of
-# `-` mimics a filesystem that does not report inodes.
+# `-` mimics a filesystem that does not report inodes. The size in KiB comes
+# from df-size (default 1000).
 STUB_DF = """#!/bin/bash
 seq="$STUB_DIR/df-sequence"
 case "$1" in -i*) seq="$STUB_DIR/df-inode-sequence" ;; esac
+size=1000
+[ -f "$STUB_DIR/df-size" ] && size=$(cat "$STUB_DIR/df-size")
 pct=$(head -n 1 "$seq")
 if [ "$(wc -l < "$seq")" -gt 1 ]; then
     tail -n +2 "$seq" > "$seq.next" && mv "$seq.next" "$seq"
@@ -504,7 +544,7 @@ case "$1" in
     ;;
 *)
     echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
-    echo "tmpfs 1000 500 500 ${pct} /tmp"
+    echo "tmpfs ${size} 500 500 ${pct} /tmp"
     ;;
 esac
 """
@@ -524,7 +564,17 @@ for arg in "$@"; do
         ;;
     esac
 done
+# A cleaning pass removes the files listed in remove-on-clean, once.
+if [ -f "$STUB_DIR/remove-on-clean" ]; then
+    while IFS= read -r victim; do rm -f -- "$victim"; done < "$STUB_DIR/remove-on-clean"
+    rm -f -- "$STUB_DIR/remove-on-clean"
+fi
 exit "${STUB_TMPFILES_RC:-0}"
+"""
+
+# `findmnt -n -o OPTIONS --target X` prints the options in mount-options.
+STUB_FINDMNT = """#!/bin/bash
+cat "$STUB_DIR/mount-options"
 """
 
 CAT_CONFIG = """# /usr/lib/tmpfiles.d/tmp.conf
@@ -544,11 +594,17 @@ r! /tmp/.X[0-9]*-lock
 def stubs(tmp_path: Path) -> Path:
     stub_dir = tmp_path / "stubs"
     stub_dir.mkdir()
-    for name, body in (("df", STUB_DF), ("systemd-tmpfiles", STUB_TMPFILES)):
+    for name, body in (
+        ("df", STUB_DF),
+        ("systemd-tmpfiles", STUB_TMPFILES),
+        ("findmnt", STUB_FINDMNT),
+    ):
         path = stub_dir / name
         path.write_text(body)
         path.chmod(0o755)
     (stub_dir / "cat-config").write_text(CAT_CONFIG)
+    # No usrquota: the per-user walk stays off unless a test turns it on.
+    (stub_dir / "mount-options").write_text("rw,nosuid,nodev,inode64\n")
     (stub_dir / "tmpfiles-calls").write_text("")
     (tmp_path / "run").mkdir()
     return stub_dir
@@ -563,6 +619,7 @@ def _run_helper(
     threshold: str = "85",
     inode_threshold: str | None = None,
     tmpfiles_rc: int = 0,
+    extra_env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess:
     """Run the helper; inode usage defaults to a constant 10%."""
     (stub_dir / "df-sequence").write_text("\n".join(str(p) for p in sequence) + "\n")
@@ -579,6 +636,7 @@ def _run_helper(
         env["TMP_PRESSURE_CONFIG"] = str(config)
     if inode_threshold is not None:
         env["TMP_PRESSURE_INODE_THRESHOLD"] = inode_threshold
+    env.update(extra_env or {})
     return subprocess.run(
         ["bash", str(SCRIPT)], env=env, capture_output=True, text=True, check=False
     )
@@ -774,6 +832,221 @@ def test_unparseable_inode_output_fails_loudly(stubs: Path) -> None:
     result = _run_helper(stubs, [10], inodes=["garbage"])
     assert result.returncode == 1
     assert "cannot determine inode usage" in result.stderr
+    assert _calls(stubs) == []
+
+
+# ---------------------------------------------------------------------------
+# Per-user quota pressure (catalog#175: one user at its /tmp quota, fs at 81%)
+# ---------------------------------------------------------------------------
+
+UID = os.getuid()
+
+
+def _make_tree(root: Path, kib: int, *, hard_link: bool = False) -> Path:
+    """A directory with one file of kib KiB of real data, optionally hard-linked."""
+    root.mkdir()
+    big = root / "agent-scratch.bin"
+    with big.open("wb") as handle:
+        handle.write(b"x" * (kib * 1024))
+        handle.flush()
+        os.fsync(handle.fileno())
+    if hard_link:
+        os.link(big, root / "agent-scratch.link")
+    return big
+
+
+def _user_kib(root: Path) -> int:
+    """What the helper sums for this uid: st_blocks / 2, each inode once."""
+    seen: set[int] = set()
+    blocks = 0
+    for path in [root, *root.rglob("*")]:
+        info = path.lstat()
+        if info.st_uid >= UID and info.st_ino not in seen:
+            seen.add(info.st_ino)
+            blocks += info.st_blocks
+    return blocks // 2
+
+
+def _size_for(used_kib: int, percent_of_quota: int, quota_percent: int = 80) -> int:
+    """A filesystem size at which used_kib is about percent_of_quota of the quota."""
+    return used_kib * 100 * 100 // (quota_percent * percent_of_quota)
+
+
+def _quota_pct(used_kib: int, size_kib: int, quota_percent: int = 80) -> int:
+    return used_kib * 100 // (size_kib * quota_percent // 100)
+
+
+def _run_quota(
+    stubs: Path,
+    root: Path,
+    size_kib: int,
+    *,
+    mount_options: str = "rw,nosuid,nodev,inode64,usrquota",
+    blocks: list[int] | None = None,
+    config: Path | None = None,
+    **env: str,
+) -> subprocess.CompletedProcess:
+    (stubs / "mount-options").write_text(mount_options + "\n")
+    (stubs / "df-size").write_text(f"{size_kib}\n")
+    return _run_helper(
+        stubs,
+        blocks or [40],
+        config=config,
+        extra_env={
+            "TMP_PRESSURE_PATH": str(root),
+            "TMP_PRESSURE_USER_MIN_UID": str(UID),
+            **env,
+        },
+    )
+
+
+def test_user_at_its_quota_triggers_the_cleanup_with_the_fs_far_below(
+    stubs: Path, tmp_path: Path
+) -> None:
+    root = tmp_path / "tmp"
+    big = _make_tree(root, 2048)
+    used = _user_kib(root)
+    size = _size_for(used, 92)
+    pct = _quota_pct(used, size)
+    assert pct >= 85
+    (stubs / "remove-on-clean").write_text(f"{big}\n")
+
+    result = _run_quota(stubs, root, size)
+
+    assert result.returncode == 0, result.stderr
+    assert _calls(stubs) == [f"--clean --prefix={root}"]
+    assert f"uid {UID}" in result.stdout
+    assert "at 40% blocks, 10% inodes, largest user " in result.stdout
+    assert f"at {pct}% of its quota" in result.stdout
+    assert "(thresholds 85% blocks, 85% inodes, 85% of a user quota of 80%)" in result.stdout
+    after = _quota_pct(_user_kib(root), size)
+    assert after < 85
+    assert f"largest user quota {pct}% -> {after}%" in result.stdout
+    assert "still at" not in result.stdout
+
+
+def test_user_below_its_threshold_is_silent(stubs: Path, tmp_path: Path) -> None:
+    root = tmp_path / "tmp"
+    _make_tree(root, 1024)
+    used = _user_kib(root)
+    size = _size_for(used, 70)
+    assert _quota_pct(used, size) < 85
+
+    result = _run_quota(stubs, root, size)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+    assert _calls(stubs) == []
+
+
+def test_user_threshold_is_configurable(stubs: Path, tmp_path: Path) -> None:
+    root = tmp_path / "tmp"
+    _make_tree(root, 1024)
+    used = _user_kib(root)
+    size = _size_for(used, 70)
+    pct = _quota_pct(used, size)
+
+    result = _run_quota(stubs, root, size, TMP_PRESSURE_USER_THRESHOLD=str(pct))
+
+    assert result.returncode == 0, result.stderr
+    assert len(_calls(stubs)) == 1
+    assert f"{pct}% of a user quota of 80%" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "options", ["rw,usrquota", "rw,nosuid,nodev,usrquota,inode64", "rw,usrquota_block_hardlimit=1G"]
+)
+def test_any_usrquota_mount_is_checked(stubs: Path, tmp_path: Path, options: str) -> None:
+    root = tmp_path / "tmp"
+    _make_tree(root, 1024)
+    size = _size_for(_user_kib(root), 95)
+
+    result = _run_quota(stubs, root, size, mount_options=options)
+
+    assert len(_calls(stubs)) == 1, result.stdout + result.stderr
+
+
+def test_a_mount_without_usrquota_is_never_walked(stubs: Path, tmp_path: Path) -> None:
+    root = tmp_path / "tmp"
+    _make_tree(root, 1024)
+    size = _size_for(_user_kib(root), 200)
+
+    result = _run_quota(stubs, root, size, mount_options="rw,nosuid,nodev,grpquota")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+    assert _calls(stubs) == []
+
+
+def test_an_empty_quota_percent_turns_the_user_check_off(stubs: Path, tmp_path: Path) -> None:
+    root = tmp_path / "tmp"
+    _make_tree(root, 1024)
+    size = _size_for(_user_kib(root), 200)
+
+    result = _run_quota(stubs, root, size, TMP_PRESSURE_USER_QUOTA_PERCENT="")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+    assert _calls(stubs) == []
+
+
+def test_uids_below_the_minimum_are_not_measured(stubs: Path, tmp_path: Path) -> None:
+    root = tmp_path / "tmp"
+    _make_tree(root, 1024)
+    size = _size_for(_user_kib(root), 200)
+
+    result = _run_quota(stubs, root, size, TMP_PRESSURE_USER_MIN_UID=str(UID + 1))
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+    assert _calls(stubs) == []
+
+
+def test_a_hard_linked_file_counts_once(stubs: Path, tmp_path: Path) -> None:
+    root = tmp_path / "tmp"
+    _make_tree(root, 2048, hard_link=True)
+    used = _user_kib(root)
+    size = _size_for(used, 90)
+    pct = _quota_pct(used, size)
+
+    result = _run_quota(stubs, root, size)
+
+    assert f"at {pct}% of its quota" in result.stdout, result.stdout + result.stderr
+
+
+def test_a_user_still_over_its_quota_gets_the_second_pass_and_a_warning(
+    stubs: Path, tmp_path: Path
+) -> None:
+    root = tmp_path / "tmp"
+    _make_tree(root, 1024)
+    size = _size_for(_user_kib(root), 95)
+
+    result = _run_quota(stubs, root, size, config=_aggressive_config(tmp_path))
+
+    assert result.returncode == 0, result.stderr
+    calls = _calls(stubs)
+    assert len(calls) == 3
+    assert calls[2].startswith(f"--clean --prefix={root} ")
+    assert "running shorter-age pass" in result.stdout
+    assert "nothing more can be removed safely" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("TMP_PRESSURE_USER_THRESHOLD", "0"),
+        ("TMP_PRESSURE_USER_THRESHOLD", "101"),
+        ("TMP_PRESSURE_USER_THRESHOLD", "abc"),
+        ("TMP_PRESSURE_USER_QUOTA_PERCENT", "0"),
+        ("TMP_PRESSURE_USER_QUOTA_PERCENT", "eighty"),
+        ("TMP_PRESSURE_USER_MIN_UID", "-1"),
+        ("TMP_PRESSURE_USER_MIN_UID", "root"),
+    ],
+)
+def test_invalid_user_quota_settings_are_rejected(stubs: Path, name: str, value: str) -> None:
+    result = _run_helper(stubs, [99], extra_env={name: value})
+    assert result.returncode == 2
+    assert name in result.stderr
     assert _calls(stubs) == []
 
 
