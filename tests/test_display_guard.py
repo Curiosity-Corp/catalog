@@ -753,12 +753,14 @@ def test_console_tuning_udev_cannot_amplify_a_probe_loop() -> None:
 
 
 # --- catalog#194: no dark intervals ----------------------------------------------
-# A refused modeset and a sink that comes back after a disconnect both leave X
-# reading 7680x4320@60, connected and On while the TV is dark (dm45s2,
-# 2026-11-30 18:15Z and 18:30Z). The guard reads the kernel log for them, and
-# its routine assess no longer re-probes the sink.
+# A sink that renegotiates or comes back after a disconnect leaves X reading
+# 7680x4320@60, connected and On while the TV can be dark (dm45s2, 2026-11-30
+# 18:15Z and 18:30Z). The guard reads the kernel log for the sink's CEC
+# re-registration, and its routine assess no longer re-probes the sink.
+# BOOT_LINE_WARNING is what drm prints on every connector probe while the
+# video=DP-4:7680x4320@60 boot argument fails validation: not a refused modeset.
 
-REFUSED = ('i915 0000:03:00.0: [drm] User-defined mode not supported: "7680x4320": 60 2376000 '
+BOOT_LINE_WARNING = ('i915 0000:03:00.0: [drm] User-defined mode not supported: "7680x4320": 60 2376000 '
            '7680 8232 8408 9000 4320 4336 4356 4400 0x60 0x5')
 CEC = "rc rc0: DP-4 as /devices/pci0000:00/0000:00:01.0/0000:01:00.0/0000:02:01.0/0000:03:00.0/rc/rc0"
 
@@ -776,28 +778,26 @@ def _kmsg_append(root: Path, message: str, seq: int = 1) -> None:
         handle.write(f"3,{seq},580877367000,-;{message}\n")
 
 
-def test_kernel_lines_for_the_pinned_mode_and_output_are_events() -> None:
+def test_only_the_cec_reregistration_on_the_pinned_output_is_a_kernel_event() -> None:
     cfg = _cfg()
-    assert guard.kernel_events([REFUSED], cfg, "0000:03:00.0") == ["mode-refused"]
-    assert guard.kernel_events([CEC], cfg, "0000:03:00.0") == ["sink-wake"]
-    # another GPU, another mode or another output is not ours
-    assert guard.kernel_events([REFUSED.replace("0000:03:00.0", "0000:00:02.0")], cfg, "0000:03:00.0") == []
-    assert guard.kernel_events([REFUSED.replace('"7680x4320": 60', '"7680x4320": 30')], cfg, "0000:03:00.0") == []
-    assert guard.kernel_events([REFUSED.replace("7680x4320", "3840x2160")], cfg, "0000:03:00.0") == []
-    assert guard.kernel_events([CEC.replace("DP-4", "DP-3")], cfg, "0000:03:00.0") == []
-    assert guard.kernel_events(["i915 0000:03:00.0: [drm] GT0: HuC: authenticated"], cfg, "0000:03:00.0") == []
-    # the GPU cannot be resolved: the mode and output still identify the line
-    assert guard.kernel_events([REFUSED], cfg, None) == ["mode-refused"]
+    assert guard.kernel_events([CEC], cfg) == ["sink-wake"]
+    assert guard.kernel_events([CEC.replace("DP-4", "DP-3")], cfg) == []
+    assert guard.kernel_events(["i915 0000:03:00.0: [drm] GT0: HuC: authenticated"], cfg) == []
+    # catalog#194: the boot-line validation warning is not a refused modeset,
+    # whatever mode or rate it names, and least of all the pinned one.
+    assert cfg.rate == 60.0 and '"7680x4320": 60' in BOOT_LINE_WARNING
+    assert guard.kernel_events([BOOT_LINE_WARNING], cfg) == []
+    assert guard.kernel_events([BOOT_LINE_WARNING.replace('": 60', '": 30')], cfg) == []
 
 
 def test_the_kernel_log_follower_reads_only_new_records(tmp_path: Path) -> None:
     kmsg = tmp_path / "kmsg"
-    kmsg.write_text(f"3,1,1,-;{REFUSED}\n")  # before the guard started: history, not news
+    kmsg.write_text(f"3,1,1,-;{BOOT_LINE_WARNING}\n")  # before the guard started: history, not news
     follower = guard.KernelLog(str(kmsg))
     assert follower.messages() == []
     with kmsg.open("a") as handle:
-        handle.write(f"3,2,2,-;{REFUSED}\n SUBSYSTEM=drm\n6,3,3,-;{CEC}\n")
-    assert follower.messages() == [REFUSED, CEC]
+        handle.write(f"3,2,2,-;{BOOT_LINE_WARNING}\n SUBSYSTEM=drm\n6,3,3,-;{CEC}\n")
+    assert follower.messages() == [BOOT_LINE_WARNING, CEC]
     assert follower.messages() == []
 
 
@@ -836,7 +836,6 @@ def _watch(cfg: "guard.Config | None" = None) -> None:
 def test_a_healthy_watch_loop_runs_no_probe_and_reads_no_edid(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Acceptance (d) of catalog#194: no `xrandr --query`, no DDC EDID read while healthy."""
     _kernel_connector(env)
-    _gpu(env)
     x = FakeX(("7680x4320", "60"))
     monkeypatch.setattr(guard, "run", x.run)
     monkeypatch.setattr(guard, "edid_readable", lambda conn: (_ for _ in ()).throw(AssertionError("DDC read")))
@@ -847,52 +846,38 @@ def test_a_healthy_watch_loop_runs_no_probe_and_reads_no_edid(env: Path, monkeyp
     assert x.offs() == 0 and [guard.HELPER] not in x.calls
 
 
-def test_a_seeded_refused_mode_line_leads_to_exactly_one_forced_reapply(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Acceptance (e) of catalog#194. X and sysfs keep reading 8K60 / On after the refusal."""
+def test_the_boot_line_warning_on_every_probe_forces_no_reapply(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """catalog#194: with the pin at 7680x4320@60 and video=DP-4:7680x4320@60 on the
+    kernel command line, drm prints the warning on every connector probe (here on
+    every tick, for 10 minutes). A healthy picture gets zero forced re-applies."""
     _kernel_connector(env)
-    _gpu(env)
     node = _retrain_node(env)
     x = FakeX(("7680x4320", "60"))
     monkeypatch.setattr(guard, "run", x.run)
-    Clock(monkeypatch, ticks=40, on_tick=lambda t: t == 2 and _kmsg_append(env, REFUSED))
-    _watch()
-    assert x.offs() == 1, x.calls
-    assert x.calls.count([guard.HELPER]) == 1
-    assert node.read_text() == "1"  # forced: it starts at the link retrain
-    assert x.applied_modes() <= {"7680x4320"}
+    Clock(monkeypatch, ticks=120, on_tick=lambda t: _kmsg_append(env, BOOT_LINE_WARNING, seq=t))
+    _watch(guard.Config(output="DP-4", mode="7680x4320", rate=60.0, tv_host=""))
+    assert x.offs() == 0, x.calls
+    assert [guard.HELPER] not in x.calls
+    assert node.read_text() != "1"  # no link retrain either
 
 
-def test_a_refusal_burst_with_the_cec_reregistration_is_one_reapply(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # 2026-11-30 13:15:43 refused, 13:15:53 refused, 13:16:08 CEC re-registered.
+def test_a_cec_reregistration_among_boot_line_warnings_is_one_reapply(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # A hotplug probe prints the boot-line warning around the sink's CEC
+    # re-registration; only the CEC line counts, once.
     _kernel_connector(env)
-    _gpu(env)
     _retrain_node(env)
     x = FakeX(("7680x4320", "60"))
     monkeypatch.setattr(guard, "run", x.run)
-    script = {2: REFUSED, 3: CEC}
+    script = {2: BOOT_LINE_WARNING, 3: CEC, 4: BOOT_LINE_WARNING}
     Clock(monkeypatch, ticks=40, on_tick=lambda t: t in script and _kmsg_append(env, script[t], seq=t))
     _watch()
     assert x.offs() == 1, x.calls
-
-
-def test_a_refusal_after_our_reapply_is_retried_inside_the_rate_limit(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # The kernel refusing the mode again means the screen is still dark: try again,
-    # but never more often than the modeset window allows.
-    _kernel_connector(env)
-    _gpu(env)
-    _retrain_node(env)
-    x = FakeX(("7680x4320", "60"))
-    monkeypatch.setattr(guard, "run", x.run)
-    Clock(monkeypatch, ticks=120, on_tick=lambda t: _kmsg_append(env, REFUSED, seq=t))
-    _watch()
-    assert 1 < x.offs() <= guard.MAX_MODESETS_IN_WINDOW
 
 
 def test_a_sink_that_returns_right_after_a_disconnect_gets_a_forced_reapply(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # 18:15:56 the sink dropped, 18:16:08 it came back; X then read 8K60 and the
     # guard did nothing, so the TV stayed dark (catalog#194).
     conn = _kernel_connector(env)
-    _gpu(env)
     _retrain_node(env)
     x = FakeX(("7680x4320", "60"))
     monkeypatch.setattr(guard, "run", x.run)
@@ -966,7 +951,6 @@ def test_one_tv_wake_is_one_forced_reapply(env: Path, monkeypatch: pytest.Monkey
     # 2026-11-30 14:45:50: tv-wake and sink-wake each forced two repairs, four
     # blanks in 75 s on a picture that was already back.
     _kernel_connector(env)
-    _gpu(env)
     _retrain_node(env)
     tv = env / "tv"
     tv.write_text("standby\n")
@@ -990,7 +974,6 @@ def test_a_wake_episode_is_one_forced_repair(env: Path, monkeypatch: pytest.Monk
     twice within 60 s, is exactly one `output off`. The later edges are echoes of
     the same wake: assessed, not re-applied (19:46-19:47Z: three blanks of a good picture)."""
     _kernel_connector(env)
-    _gpu(env)
     _retrain_node(env)
     tv = env / "tv"
     tv.write_text("standby\n")
@@ -1025,8 +1008,8 @@ def test_a_wake_edge_right_after_a_forced_repair_only_assesses(env: Path, monkey
     for reason in ("sink-wake", "tv-wake"):
         assert guard.repair(_cfg(), reason) == 0
     assert x.offs() == 1
-    # ... but a refused mode in the same window is a dark screen: it re-applies
-    assert guard.repair(_cfg(), "mode-refused") == 0
+    # ... but a sink that came back in the same window is a dark screen: it re-applies
+    assert guard.repair(_cfg(), "sink-return") == 0
     assert x.offs() == 2
 
 
@@ -1043,13 +1026,13 @@ def test_an_echo_that_finds_the_picture_broken_still_repairs(env: Path, monkeypa
     assert x.active == ("7680x4320", "60")
 
 
-def test_deskmeet_pins_8k30_on_dp4() -> None:
-    """Owner's constraint (catalog#194, 2026-11-30): 7680x4320 stays,
-    the refresh drops to 30 (no DSC; the 2376 MHz 8K60 mode was refused 21 times)."""
+def test_deskmeet_pins_8k60_on_dp4() -> None:
+    """catalog#194: 7680x4320@30 never trained through the DP-4 converter (the sink
+    dropped hotplug every ~10 s, no picture); 8K60 with DSC holds. Pin and console agree."""
     profile = DEFAULTS["workstation_hardware_profiles"]["deskmeet-b760"]
     pin = profile["display_guard"]
-    assert (pin["output"], pin["mode"], pin["rate"]) == ("DP-4", "7680x4320", 30)
-    assert profile["console_video"] == "DP-4:7680x4320@30"
+    assert (pin["output"], pin["mode"], pin["rate"]) == ("DP-4", "7680x4320", 60)
+    assert profile["console_video"] == "DP-4:7680x4320@60"
 
 
 PIN30 = "output=DP-4\nmode=7680x4320\nrate=30\n"
