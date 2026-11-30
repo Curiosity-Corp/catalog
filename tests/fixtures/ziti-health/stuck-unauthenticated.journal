@@ -1,0 +1,69 @@
+# ziti-edge-tunnel v1.20.0 journal (short-unix message part) from the 2026-11-30 14:18Z outage on a
+# curiosity seat (Curiosity-Corp/catalog#193): the SDK's internal OIDC refresh fails with -9, the context goes
+# "status is not authorized" and stays "not fully authenticated" with no "authorization successful".
+# Format: <seconds after the first line> <message>. Host, controller and service names are neutral stand-ins;
+# the identity file path keeps the real layout. tests/test_ziti_health.py shifts the offsets to "now".
+0.000 (100)[   1000.000]    WARN ziti-sdk:oidc.c:961 oidc_refresh_cb() oidc[internal] OIDC token refresh failed (-9/bad file descriptor), attempt 1
+20.708 (100)[   1000.000]    WARN ziti-sdk:oidc.c:961 oidc_refresh_cb() oidc[internal] OIDC token refresh failed (-9/bad file descriptor), attempt 2
+24.780 (100)[   1000.000]    WARN ziti-sdk:oidc.c:961 oidc_refresh_cb() oidc[internal] OIDC token refresh failed (-9/bad file descriptor), attempt 3
+27.022 (100)[   1000.000]   ERROR ziti-sdk:connect.c:1215 connect_reply_cb() conn[1.176565/-/Connecting](svc-api) failed to connect, reason=token has invalid claims: token is expired
+27.057 (100)[   1000.000]   ERROR ziti-sdk:connect.c:1215 connect_reply_cb() conn[1.176566/-/Connecting](svc-api) failed to connect, reason=token has invalid claims: token is expired
+27.483 (100)[   1000.000]    WARN ziti-sdk:ziti.c:263 ztx_set_unauthenticated() ztx[1] auth error: session token has expired
+27.483 (100)[   1000.000]    WARN ziti-sdk:conn_bridge.c:405 on_ziti_data() br[1.176486] closing bridge due to error: -15(not authorized)
+27.483 (100)[   1000.000]    WARN ziti-sdk:conn_bridge.c:405 on_ziti_data() br[1.176485] closing bridge due to error: -15(not authorized)
+27.483 (100)[   1000.000]    WARN ziti-sdk:conn_bridge.c:405 on_ziti_data() br[1.176481] closing bridge due to error: -15(not authorized)
+27.483 (100)[   1000.000]    WARN ziti-sdk:conn_bridge.c:405 on_ziti_data() br[1.176480] closing bridge due to error: -15(not authorized)
+27.483 (100)[   1000.000]    WARN ziti-sdk:conn_bridge.c:405 on_ziti_data() br[1.176477] closing bridge due to error: -15(not authorized)
+27.493 (100)[   1000.000]    WARN ziti-sdk:conn_bridge.c:405 on_ziti_data() br[1.176476] closing bridge due to error: -15(not authorized)
+27.493 (100)[   1000.000]    WARN ziti-sdk:conn_bridge.c:405 on_ziti_data() br[1.176472] closing bridge due to error: -15(not authorized)
+27.493 (100)[   1000.000]    WARN ziti-sdk:conn_bridge.c:405 on_ziti_data() br[1.176471] closing bridge due to error: -15(not authorized)
+27.493 (100)[   1000.000]    WARN ziti-sdk:conn_bridge.c:405 on_ziti_data() br[1.176459] closing bridge due to error: -15(not authorized)
+27.493 (100)[   1000.000]    WARN ziti-sdk:conn_bridge.c:405 on_ziti_data() br[1.176458] closing bridge due to error: -15(not authorized)
+27.493 (100)[   1000.000]    WARN ziti-sdk:conn_bridge.c:405 on_ziti_data() br[1.176451] closing bridge due to error: -15(not authorized)
+27.493 (100)[   1000.000]    WARN ziti-sdk:conn_bridge.c:405 on_ziti_data() br[1.176448] closing bridge due to error: -15(not authorized)
+27.493 (100)[   1000.000]    WARN ziti-sdk:conn_bridge.c:405 on_ziti_data() br[1.176361] closing bridge due to error: -15(not authorized)
+27.493 (100)[   1000.000]    WARN ziti-sdk:conn_bridge.c:405 on_ziti_data() br[1.175010] closing bridge due to error: -15(not authorized)
+27.493 (100)[   1000.000]    WARN ziti-sdk:bind.c:531 on_message() binding failed: -15/not authorized
+27.493 (100)[   1000.000]    WARN ziti-sdk:bind.c:531 on_message() binding failed: -15/not authorized
+27.493 (100)[   1000.000]    WARN ziti-sdk:bind.c:531 on_message() binding failed: -15/not authorized
+27.493 (100)[   1000.000]    WARN tunnel-cbs:ziti_tunnel_ctrl.c:1056 on_ziti_event() ziti_ctx controller connections failed: not authorized
+27.493 (100)[   1000.000]    INFO ziti-edge-tunnel:ziti-edge-tunnel.c:504 on_event() ztx[/opt/openziti/etc/identities/ws.json] context event : status is not authorized
+27.494 (100)[   1000.000]   ERROR ziti-edge-tunnel:ziti-edge-tunnel.c:563 on_event() ztx[/opt/openziti/etc/identities/ws.json] failed to connect to controller due to not authorized
+27.494 (100)[   1000.000]   ERROR ziti-sdk:connect.c:546 process_connect() conn[1.176578/-/Connecting](svc-api) ziti context is not authenticated, cannot connect
+27.528 (100)[   1000.000]    WARN ziti-sdk:oidc.c:961 oidc_refresh_cb() oidc[internal] OIDC token refresh failed (-9/bad file descriptor), attempt 4
+27.548 (100)[   1000.000]    WARN ziti-sdk:ziti_ctrl.c:800 verify_api_session() ctrl[https://ctrl1.example.org:443/edge/client/v1] no API session
+27.548 (100)[   1000.000]    WARN ziti-sdk:bind.c:282 list_routers_cb() server[1.2](svc-signin) failed to list routers: no api session token set for ziti_controller
+27.736 (100)[   1000.000]    WARN ziti-sdk:ziti_ctrl.c:800 verify_api_session() ctrl[https://ctrl1.example.org:443/edge/client/v1] no API session
+27.736 (100)[   1000.000]    WARN ziti-sdk:bind.c:282 list_routers_cb() server[1.0](svc-ssh) failed to list routers: no api session token set for ziti_controller
+27.792 (100)[   1000.000]    WARN ziti-sdk:ziti_ctrl.c:800 verify_api_session() ctrl[https://ctrl1.example.org:443/edge/client/v1] no API session
+27.792 (100)[   1000.000]    WARN ziti-sdk:bind.c:282 list_routers_cb() server[1.1](svc-mosh) failed to list routers: no api session token set for ziti_controller
+32.332 (100)[   1000.000]    INFO ziti-sdk:channel.c:1005 reconnect_cb() ch[0] ztx[1] is not fully authenticated (auth_state[0]), delaying re-connect
+33.051 (100)[   1000.000]    INFO ziti-sdk:channel.c:1005 reconnect_cb() ch[0] ztx[1] is not fully authenticated (auth_state[0]), delaying re-connect
+36.996 (100)[   1000.000]    INFO ziti-sdk:channel.c:1005 reconnect_cb() ch[1] ztx[1] is not fully authenticated (auth_state[0]), delaying re-connect
+37.715 (100)[   1000.000]    WARN ziti-sdk:oidc.c:961 oidc_refresh_cb() oidc[internal] OIDC token refresh failed (-9/bad file descriptor), attempt 5
+43.931 (100)[   1000.000]   ERROR ziti-sdk:connect.c:546 process_connect() conn[1.176593/-/Connecting](svc-mosh) ziti context is not authenticated, cannot connect
+50.853 (100)[   1000.000]    INFO ziti-sdk:channel.c:1005 reconnect_cb() ch[1] ztx[1] is not fully authenticated (auth_state[0]), delaying re-connect
+60.236 (100)[   1000.000]    INFO ziti-sdk:channel.c:1005 reconnect_cb() ch[0] ztx[1] is not fully authenticated (auth_state[0]), delaying re-connect
+64.315 (100)[   1000.000]    WARN ziti-sdk:oidc.c:961 oidc_refresh_cb() oidc[internal] OIDC token refresh failed (-9/bad file descriptor), attempt 6
+70.164 (100)[   1000.000]   ERROR ziti-sdk:connect.c:546 process_connect() conn[1.176608/-/Connecting](svc-git) ziti context is not authenticated, cannot connect
+77.777 (100)[   1000.000]    INFO ziti-sdk:channel.c:1005 reconnect_cb() ch[1] ztx[1] is not fully authenticated (auth_state[0]), delaying re-connect
+80.778 (100)[   1000.000]   ERROR ziti-sdk:connect.c:546 process_connect() conn[1.176623/-/Connecting](svc-api) ziti context is not authenticated, cannot connect
+81.592 (100)[   1000.000]    INFO ziti-sdk:channel.c:1005 reconnect_cb() ch[1] ztx[1] is not fully authenticated (auth_state[0]), delaying re-connect
+92.667 (100)[   1000.000]   ERROR ziti-sdk:connect.c:546 process_connect() conn[1.176638/-/Connecting](svc-git) ziti context is not authenticated, cannot connect
+99.698 (100)[   1000.000]    INFO ziti-sdk:channel.c:1005 reconnect_cb() ch[0] ztx[1] is not fully authenticated (auth_state[0]), delaying re-connect
+115.566 (100)[   1000.000]    WARN ziti-sdk:oidc.c:961 oidc_refresh_cb() oidc[internal] OIDC token refresh failed (-9/bad file descriptor), attempt 7
+124.984 (100)[   1000.000]   ERROR ziti-sdk:connect.c:546 process_connect() conn[1.176653/-/Connecting](svc-mosh) ziti context is not authenticated, cannot connect
+129.989 (100)[   1000.000]    INFO ziti-sdk:channel.c:1005 reconnect_cb() ch[1] ztx[1] is not fully authenticated (auth_state[0]), delaying re-connect
+156.803 (100)[   1000.000]    INFO ziti-sdk:channel.c:1005 reconnect_cb() ch[1] ztx[1] is not fully authenticated (auth_state[0]), delaying re-connect
+158.017 (100)[   1000.000]   ERROR ziti-sdk:connect.c:546 process_connect() conn[1.176668/-/Connecting](svc-mosh) ziti context is not authenticated, cannot connect
+194.055 (100)[   1000.000]   ERROR ziti-sdk:connect.c:546 process_connect() conn[1.176683/-/Connecting](svc-mosh) ziti context is not authenticated, cannot connect
+196.814 (100)[   1000.000]    WARN ziti-sdk:oidc.c:961 oidc_refresh_cb() oidc[internal] OIDC token refresh failed (-9/bad file descriptor), attempt 8
+212.073 (100)[   1000.000]   ERROR ziti-sdk:connect.c:546 process_connect() conn[1.176698/-/Connecting](svc-mosh) ziti context is not authenticated, cannot connect
+239.101 (100)[   1000.000]   ERROR ziti-sdk:connect.c:546 process_connect() conn[1.176713/-/Connecting](svc-mosh) ziti context is not authenticated, cannot connect
+257.578 (100)[   1000.000]    INFO ziti-sdk:channel.c:1005 reconnect_cb() ch[0] ztx[1] is not fully authenticated (auth_state[0]), delaying re-connect
+258.093 (100)[   1000.000]   ERROR ziti-sdk:connect.c:546 process_connect() conn[1.176728/-/Connecting](svc-git) ziti context is not authenticated, cannot connect
+285.420 (100)[   1000.000]    INFO ziti-sdk:channel.c:1005 reconnect_cb() ch[1] ztx[1] is not fully authenticated (auth_state[0]), delaying re-connect
+290.157 (100)[   1000.000]   ERROR ziti-sdk:connect.c:546 process_connect() conn[1.176743/-/Connecting](svc-mosh) ziti context is not authenticated, cannot connect
+325.848 (100)[   1000.000]    WARN ziti-sdk:oidc.c:971 oidc_refresh_cb() oidc[internal] OIDC token refresh failed: -9 bad file descriptor [bad file descriptor] (null)
+327.001 (100)[   1000.000]   ERROR ziti-sdk:connect.c:546 process_connect() conn[1.176758/-/Connecting](svc-ssh) ziti context is not authenticated, cannot connect
+347.697 (100)[   1000.000]    INFO ziti-sdk:channel.c:1005 reconnect_cb() ch[0] ztx[1] is not fully authenticated (auth_state[0]), delaying re-connect

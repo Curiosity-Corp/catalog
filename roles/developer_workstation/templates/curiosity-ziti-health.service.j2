@@ -1,6 +1,6 @@
 # Managed by curiosity.workstation (workstation_ziti_health_check_enabled)
 [Unit]
-Description=Restart ziti-edge-tunnel when an identity is not loaded
+Description=Restart ziti-edge-tunnel when an identity is not loaded or a cert identity is stuck unauthenticated
 Documentation=file://{{ workstation_ziti_health_check_script_path }}
 After=network-online.target
 
@@ -12,6 +12,8 @@ Environment=ZITI_HEALTH_IDENTITIES={{ workstation_ziti_health_check_identities |
 Environment=ZITI_HEALTH_PROBE_HOSTS={{ workstation_ziti_health_check_probe_hosts | join(',') }}
 Environment=ZITI_HEALTH_GRACE={{ workstation_ziti_health_check_grace }}
 Environment=ZITI_HEALTH_MIN_INTERVAL={{ workstation_ziti_health_check_min_interval }}
+Environment=ZITI_HEALTH_AUTH_RESTART={{ 1 if workstation_ziti_health_check_auth_restart | bool else 0 }}
+Environment=ZITI_HEALTH_AUTH_GRACE={{ workstation_ziti_health_check_auth_grace }}
 Environment=ZITI_HEALTH_TIMEOUT={{ workstation_ziti_health_check_timeout }}
 StateDirectory=curiosity-ziti-health
 StateDirectoryMode=0700

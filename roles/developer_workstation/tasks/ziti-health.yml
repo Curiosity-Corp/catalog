@@ -11,8 +11,10 @@
 # Tunnel health check
 # -----------------------------------------------------------------------------
 # curiosity-ziti-health.timer restarts the tunnel when an identity is Active but
-# not Loaded (or a loaded tunnel cannot resolve the probe host), at most once
-# per workstation_ziti_health_check_min_interval. See files/curiosity-ziti-health.
+# not Loaded, a loaded tunnel cannot resolve the probe host, or a cert identity
+# is stuck unauthenticated for workstation_ziti_health_check_auth_grace seconds
+# (catalog#193), at most once per workstation_ziti_health_check_min_interval.
+# See files/curiosity-ziti-health.
 - name: Validate Ziti health check inputs
   ansible.builtin.assert:
     that:
@@ -25,6 +27,7 @@
       - workstation_ziti_health_check_identities | select('match', '^[A-Za-z0-9._@-]+$') | list | length == workstation_ziti_health_check_identities | length
       - workstation_ziti_health_check_grace | int >= 0
       - workstation_ziti_health_check_min_interval | int >= 0
+      - workstation_ziti_health_check_auth_grace | int >= 0
       - workstation_ziti_health_check_timeout | int >= 1
     quiet: true
   when: workstation_ziti_health_check_enabled | bool

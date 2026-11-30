@@ -218,6 +218,8 @@ argument_specs:
       workstation_ziti_health_check_grace: {type: int}
       workstation_ziti_health_check_min_interval: {type: int}
       workstation_ziti_health_check_timeout: {type: int}
+      workstation_ziti_health_check_auth_restart: {type: bool}
+      workstation_ziti_health_check_auth_grace: {type: int}
       workstation_ziti_health_check_tunnel_bin: {type: str}
       # hypersystem-desktop (catalog#142, docs/hypersystem-desktop.md). The
       # catalog source, the browser target, the statuses, the identity and

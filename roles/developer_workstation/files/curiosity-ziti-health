@@ -8,7 +8,25 @@ restarts the unit when
 
   * a watched identity has been Active but not Loaded for at least
     ZITI_HEALTH_GRACE seconds, or
-  * the tunnel reports a Loaded identity yet a probe hostname does not resolve.
+  * the tunnel reports a Loaded identity yet a probe hostname does not resolve, or
+  * the tunnel's journal shows it stuck unauthenticated (catalog#193) for at
+    least ZITI_HEALTH_AUTH_GRACE seconds and every identity in the unit is a
+    cert identity.
+
+Stuck unauthenticated: after a controller restart the SDK's internal OIDC
+refresh can fail (-9 bad file descriptor, -110 timed out) and give up. The
+identity stays Loaded and DNS keeps resolving, but the context logs "status is
+not authorized", "no API session" and "is not fully authenticated" and every
+service is dark until the SDK's own retry tick (8 to 20 minutes on v1.20.0).
+A restart re-authenticates a cert identity from disk with no human step, the
+remedy the Ziti operators chose for cert tunnelers. An OIDC (human) identity
+would need a browser sign-in again after a restart, so the unit is never
+restarted for this signature unless every Active identity it carries has a
+cert and key in its identity file, no external-auth need and no `-oidc.json`
+file name. Only the presence of those fields is read; nothing from an identity
+file is ever logged. The journal is read from the unit's start only, a line
+logging "authorization successful" ends a stall, and the newest signature line
+must be at most AUTH_FRESH seconds old.
 
 It asks only the system tunnel's default IPC socket (`ziti-edge-tunnel
 tunnel_status`, no -p prefix) and restarts only ZITI_HEALTH_UNIT. A second
@@ -32,6 +50,10 @@ Environment:
   ZITI_HEALTH_GRACE         seconds a fault must persist, and the unit must
                             have been up, before a restart       (60)
   ZITI_HEALTH_MIN_INTERVAL  minimum seconds between restarts      (600)
+  ZITI_HEALTH_AUTH_RESTART  1 restarts a cert tunnel stuck unauthenticated,
+                            0 turns that check off                (1)
+  ZITI_HEALTH_AUTH_GRACE    seconds the unauthenticated signature must last
+                            before a restart                      (90)
   ZITI_HEALTH_TIMEOUT       per-command timeout in seconds        (15)
   ZITI_HEALTH_STATE_FILE    state file (default $STATE_DIRECTORY/state.json)
 
@@ -43,6 +65,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -54,6 +77,26 @@ from typing import Any
 TUNNEL_BIN_NAME = "ziti-edge-tunnel"
 # Where the OpenZiti package installs the tunneler; systemd's default PATH omits it.
 DEFAULT_TUNNEL_BIN = "/opt/openziti/bin/ziti-edge-tunnel"
+
+
+# Journal lines of a context that has lost its controller session (ziti-sdk-c 1.20).
+AUTH_LOST = re.compile(
+    r"status is not authorized"
+    r"|is not fully authenticated"
+    r"|no API session"
+    r"|ziti context is not authenticated"
+    r"|OIDC token refresh failed"
+    r"|session token has expired"
+)
+# A line that proves the session is back; it ends any stall before it.
+AUTH_OK = re.compile(r"authorization successful|context event : status is OK")
+# Read at most this far back, even from a unit that has run for days.
+AUTH_LOOKBACK = 3600
+# The newest signature line must be this fresh: the stuck SDK logs one at least
+# every 90 s on v1.20.0, and an older one is no longer a live stall.
+AUTH_FRESH = 300
+# A stall needs a few lines, not one stray warning.
+AUTH_MIN_HITS = 3
 
 
 class CheckError(Exception):
@@ -167,6 +210,72 @@ def resolves(host: str, timeout: int) -> bool:
     return result.returncode == 0 and bool(result.stdout.strip())
 
 
+def auth_stall(unit: str, uptime: float, now: float, timeout: int) -> tuple[float, int] | None:
+    """(seconds, lines) of the current unauthenticated stall in the unit's journal, or None.
+
+    A stall starts at the first signature line after the last line proving the
+    session is back, needs AUTH_MIN_HITS lines and a newest line at most
+    AUTH_FRESH seconds old. Lines from before the unit started are not counted.
+    """
+    since = now - min(uptime, AUTH_LOOKBACK)
+    try:
+        result = run(
+            ["journalctl", "-u", unit, "--since", f"@{since:.0f}", "-o", "short-unix", "--no-pager", "-q"],
+            timeout,
+        )
+    except CheckError as exc:
+        log("warning", f"cannot read the journal of {unit}: {exc}")
+        return None
+    if result.returncode != 0:
+        log("warning", f"cannot read the journal of {unit}: journalctl exited {result.returncode}")
+        return None
+    start: float | None = None
+    newest = 0.0
+    hits = 0
+    for line in result.stdout.splitlines():
+        stamp, _, message = line.partition(" ")
+        try:
+            when = float(stamp)
+        except ValueError:
+            continue
+        if when < since:
+            continue
+        if AUTH_OK.search(message):
+            start, hits = None, 0
+        elif AUTH_LOST.search(message):
+            if start is None:
+                start = when
+            hits += 1
+            newest = max(newest, when)
+    if start is None or hits < AUTH_MIN_HITS or now - newest > AUTH_FRESH:
+        return None
+    return max(0.0, now - start), hits
+
+
+def not_cert_reason(item: dict[str, Any]) -> str | None:
+    """Why this identity must not be restarted for a stall, or None for a cert identity.
+
+    Reads only whether the identity file has a cert and a key; it never logs
+    or keeps anything from the file.
+    """
+    name = item.get("Name")
+    if item.get("NeedsExtAuth") is True or item.get("ExtAuthProviders"):
+        return f"identity {name!r} signs in through an external provider"
+    identifier = item.get("Identifier")
+    if not isinstance(identifier, str) or not identifier:
+        return f"identity {name!r} has no identity file in tunnel_status"
+    if identifier.endswith("-oidc.json"):
+        return f"identity {name!r} is an OIDC identity by name"
+    try:
+        with open(identifier, encoding="utf-8") as handle:
+            ident = json.load(handle).get("id")
+    except (OSError, ValueError, AttributeError):
+        return f"identity {name!r} has an unreadable identity file"
+    if not (isinstance(ident, dict) and ident.get("cert") and ident.get("key")):
+        return f"identity {name!r} has no cert and key"
+    return None
+
+
 def load_state(path: Path) -> dict[str, float | None]:
     try:
         raw = json.loads(path.read_text())
@@ -198,6 +307,8 @@ def main() -> int:
     watched = csv_env("ZITI_HEALTH_IDENTITIES")
     probes = csv_env("ZITI_HEALTH_PROBE_HOSTS")
     grace = int_env("ZITI_HEALTH_GRACE", 60, 0)
+    auth_restart = int_env("ZITI_HEALTH_AUTH_RESTART", 1, 0) != 0
+    auth_grace = int_env("ZITI_HEALTH_AUTH_GRACE", 90, 0)
     min_interval = int_env("ZITI_HEALTH_MIN_INTERVAL", 600, 0)
     timeout = int_env("ZITI_HEALTH_TIMEOUT", 15, 1)
     state_file = Path(
@@ -215,7 +326,8 @@ def main() -> int:
         log("info", f"{unit} started {uptime:.0f}s ago; waiting out the {grace}s grace period")
         return 0
 
-    identities = tunnel_identities(resolve_tunnel_bin(), timeout)
+    every_identity = tunnel_identities(resolve_tunnel_bin(), timeout)
+    identities = every_identity
     if watched:
         known = {str(item.get("Name")) for item in identities}
         for name in watched:
@@ -234,7 +346,28 @@ def main() -> int:
         else:
             log("info", "no identity is loaded; skipping the DNS probe")
 
-    if not faults:
+    # Stuck unauthenticated: the journal carries its own duration, so it needs no bad_since.
+    stalled: str | None = None
+    if not faults and auth_restart:
+        stall = auth_stall(unit, uptime, now, timeout)
+        if stall is not None:
+            seconds, hits = stall
+            fault = f"the controller session is lost (not authorized, {hits} journal lines)"
+            # A restart drops every identity in the unit, so every active one must be a cert identity.
+            blockers = [
+                reason for reason in (not_cert_reason(item) for item in every_identity if item.get("Active") is True)
+                if reason
+            ]
+            if blockers:
+                log("warning", f"{fault} for {seconds:.0f}s, but not restarting: "
+                               f"{'; '.join(blockers)}, so it is not a cert identity and a restart would need a browser sign-in")
+                return 0
+            if seconds < auth_grace:
+                log("warning", f"{fault} for {seconds:.0f}s of {auth_grace}s")
+                return 0
+            stalled = f"{fault} for {seconds:.0f}s"
+
+    if not faults and stalled is None:
         if state.get("bad_since") is not None:
             log("info", "tunnel recovered on its own")
         state["bad_since"] = None
@@ -242,25 +375,29 @@ def main() -> int:
         log("info", f"healthy ({len(identities)} identities checked, {len(probes)} probes)")
         return 0
 
-    bad_since = state.get("bad_since")
-    if bad_since is None or bad_since > now:
-        state["bad_since"] = now
-        save_state(state_file, state)
-        log("warning", f"fault seen, restart if it persists {grace}s: {'; '.join(faults)}")
-        return 0
-    persisted = now - bad_since
-    if persisted < grace:
-        log("warning", f"fault for {persisted:.0f}s of {grace}s: {'; '.join(faults)}")
-        return 0
+    if stalled is not None:
+        reason = stalled
+    else:
+        bad_since = state.get("bad_since")
+        if bad_since is None or bad_since > now:
+            state["bad_since"] = now
+            save_state(state_file, state)
+            log("warning", f"fault seen, restart if it persists {grace}s: {'; '.join(faults)}")
+            return 0
+        persisted = now - bad_since
+        if persisted < grace:
+            log("warning", f"fault for {persisted:.0f}s of {grace}s: {'; '.join(faults)}")
+            return 0
+        reason = f"{'; '.join(faults)} (for {persisted:.0f}s)"
 
     last = state.get("last_restart")
     if last is not None and 0 <= now - last < min_interval:
         wait = min_interval - (now - last)
-        log("warning", f"fault persists ({'; '.join(faults)}) but the last restart was "
+        log("warning", f"fault persists ({reason}) but the last restart was "
                        f"{now - last:.0f}s ago; backing off for another {wait:.0f}s")
         return 0
 
-    log("warning", f"restarting {unit}: {'; '.join(faults)} (for {persisted:.0f}s)")
+    log("warning", f"restarting {unit}: {reason}")
     state["last_restart"] = now
     state["bad_since"] = None
     save_state(state_file, state)
