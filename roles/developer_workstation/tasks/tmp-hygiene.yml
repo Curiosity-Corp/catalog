@@ -37,6 +37,12 @@
           - workstation_tmp_hygiene_pressure_inode_threshold | string is match('^[0-9]+$')
           - workstation_tmp_hygiene_pressure_inode_threshold | int >= 1
           - workstation_tmp_hygiene_pressure_inode_threshold | int <= 100
+          - workstation_tmp_hygiene_pressure_user_threshold | string is match('^[0-9]+$')
+          - workstation_tmp_hygiene_pressure_user_threshold | int >= 1
+          - workstation_tmp_hygiene_pressure_user_threshold | int <= 100
+          - workstation_tmp_hygiene_user_quota_percent | string is match('^[0-9]+$')
+          - workstation_tmp_hygiene_user_quota_percent | int >= 1
+          - workstation_tmp_hygiene_user_quota_percent | int <= 100
           - workstation_tmp_hygiene_nr_inodes | string is match('^(auto|[1-9][0-9]*[kmg]?)?$')
           - workstation_tmp_hygiene_pressure_age is string
           - workstation_tmp_hygiene_pressure_age == '' or workstation_tmp_hygiene_pressure_age is match('^[1-9][0-9]*(m|h|d|w)$')
@@ -68,7 +74,9 @@
           workstation_tmp_hygiene_max_age and workstation_tmp_hygiene_pressure_age must be a systemd
           time span such as 3d (units m, h, d, w; the age may be empty only for
           workstation_tmp_hygiene_pressure_age), workstation_tmp_hygiene_pressure_threshold and
-          workstation_tmp_hygiene_pressure_inode_threshold must be 1-100,
+          workstation_tmp_hygiene_pressure_inode_threshold,
+          workstation_tmp_hygiene_pressure_user_threshold and
+          workstation_tmp_hygiene_user_quota_percent must be 1-100,
           workstation_tmp_hygiene_nr_inodes must be auto, empty or a count such as 4m,
           workstation_tmp_hygiene_pressure_interval must look like 1h, and every exclusion
           must be a tmpfiles.d 'x' or 'X' line for a path under /tmp (no spaces,

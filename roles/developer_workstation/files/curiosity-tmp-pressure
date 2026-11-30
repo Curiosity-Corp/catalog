@@ -21,9 +21,25 @@
 # Filesystems that do not report inodes (`df -iP` prints `-`) are judged on
 # blocks alone.
 #
+# A tmpfs mounted `usrquota` (systemd's /tmp and /dev/shm) also caps each user:
+# pam_systemd gives every login user a quota, by default 80% of the tmpfs. One
+# busy user (every agent seat runs as the same account) reaches that cap while
+# the filesystem is far below the block threshold, and then every write as that
+# user fails with EDQUOT. So on such a mount the helper also sums, per uid, the
+# space the user's files take (a read-only walk of the filesystem, hard links
+# counted once) and treats the largest user at or above the user threshold,
+# as a percentage of the quota, as pressure too.
+#
 # Environment:
 #   TMP_PRESSURE_THRESHOLD        block percent (1-100), default 85
 #   TMP_PRESSURE_INODE_THRESHOLD  inode percent (1-100), default the block one
+#   TMP_PRESSURE_USER_QUOTA_PERCENT  per-user quota as a percentage of the
+#                           filesystem (1-100), default 80 (systemd's default);
+#                           set but empty turns the per-user check off
+#   TMP_PRESSURE_USER_THRESHOLD      percent of that quota used by the largest
+#                           user (1-100) that triggers the cleanup, default 85
+#   TMP_PRESSURE_USER_MIN_UID        lowest uid measured, default 1000 (system
+#                           accounts get no quota from pam_systemd)
 #   TMP_PRESSURE_CONFIG     tmpfiles.d-format file for the aggressive pass;
 #                           empty or unset disables the second pass
 #   TMP_PRESSURE_PATH       directory to watch, default /tmp
@@ -36,6 +52,9 @@ TARGET="${TMP_PRESSURE_PATH:-/tmp}"
 THRESHOLD="${TMP_PRESSURE_THRESHOLD:-85}"
 INODE_THRESHOLD="${TMP_PRESSURE_INODE_THRESHOLD:-$THRESHOLD}"
 CONFIG="${TMP_PRESSURE_CONFIG:-}"
+USER_QUOTA_PERCENT="${TMP_PRESSURE_USER_QUOTA_PERCENT-80}"
+USER_THRESHOLD="${TMP_PRESSURE_USER_THRESHOLD:-85}"
+MIN_UID="${TMP_PRESSURE_USER_MIN_UID:-1000}"
 
 # Under systemd, stdout goes to the journal and a <N> prefix sets the priority.
 P_INFO='' P_WARN='' P_ERR=''
@@ -59,6 +78,13 @@ check_percent() {
 }
 check_percent TMP_PRESSURE_THRESHOLD "$THRESHOLD"
 check_percent TMP_PRESSURE_INODE_THRESHOLD "$INODE_THRESHOLD"
+if [ -n "$USER_QUOTA_PERCENT" ]; then
+    check_percent TMP_PRESSURE_USER_QUOTA_PERCENT "$USER_QUOTA_PERCENT"
+    check_percent TMP_PRESSURE_USER_THRESHOLD "$USER_THRESHOLD"
+fi
+case "$MIN_UID" in
+'' | *[!0-9]*) die "TMP_PRESSURE_USER_MIN_UID must be a non-negative integer, got '$MIN_UID'" 2 ;;
+esac
 
 usage_percent() {
     local pct
@@ -81,24 +107,99 @@ inode_percent() {
     printf '%s' "$pct"
 }
 
-# True when blocks ($1) or inodes ($2, possibly `-`) are at or above threshold.
-over_threshold() {
-    [ "$1" -ge "$THRESHOLD" ] && return 0
-    [ "$2" != - ] && [ "$2" -ge "$INODE_THRESHOLD" ]
+# Size of the filesystem holding TARGET in KiB.
+size_kib() {
+    local kib
+    kib=$(df -P -- "$TARGET" | awk 'NR == 2 { print $2 }') || return 1
+    case "$kib" in
+    '' | *[!0-9]*) return 1 ;;
+    esac
+    printf '%s' "$kib"
 }
 
-# "90% blocks, 97% inodes" or "90% blocks, inodes not reported".
+# True when TARGET is on a mount with per-user quotas and the check is on.
+has_user_quota() {
+    local options
+    [ -n "$USER_QUOTA_PERCENT" ] || return 1
+    options=$(findmnt -n -o OPTIONS --target "$TARGET" 2>/dev/null) || return 1
+    case ",${options}," in
+    *,usrquota,* | *,usrquota_*) return 0 ;;
+    esac
+    return 1
+}
+
+# "<uid> <KiB>" of the uid at or above MIN_UID whose files take the most space
+# on the filesystem of TARGET, or nothing. Read-only: find only prints. A file
+# with several hard links is counted once, as quota accounting does. Files that
+# vanish during the walk make find exit nonzero; the sums stay valid.
+largest_user() {
+    { find "$TARGET" -xdev -printf '%U %n %i %b\n' 2>/dev/null || true; } |
+        awk -v min="$MIN_UID" '
+            $1 >= min && ($2 == 1 || !seen[$3]++) { kib[$1] += $4 / 2 }
+            END {
+                for (uid in kib) if (kib[uid] > best) { best = kib[uid]; who = uid }
+                if (who != "") printf "%s %d\n", who, best
+            }'
+}
+
+# "mrh (uid 1000)", or "uid 1000" for a uid without a passwd entry.
+user_label() {
+    local name
+    name=$(getent passwd "$1" 2>/dev/null | awk -F: 'NR == 1 { print $1 }') || name=
+    if [ -n "$name" ]; then
+        printf '%s (uid %s)' "$name" "$1"
+    else
+        printf 'uid %s' "$1"
+    fi
+}
+
+# Sets users to the largest user's share of its quota in percent (`-` when the
+# mount has no per-user quota) and who to that user's label.
+measure_users() {
+    local size limit top uid kib
+    users=- who=
+    [ "$user_quota" -eq 1 ] || return 0
+    size=$(size_kib) || die "cannot determine the size of ${TARGET}${1}"
+    limit=$((size * USER_QUOTA_PERCENT / 100))
+    top=$(largest_user)
+    users=0
+    if [ -z "$top" ] || [ "$limit" -le 0 ]; then
+        return 0
+    fi
+    uid=${top%% *} kib=${top#* }
+    users=$((kib * 100 / limit))
+    who=$(user_label "$uid")
+}
+
+# True when blocks ($1), inodes ($2, possibly `-`) or the largest user's quota
+# share ($3, possibly `-`) is at or above its threshold.
+over_threshold() {
+    [ "$1" -ge "$THRESHOLD" ] && return 0
+    [ "$2" != - ] && [ "$2" -ge "$INODE_THRESHOLD" ] && return 0
+    [ "$3" != - ] && [ "$3" -ge "$USER_THRESHOLD" ]
+}
+
+# "90% blocks, 97% inodes" or "90% blocks, inodes not reported", followed by
+# ", largest user mrh (uid 1000) at 92% of its quota" on a usrquota mount.
 describe() {
     if [ "$2" = - ]; then
         printf '%s%% blocks, inodes not reported' "$1"
     else
         printf '%s%% blocks, %s%% inodes' "$1" "$2"
     fi
+    if [ "$3" != - ]; then
+        if [ -n "$who" ]; then
+            printf ', largest user %s at %s%% of its quota' "$who" "$3"
+        else
+            printf ', no user files'
+        fi
+    fi
 }
 
 measure() {
     blocks=$(usage_percent) || die "cannot determine usage of ${TARGET}${1}"
     inodes=$(inode_percent) || die "cannot determine inode usage of ${TARGET}${1}"
+    measure_users "$1"
 }
 
 # A nonzero exit (for example from an unrelated package config problem) must
@@ -138,35 +239,47 @@ aggressive_pass() {
     fi
 }
 
+user_quota=0
+if has_user_quota; then
+    user_quota=1
+fi
+
 measure ""
-before=$blocks ibefore=$inodes
-if ! over_threshold "$before" "$ibefore"; then
+before=$blocks ibefore=$inodes ubefore=$users
+if ! over_threshold "$before" "$ibefore" "$ubefore"; then
     exit 0
 fi
 
 thresholds="thresholds ${THRESHOLD}% blocks, ${INODE_THRESHOLD}% inodes"
-log "${TARGET} at $(describe "$before" "$ibefore") (${thresholds}): running age-based cleanup"
+if [ "$user_quota" -eq 1 ]; then
+    thresholds="${thresholds}, ${USER_THRESHOLD}% of a user quota of ${USER_QUOTA_PERCENT}%"
+fi
+log "${TARGET} at $(describe "$before" "$ibefore" "$ubefore") (${thresholds}): running age-based cleanup"
 run_tmpfiles
 measure " after cleanup"
-log "${TARGET} at $(describe "$blocks" "$inodes") after the standard age-based pass"
+log "${TARGET} at $(describe "$blocks" "$inodes" "$users") after the standard age-based pass"
 
-if over_threshold "$blocks" "$inodes"; then
+if over_threshold "$blocks" "$inodes" "$users"; then
     if [ -z "$CONFIG" ]; then
-        warn "${TARGET} still at $(describe "$blocks" "$inodes"): no aggressive pass configured"
+        warn "${TARGET} still at $(describe "$blocks" "$inodes" "$users"): no aggressive pass configured"
     elif [ ! -r "$CONFIG" ]; then
-        warn "${TARGET} still at $(describe "$blocks" "$inodes"): aggressive config ${CONFIG} is not readable"
+        warn "${TARGET} still at $(describe "$blocks" "$inodes" "$users"): aggressive config ${CONFIG} is not readable"
     else
-        log "${TARGET} still at $(describe "$blocks" "$inodes"): running shorter-age pass from ${CONFIG}"
+        log "${TARGET} still at $(describe "$blocks" "$inodes" "$users"): running shorter-age pass from ${CONFIG}"
         aggressive_pass
         measure " after cleanup"
     fi
 fi
 
-if over_threshold "$blocks" "$inodes"; then
-    warn "${TARGET} still at $(describe "$blocks" "$inodes") (${thresholds}): nothing more can be removed safely; investigate large recent files or directories with many small files"
+if over_threshold "$blocks" "$inodes" "$users"; then
+    warn "${TARGET} still at $(describe "$blocks" "$inodes" "$users") (${thresholds}): nothing more can be removed safely; investigate large recent files or directories with many small files"
 fi
 if [ "$ibefore" = - ] || [ "$inodes" = - ]; then
-    log "cleanup done: blocks ${before}% -> ${blocks}%, inodes not reported"
+    summary="cleanup done: blocks ${before}% -> ${blocks}%, inodes not reported"
 else
-    log "cleanup done: blocks ${before}% -> ${blocks}%, inodes ${ibefore}% -> ${inodes}%"
+    summary="cleanup done: blocks ${before}% -> ${blocks}%, inodes ${ibefore}% -> ${inodes}%"
 fi
+if [ "$ubefore" != - ]; then
+    summary="${summary}, largest user quota ${ubefore}% -> ${users}%"
+fi
+log "$summary"

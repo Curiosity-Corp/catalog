@@ -313,7 +313,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 
 ### Role `developer_workstation`
 
-572 variables, from `roles/developer_workstation/defaults/main.yml`.
+575 variables, from `roles/developer_workstation/defaults/main.yml`.
 
 | Variable | Type | Default | Valid values | Status | Safety impact | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -604,6 +604,9 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_tmp_hygiene_pressure_enabled` | bool | `true` |  | supported |  | Hourly pressure check. Set workstation_tmp_hygiene_pressure_enabled false to keep only the daily age-based cleanup. |
 | `workstation_tmp_hygiene_pressure_threshold` | int | `85` |  | supported |  | Act when the filesystem holding /tmp is at or above this percentage of its blocks, or at or above workstation_tmp_hygiene_pressure_inode_threshold percent of its inodes (a tmpfs full of tiny files runs out of inodes first). |
 | `workstation_tmp_hygiene_pressure_inode_threshold` | int | `85` |  | supported |  | (undocumented) |
+| `workstation_tmp_hygiene_pressure_user_enabled` | bool | `true` |  | supported |  | Also act on the per-user quota of a tmpfs /tmp mounted usrquota (catalog#175): pam_systemd caps each login user at a share of the tmpfs, which one busy account reaches long before the block threshold. |
+| `workstation_tmp_hygiene_pressure_user_threshold` | int | `85` |  | supported |  | Act when the user whose files take the most space in /tmp has used this percentage of its quota (1-100). |
+| `workstation_tmp_hygiene_user_quota_percent` | int | `80` |  | supported |  | The per-user /tmp quota as a percentage of the tmpfs (1-100). Keep it equal to the user records' tmpLimit; systemd's default is 80. |
 | `workstation_tmp_hygiene_pressure_age` | string | `"1d"` |  | supported |  | When the standard pass leaves /tmp at or above the threshold, run one more pass with this shorter age. Empty disables the second pass (warn only). |
 | `workstation_tmp_hygiene_pressure_interval` | string | `"1h"` |  | supported |  | (undocumented) |
 | `workstation_tmp_hygiene_exclusions` | list | list, 17 items |  | supported |  | Paths excluded from age-based cleanup, as tmpfiles.d x/X lines (X also excludes the contents of a directory). The pressure pass additionally merges every x/X rule under /tmp shipped by installed packages at run time. |

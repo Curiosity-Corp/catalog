@@ -1348,6 +1348,16 @@ workstation_tmp_hygiene_pressure_enabled: true
 # inodes (a tmpfs full of tiny files runs out of inodes first).
 workstation_tmp_hygiene_pressure_threshold: 85
 workstation_tmp_hygiene_pressure_inode_threshold: 85
+# Also act on the per-user quota of a tmpfs /tmp mounted usrquota (catalog#175):
+# pam_systemd caps each login user at a share of the tmpfs, which one busy
+# account reaches long before the block threshold.
+workstation_tmp_hygiene_pressure_user_enabled: true
+# Act when the user whose files take the most space in /tmp has used this
+# percentage of its quota (1-100).
+workstation_tmp_hygiene_pressure_user_threshold: 85
+# The per-user /tmp quota as a percentage of the tmpfs (1-100). Keep it equal to
+# the user records' tmpLimit; systemd's default is 80.
+workstation_tmp_hygiene_user_quota_percent: 80
 # When the standard pass leaves /tmp at or above the threshold, run one more
 # pass with this shorter age. Empty disables the second pass (warn only).
 workstation_tmp_hygiene_pressure_age: 1d

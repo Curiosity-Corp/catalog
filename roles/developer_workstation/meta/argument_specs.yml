@@ -286,6 +286,9 @@ argument_specs:
       workstation_tmp_hygiene_pressure_enabled: {type: bool}
       workstation_tmp_hygiene_pressure_threshold: {type: int}
       workstation_tmp_hygiene_pressure_inode_threshold: {type: int}
+      workstation_tmp_hygiene_pressure_user_enabled: {type: bool}
+      workstation_tmp_hygiene_pressure_user_threshold: {type: int}
+      workstation_tmp_hygiene_user_quota_percent: {type: int}
       workstation_tmp_hygiene_pressure_age: {type: str}
       workstation_tmp_hygiene_pressure_interval: {type: str}
       workstation_tmp_hygiene_exclusions: {type: list}

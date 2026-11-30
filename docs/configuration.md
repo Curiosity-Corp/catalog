@@ -1464,6 +1464,7 @@ tmpfs holding `/tmp` is nearly full. Variables:
 | `workstation_tmp_hygiene_max_age` | `3d` |
 | `workstation_tmp_hygiene_pressure_enabled` | `true` |
 | `workstation_tmp_hygiene_pressure_threshold` | `85` |
+| `workstation_tmp_hygiene_pressure_user_enabled` / `workstation_tmp_hygiene_pressure_user_threshold` / `workstation_tmp_hygiene_user_quota_percent` | `true` / `85` / `80` (on a `usrquota` tmpfs, also act when one user has used 85% of its quota of 80% of the tmpfs) |
 | `workstation_tmp_hygiene_pressure_age` | `1d` (empty: warn only, no second pass) |
 | `workstation_tmp_hygiene_pressure_interval` | `1h` |
 | `workstation_tmp_hygiene_exclusions` / `workstation_tmp_hygiene_extra_exclusions` | live-session paths / `[]` |
