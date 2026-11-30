@@ -111,6 +111,35 @@ def test_renovate_is_public_and_valid_json() -> None:
     assert "config:recommended" in config["extends"]
 
 
+AUTOMERGED_UPDATE_TYPES = {"minor", "patch", "digest", "pin", "pinDigest"}
+
+
+def test_renovate_lands_green_updates_without_an_agent() -> None:
+    """Green non-major updates merge through GitLab's own auto-merge (overview#11).
+
+    With platformAutomerge false the bot merged only on its next daily run, so
+    every update waited a day and agents merged them by hand first. Renovate
+    must arm GitLab's auto-merge when it opens the MR; GitLab then merges on a
+    green pipeline (merge trains included), and majors stay reviewed.
+    """
+    config = json.loads((ROOT / "renovate.json").read_text())
+    assert config.get("platformAutomerge", True) is True, "platformAutomerge must not be off"
+    assert config["lockFileMaintenance"]["automerge"] is True
+    landing = [
+        rule
+        for rule in config["packageRules"]
+        if set(rule.get("matchUpdateTypes", [])) == AUTOMERGED_UPDATE_TYPES
+    ]
+    assert len(landing) == 1, "renovate.json needs one landing rule for non-major updates"
+    rule = landing[0]
+    assert rule["automerge"] is True, rule
+    assert rule.get("platformAutomerge", True) is True, rule
+    for other in config["packageRules"]:
+        assert other.get("platformAutomerge", True) is True, other
+        if "major" in other.get("matchUpdateTypes", []):
+            assert other.get("automerge") is not True, "majors are never automerged"
+
+
 def test_ci_images_are_not_pulled_from_docker_hub() -> None:
     """Every CI image names its registry host (catalog#97).
 
