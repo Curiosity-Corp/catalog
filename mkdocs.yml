@@ -69,6 +69,7 @@ nav:
       - CI toolchain: ci-toolchain.md
   - Releases:
       - Release checklist: release-checklist.md
+      - 0.1.0 release notes: releases/0.1.0.md
       - Draft 1.0 contract: stable-contract-1.0-draft.md
       - Release SBOM: sbom.md
       - Collection artifact: collection-artifact.md
