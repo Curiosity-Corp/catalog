@@ -8,6 +8,7 @@
     "dependencies"
   ],
   "minimumReleaseAge": "3 days",
+  "platformAutomerge": true,
   "internalChecksFilter": "strict",
   "pip-compile": {
     "managerFilePatterns": [
