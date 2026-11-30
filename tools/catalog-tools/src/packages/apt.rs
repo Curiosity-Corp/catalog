@@ -553,7 +553,10 @@ jq:
 
     #[test]
     fn reverse_provides_of_a_name_apt_only_matched_as_a_regex() {
-        assert_eq!(parse_reverse_provides(SHOWPKG_GXX_AS_REGEX_2204, "g++"), None);
+        assert_eq!(
+            parse_reverse_provides(SHOWPKG_GXX_AS_REGEX_2204, "g++"),
+            None
+        );
     }
 
     #[test]
@@ -668,7 +671,10 @@ jq:
         assert_eq!(made, 3);
         assert!(message.contains("on all 3 attempts"), "{message}");
         assert!(message.contains("an index was not fetched"), "{message}");
-        assert!(message.contains("Could not resolve 'archive.ubuntu.com'"), "{message}");
+        assert!(
+            message.contains("Could not resolve 'archive.ubuntu.com'"),
+            "{message}"
+        );
     }
 
     #[test]
@@ -691,7 +697,9 @@ jq:
         let directory = tempfile::tempdir().unwrap();
         let apt = Apt::new(directory.path()).unwrap();
         assert_eq!(apt.package_indexes().unwrap(), 0);
-        let index = directory.path().join("lists/trixie_main_binary-amd64_Packages.lz4");
+        let index = directory
+            .path()
+            .join("lists/trixie_main_binary-amd64_Packages.lz4");
         std::fs::write(index, "").unwrap();
         assert_eq!(apt.package_indexes().unwrap(), 1);
     }
