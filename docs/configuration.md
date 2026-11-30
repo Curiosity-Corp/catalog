@@ -930,6 +930,12 @@ and the unlockable-password check is skipped for that account; Light Locker
 and `xfce4-screensaver` stay hidden, so no other locker starts. A running
 XScreenSaver applies the new file when it re-reads it or restarts.
 
+The managed block owns each key it sets: `timeout`, `lock`, `lockTimeout`,
+`mode`, `splash` and, when monitor sleep is on, the `dpms*` keys. A converge
+removes any other line for those keys, above or below the block, so the file
+states each setting once (catalog#187). Other keys in `~/.xscreensaver`, such
+as `programs` or `fade`, are left as they are.
+
 ```yaml
 workstation_dev_users:
   - { name: user-a, home: /home/user-a, screen_lock: false }
