@@ -1,0 +1,14 @@
+# gitleaks configuration of the gitleaks CI job (catalog#19,
+# docs/release-checklist.md#secret-and-dependency-scanning).
+#
+# Every gitleaks default rule applies. An exception is an [[allowlists]] entry
+# with a description that names its issue and says why the match is not a
+# secret (a synthetic fixture, a documented placeholder). Exceptions list paths
+# or exact stop words, never a whole rule, a regex over all files or a commit:
+# tests/test_supply_chain_scans.py holds that. A second maintainer reviews
+# every new entry, as for any security-relevant change.
+
+title = "Curiosity Workstation secret scan"
+
+[extend]
+useDefault = true

@@ -53,6 +53,11 @@ CI_ARGS = [
     "--project-url", "https://gitlab.example/curiosity/catalog",
     "--pipeline-url", "https://gitlab.example/curiosity/catalog/-/pipelines/7",
     "--job-url", "https://gitlab.example/curiosity/catalog/-/jobs/70",
+    "--runner-id", "42",
+    "--runner-version", "18.6.0",
+    "--job-image", "public.ecr.aws/docker/library/python:3.15-slim@sha256:" + "a" * 64,
+    "--started-on", "2026-11-30T03:00:00Z",
+    "--default-branch", "main",
 ]
 
 
@@ -260,6 +265,106 @@ def test_no_pipeline_link_fails(artifacts: Path, capsys: pytest.CaptureFixture[s
 
 def test_no_tag_is_a_usage_error(artifacts: Path) -> None:
     assert release_evidence.main(["--root", str(ROOT), "--artifacts", str(artifacts), "--tag", ""]) == 2
+
+
+# --- The provenance attestation (catalog#19) ---------------------------------------
+
+
+def _statement(artifacts: Path) -> dict[str, Any]:
+    return json.loads((artifacts / "release-evidence" / release_evidence.ATTESTATION).read_text())
+
+
+def test_the_attestation_is_slsa_provenance_of_the_tarball(artifacts: Path) -> None:
+    assert _run(artifacts) == 0
+    statement = _statement(artifacts)
+    assert statement["_type"] == "https://in-toto.io/Statement/v1"
+    assert statement["predicateType"] == "https://slsa.dev/provenance/v1"
+    assert statement["subject"] == [{"name": ARCHIVE, "digest": {"sha256": _sha(artifacts / ARCHIVE)}}]
+    build = statement["predicate"]["buildDefinition"]
+    assert build["buildType"] == f"{CI_ARGS[3]}/-/blob/main/docs/release-checklist.md#provenance-attestation"
+    assert build["externalParameters"]["source"] == {
+        "uri": f"git+{CI_ARGS[3]}.git",
+        "ref": f"refs/tags/{TAG}",
+        "commit": CI_ARGS[1],
+    }
+    assert build["externalParameters"]["dry_run"] is False
+    resolved = {entry.get("name", entry.get("uri")): entry["digest"] for entry in build["resolvedDependencies"]}
+    assert resolved[f"git+{CI_ARGS[3]}.git@refs/tags/{TAG}"] == {"gitCommit": CI_ARGS[1]}
+    assert resolved["ci-toolchain.txt"] == {"sha256": _sha(artifacts / "ci-toolchain.txt")}
+    run = statement["predicate"]["runDetails"]
+    assert run["builder"] == {"id": f"{CI_ARGS[3]}/-/runners/42", "version": {"gitlab-runner": "18.6.0"}}
+    assert run["metadata"] == {"invocationId": CI_ARGS[7], "startedOn": "2026-11-30T03:00:00Z"}
+    byproducts = {entry["name"]: entry for entry in run["byproducts"]}
+    assert byproducts["collection.cdx.json"]["digest"] == {"sha256": _sha(artifacts / "collection.cdx.json")}
+    assert byproducts["collection.cdx.json"]["uri"] == f"{CI_ARGS[7]}/artifacts/raw/collection.cdx.json"
+    assert {"collection.sha256", "collection-report.md"} <= set(byproducts)
+    # The record points at it, and SHA256SUMS covers it.
+    record = json.loads((artifacts / "release-evidence" / "release-evidence.json").read_text())
+    attestation = record["attestation"]
+    assert attestation["file"] == f"release-evidence/{release_evidence.ATTESTATION}"
+    assert attestation["sha256"] == _sha(artifacts / attestation["file"])
+    assert attestation["signed"] is False
+    assert attestation["predicate_type"] == "https://slsa.dev/provenance/v1"
+    listed = (artifacts / "SHA256SUMS").read_text()
+    assert f"{attestation['sha256']}  {attestation['file']}\n" in listed
+    assert release_evidence.ATTESTATION in (artifacts / "release-evidence" / "release-evidence.md").read_text()
+
+
+def test_no_runner_fails(artifacts: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _run(artifacts, "--runner-id", "") == 1
+    assert "no runner_id" in _problems(capsys)
+
+
+def _dry_run(artifacts: Path, *extra: str) -> int:
+    return release_evidence.main(
+        ["--root", str(ROOT), "--artifacts", str(artifacts), "--out", str(artifacts / "release-evidence"), "--tag", "", "--dry-run", "--ref", "main", *CI_ARGS, *extra]
+    )
+
+
+def test_a_dry_run_gives_the_evidence_and_attestation_without_a_tag(artifacts: Path) -> None:
+    assert _dry_run(artifacts) == 0
+    record = json.loads((artifacts / "release-evidence" / "release-evidence.json").read_text())
+    assert record["dry_run"] is True
+    assert record["tag"] == TAG, "a dry run takes the tag galaxy.yml would get"
+    assert record["publish"]["enabled"] is False
+    assert record["docs"]["release_notes"] == f"{CI_ARGS[3]}/-/blob/{CI_ARGS[1]}/docs/releases/{VERSION}.md"
+    statement = _statement(artifacts)
+    assert statement["subject"][0]["digest"] == {"sha256": _sha(artifacts / ARCHIVE)}
+    parameters = statement["predicate"]["buildDefinition"]["externalParameters"]
+    assert parameters["source"]["ref"] == "refs/heads/main"
+    assert parameters["dry_run"] is True
+    assert "dry run" in (artifacts / "release-evidence" / "release-evidence.md").read_text()
+    if shutil.which("sha256sum"):
+        subprocess.run(["sha256sum", "--quiet", "-c", "SHA256SUMS"], cwd=artifacts, check=True)
+
+
+def test_a_dry_run_refuses_a_tag(artifacts: Path) -> None:
+    args = ["--root", str(ROOT), "--artifacts", str(artifacts), "--tag", TAG, "--dry-run", *CI_ARGS]
+    assert release_evidence.main(args) == 2
+
+
+def test_a_dry_run_still_checks_every_digest(artifacts: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (artifacts / ARCHIVE).write_bytes(b"something else")
+    assert _dry_run(artifacts) == 1
+    assert "the file changed after it was checked" in _problems(capsys)
+    assert not (artifacts / "release-evidence").exists()
+
+
+def test_the_dry_run_job_proves_the_release_path_on_main_and_merge_requests() -> None:
+    job = CONFIG["release_evidence_dry_run"]
+    rules = job["rules"]
+    assert rules[0] == CONFIG["release_evidence"]["rules"][0], "the first rule is *t1_skip"
+    assert rules[1] == {"if": "$CI_COMMIT_TAG", "when": "never"}, "a tag makes the real evidence, never a dry run"
+    assert rules[2:] == [{"when": "on_success"}]
+    needs = {need["job"]: need.get("artifacts", True) for need in job["needs"]}
+    real = {need["job"]: need.get("artifacts", True) for need in CONFIG["release_evidence"]["needs"]}
+    # Everything release_evidence waits for, with release_assets' own inputs in its place.
+    assert needs == {**{k: v for k, v in real.items() if k != "release_assets"}, "provenance": True, "tools": True}
+    script = _flatten(job["script"])
+    assert any("scripts/release_evidence.py --dry-run" in line for line in script)
+    assert "sha256sum -c SHA256SUMS" in script
+    assert "release-evidence/" in job["artifacts"]["paths"]
+    assert job["artifacts"]["expire_in"] != "never", "only a tag keeps its evidence for good"
 
 
 # --- The release notes ----------------------------------------------------------------

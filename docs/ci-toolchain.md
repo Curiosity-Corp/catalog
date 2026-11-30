@@ -14,6 +14,7 @@ and moved only by a reviewed merge request.
 | Their transitive dependencies | `ci/requirements.txt` | full lock with SHA-256 hashes, installed with `pip install --require-hashes` | Renovate lock file maintenance (weekly MR) |
 | pip | the job image | the image digest | the image digest bump |
 | Ansible collections (community.general) | `ci/requirements.yml` | exact version | Renovate `ansible-galaxy` manager |
+| Scanner binaries (gitleaks, osv-scanner; catalog#19) | `.gitlab-ci.yml` (`GITLEAKS_VERSION`/`GITLEAKS_SHA256` of `gitleaks`, `OSV_SCANNER_VERSION`/`OSV_SCANNER_SHA256` of `dependency-scan`) | exact release, checked against its SHA-256 before it runs | by hand (below): a release's digest is not something Renovate can bump |
 
 The `-trixie` images stand in for a Debian 13 laptop (`debian13-quickstart`,
 `debian13-vm-run`, `quickstart-check-preview`), so they run Debian 13's system
@@ -108,8 +109,10 @@ governance, config-validation, accessibility-summary and policy):
 
 Every other job starts its `rules:` with `*t1_skip`: the VM and quickstart
 runs, the vendor and workspace downloads, the AIDE and cloud-init checks, the
-research profile, the platform probes and evidence, and the whole package
-stage (collection, licence scan, SBOM, provenance, release assets). The rule
+research profile, the platform probes and evidence, the gating scanners
+(`gitleaks`, `dependency-scan`, catalog#19) and the whole package stage
+(collection, licence scan, SBOM, provenance, the release evidence dry run,
+release assets). The rule
 matches only a T1 merge request pipeline, never a merge train, a branch or a
 tag, so a hand-set `LS_TIER` cannot take a job out of the merge gate or a
 release.
@@ -161,6 +164,10 @@ Renovate is the normal path. To bump something yourself, change it in one MR:
    manager reads this header and refuses `--option value` and `-o`, which
    showed as "pip-compile error" on the dependency dashboard.
 3. Collections: edit the version in `ci/requirements.yml`.
+4. Scanners: take the new release's SHA-256 from its published checksums
+   (`gitleaks_<version>_checksums.txt`, `osv-scanner_SHA256SUMS`) and change
+   version and digest together. The job checks the download against it and
+   fails on a mismatch, and its canary must still be found.
 
 Review the lock diff like code: a new package, a changed source, or a hash
 change on an unchanged version is a reason to stop and look.
