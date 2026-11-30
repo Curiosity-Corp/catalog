@@ -176,7 +176,7 @@ tunnel, see `docs/pia-vpn-and-wifi.md`); the role asserts that.
 
 No credentials are in git. The login file has the username on line 1 and the
 password on line 2, mode 0600, owner root. Provision it from the Bitwarden item
-for PIA (vault.focuspass.com) without printing either value:
+for PIA (in the maintainers' Bitwarden vault) without printing either value:
 
 ```sh
 source scripts/bw-session.sh        # unlocks bw in this shell (do not pipe it)

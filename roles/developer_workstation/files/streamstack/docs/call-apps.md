@@ -43,14 +43,11 @@ earlier capture with a simulated rig is `virtual-devices/console-system-seen-by-
 
 ### What was not reached, with the exact errors
 
-**Google Meet, rung (a), an authorized Google account.** Bitwarden was searched for metadata only (item id and name,
-never a value). The one Google account in the vault that is the CEO's own with a `matthew@` address on a Workspace
-domain was tried once, in Chromium, as `meetsignin.py`. Google answered on the password step:
+**Google Meet, rung (a), an authorized Google account.** The password manager was searched for metadata only (item id and name,
+never a value). The one authorized Google Workspace account in it was tried once, in Chromium, as `meetsignin.py`. Google answered on the password step:
 `Wrong password. Try again or click "Forgot password?" for more options.` The stored password is stale. It was not
-retried (lockout risk) and no other person's account was tried. `matthew@focushive.com` is Microsoft, not Google. Two
-other Google items in the vault are a personal Gmail address, which is outside the scope that was given, and an
-unqualified `matthew` login from a Workspace-for-nonprofits signup that carries no domain. A current password for the
-CEO's Google account (a vault update) is what unblocks this.
+retried (lockout risk) and no other person's account was tried. The other Google items in the vault were outside the
+scope that was given. A current password for the authorized account (a vault update) is what unblocks this.
 
 **Google Meet, rung (b), no account.** Chromium 156 on the real devices, as `meetprobe.py`:
 

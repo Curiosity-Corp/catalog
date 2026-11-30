@@ -65,6 +65,7 @@ nav:
       - Project identity: project-identity.md
       - Infrastructure patterns: infrastructure-patterns.md
       - Secret handling audit: secret-handling-audit.md
+      - Public history audit: history-audit.md
       - Dependency register: dependency-register.md
       - CI toolchain: ci-toolchain.md
   - Releases:

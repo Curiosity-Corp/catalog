@@ -3,7 +3,9 @@
 # and the managed WiFi netplan profile. Changes nothing on the host.
 #
 # Run after the first reboot that follows applying the developer_workstation role:
-#   bash scripts/pia-vpn-postreboot-verify.sh
+#   PIA_VERIFY_INTERNAL_HOST=<an internal name> bash scripts/pia-vpn-postreboot-verify.sh
+# PIA_VERIFY_INTERNAL_HOST is a name only Ziti (or another internal resolver) answers;
+# without it the internal-DNS check is reported as SKIP, not as a pass.
 # Exit codes: 0 all checks passed, 1 a check failed, 2 boot predates the WiFi fix
 # (the boot-journal checks would be meaningless, so nothing is judged yet).
 #
@@ -34,8 +36,11 @@ chk "no netplan-wpa-wlp* unit generated"         bash -c '! ls /run/systemd/syst
 chk "no netplan-wpa failure this boot"           bash -c '! journalctl -b --no-pager 2>/dev/null | grep -q "Dependency failed for netplan-wpa"'
 wl=$(nmcli -t -f DEVICE,TYPE device | awk -F: '$2=="wifi"{print $1; exit}')
 chk "wifi device ${wl:-?} is connected"          bash -c "nmcli -t -f DEVICE,STATE device | grep -q '^${wl}:connected'"
-chk "Ravonics autoconnect is yes"                bash -c '[ "$(nmcli -g connection.autoconnect connection show Ravonics)" = yes ]'
-chk "Ravonics PSK is system-owned (flags 0)"     bash -c '[ "$(nmcli -g 802-11-wireless-security.psk-flags connection show Ravonics)" = 0 ]'
+# The WiFi connection is whichever profile the wifi device is using, so no network name
+# is written here.
+conn=$(nmcli -g GENERAL.CONNECTION device show "${wl:-none}" 2>/dev/null)
+chk "wifi connection ${conn:-?} autoconnect is yes" bash -c '[ -n "$1" ] && [ "$(nmcli -g connection.autoconnect connection show "$1")" = yes ]' _ "$conn"
+chk "wifi connection PSK is system-owned (flags 0)" bash -c '[ -n "$1" ] && [ "$(nmcli -g 802-11-wireless-security.psk-flags connection show "$1")" = 0 ]' _ "$conn"
 # NetworkManager always logs "secrets are required" once, then "No new secrets needed" when it
 # finds the system-owned PSK. A manual password shows up as a need-auth that never resolves
 # (reason 'no-secrets') or an extra "secrets are required" without the matching resolution.
@@ -51,7 +56,11 @@ chk "PIA connected"                              bash -c "[ \"\$($P get connecti
 chk "PIA logged in"                              sudo -n jq -e '.loggedIn == true' /opt/piavpn/etc/account.json
 chk "split tunnel: Brave-only include rule"      sudo -n jq -e '.splitTunnelEnabled == true and .defaultRoute == false and .splitTunnelDNS == true and (.splitTunnelRules | length == 1) and .splitTunnelRules[0].path == "/opt/brave.com/brave/brave" and .splitTunnelRules[0].mode == "include"' /opt/piavpn/etc/settings.json
 chk "daemon OOM score is -900"                   bash -c '[ "$(cat /proc/$(systemctl show piavpn -p MainPID --value)/oom_score_adj)" = -900 ]'
-chk "internal DNS still resolves (Ziti)"         getent hosts vault.focuspass.com
+if [ -n "${PIA_VERIFY_INTERNAL_HOST:-}" ]; then
+  chk "internal DNS still resolves (Ziti)"       getent hosts "$PIA_VERIFY_INTERNAL_HOST"
+else
+  printf 'SKIP  %s\n' "internal DNS still resolves (set PIA_VERIFY_INTERNAL_HOST)"
+fi
 
 # --- Egress: host direct, Brave's cgroup through the VPN ---
 host_ip=$(curl -s --max-time 10 https://api.ipify.org)
