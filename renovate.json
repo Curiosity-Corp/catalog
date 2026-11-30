@@ -25,7 +25,9 @@
   "packageRules": [
     {
       "description": [
-        "Landing policy: Renovate merges minor, patch, digest and pin updates itself, only when the branch pipeline it reads is green (platformAutomerge false: no pipeline or a skipped one never counts as green).",
+        "Landing policy: minor, patch, digest and pin updates merge with no person or agent starting it: Renovate arms GitLab's auto-merge when it opens the merge request.",
+        "GitLab merges only on a green pipeline (the project requires a successful pipeline; a missing or skipped one blocks the merge).",
+        "platformAutomerge was false until 2026-11-30: the bot runs once a day, so its own merge came a day late and agents merged all eight updates by hand first.",
         "Majors are never automerged."
       ],
       "matchUpdateTypes": [
@@ -36,7 +38,7 @@
         "pinDigest"
       ],
       "automerge": true,
-      "platformAutomerge": false
+      "platformAutomerge": true
     },
     {
       "description": "0.x minor bumps are breaking by semver convention: reviewed, no automerge.",
