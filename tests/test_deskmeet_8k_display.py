@@ -693,7 +693,7 @@ def test_whole_number_scales_render_what_they_always_did() -> None:
 # --- console video (kernel video= argument) and readable fbcon font ------------
 
 CONSOLE_VIDEO = TASKS / "console-video.yml"
-CONSOLE_VIDEO_VALUE = "DP-4:7680x4320@60"
+CONSOLE_VIDEO_VALUE = "DP-4:7680x4320@30"
 CONSOLE_VIDEO_RE = re.compile(r"^[A-Za-z0-9-]+:[0-9]{3,5}x[0-9]{3,5}@[0-9]{1,3}\Z")
 
 
@@ -728,16 +728,17 @@ def test_only_the_deskmeet_b760_profile_sets_console_video_and_tuning() -> None:
             assert "console_tuning" not in profile, name
 
 
-def test_console_video_is_a_cta_8k_mode_on_the_8k60_output() -> None:
+def test_console_video_is_a_cta_8k_mode_on_the_8k_output() -> None:
     # CTA-861 defines 7680x4320 (16:9) only at these rates (VIC 194-201); the
-    # TV's EDID on DP-4 lists VIC 199 (60 Hz, 2376 MHz). Anything else would be a
-    # custom timing, which the TV rejects ("mode not supported").
+    # TV's EDID on DP-4 lists VIC 196 (30 Hz, 1188 MHz), the pinned mode since
+    # catalog#194 (8K60, VIC 199, was refused by i915 again and again). Anything
+    # else would be a custom timing, which the TV rejects ("mode not supported").
     connector, mode = CONSOLE_VIDEO_VALUE.split(":")
     size, rate = mode.split("@")
     assert connector == "DP-4"
     assert size == "7680x4320"
     assert int(rate) in {24, 25, 30, 48, 50, 60, 100, 120}
-    assert int(rate) == 60
+    assert int(rate) == 30
     # The console output is the one the display helper prefers.
     assert PROFILES["deskmeet-b760"]["display_outputs"][0] == connector
 
@@ -811,11 +812,11 @@ def test_the_dropin_appends_and_preserves_earlier_command_line_arguments() -> No
     dropin = _console_video_dropin()
     assigned = [line for line in dropin.splitlines() if line and not line.startswith("#")]
     assert assigned == [
-        'GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT:+$GRUB_CMDLINE_LINUX_DEFAULT }video=DP-4:7680x4320@60"'
+        'GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT:+$GRUB_CMDLINE_LINUX_DEFAULT }video=DP-4:7680x4320@30"'
     ]
-    assert _grub_cmdline_after(dropin, "quiet splash") == "quiet splash video=DP-4:7680x4320@60"
-    assert _grub_cmdline_after(dropin, "") == "video=DP-4:7680x4320@60"
-    assert _grub_cmdline_after(dropin, None) == "video=DP-4:7680x4320@60"
+    assert _grub_cmdline_after(dropin, "quiet splash") == "quiet splash video=DP-4:7680x4320@30"
+    assert _grub_cmdline_after(dropin, "") == "video=DP-4:7680x4320@30"
+    assert _grub_cmdline_after(dropin, None) == "video=DP-4:7680x4320@30"
     # Never reduced blanking, custom timings or other mode flags.
     assert "R" not in dropin.split("video=")[1].split('"')[0]
 

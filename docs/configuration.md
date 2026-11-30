@@ -1053,16 +1053,25 @@ A hardware profile can also set `display_outputs` (derived variable
 `workstation_minimal_desktop_display_outputs_preferred`, empty by default): those names are
 written first and the host's `workstation_minimal_desktop_display_outputs` follow without
 repeats, so the profile's connector wins on that hardware and other hosts' files
-do not change. `deskmeet-b760` sets `display_outputs: [DP-4]`, so its 8K60 DSC
-output beats the 8K30 DP-3 fallback when both cables are connected.
+do not change. `deskmeet-b760` sets `display_outputs: [DP-4]`, so its 8K DP-4
+output (pinned at 7680x4320@30) beats the 8K30 DP-3 fallback when both cables are connected.
 
 A hardware profile can also set `display_guard` (`output`, `mode`, `rate`,
 `lane_count`, `tv_host`, `tv_mac`; derived variable `workstation_minimal_desktop_display_guard`, empty
 by default). It pins that output and mode in `/etc/curiosity/display-guard.conf`
 and installs `curiosity-display-guard`: a watch service (TV PowerState edge,
-EDID, DPMS, idle wake and a slow link/mode watchdog), a drm change udev rule and
-a resume hook, all running one rate-limited repair that re-applies the pinned
-mode and never falls back to another one. `tv_mac` makes it find the TV by MAC when DHCP moves it (the TV went from
+the sink returning after a disconnect, DPMS, idle wake, the kernel log and a
+slow link/mode watchdog), a drm change udev rule and a resume hook, all running
+one rate-limited repair that re-applies the pinned mode and never falls back to
+another one. Its routine check reads X's cached state (`xrandr --current`) and
+sysfs; it never re-probes the sink or reads its EDID while the picture is
+healthy, because each probe is a DDC transaction through the TV's HDMI
+converter. It follows `/dev/kmsg` for `User-defined mode not supported` on the
+pinned mode and the sink's CEC re-registration (`rc rcN: <output> as ...`),
+which mean a dark screen that X still reports as lit, and answers a burst of
+them with one forced re-apply. When a panel cannot hold the top mode on its
+cable and port, pin the best mode it holds with the profile's `mode` and
+`rate` (and `console_video` to match): a stable picture outranks the top mode. `tv_mac` makes it find the TV by MAC when DHCP moves it (the TV went from
 `.250` to `.5`). Read the result with
 `journalctl -u curiosity-display-guard -u 'curiosity-display-guard@*'`. The watch service also runs one `startup` check whenever X first answers (boot, greeter to session, X restart): `assessed reason=startup`.
 
