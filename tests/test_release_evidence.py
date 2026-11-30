@@ -363,7 +363,8 @@ def test_the_dry_run_job_proves_the_release_path_on_main_and_merge_requests() ->
     script = _flatten(job["script"])
     assert any("scripts/release_evidence.py --dry-run" in line for line in script)
     assert "sha256sum -c SHA256SUMS" in script
-    assert "release-evidence/" in job["artifacts"]["paths"]
+    # It keeps every file its record links, as release_evidence does.
+    assert job["artifacts"]["paths"] == CONFIG["release_evidence"]["artifacts"]["paths"]
     assert job["artifacts"]["expire_in"] != "never", "only a tag keeps its evidence for good"
 
 

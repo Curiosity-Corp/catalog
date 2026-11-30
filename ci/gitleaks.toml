@@ -12,3 +12,32 @@ title = "Curiosity Workstation secret scan"
 
 [extend]
 useDefault = true
+
+# Public OpenPGP fingerprints that pin third-party apt repository keys. They
+# identify a public key; they grant nothing.
+[[allowlists]]
+description = "catalog#19: public OpenPGP key fingerprints of apt repository trust anchors (Claude Code, NodeSource, MongoDB), not secrets"
+stopwords = [
+  "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE",
+  "6F71F525282841EEDAF851B42F59B5F99B1BE0B4",
+  "34CBCF18427D8814B5BDBB0DDE3623EF08C996E5",
+  "4B0752C1BCA238C0B4EE14DC41DE058A4E7DCA05",
+]
+
+# Test fixtures whose fake credentials prove that redaction, credential
+# helpers and config validation handle a secret-shaped value. None is live.
+[[allowlists]]
+description = "catalog#19: synthetic credentials in tests that exercise redaction, the workspace credential helper and config validation"
+paths = [
+  '''^tests/test_update_summary\.py$''',
+  '''^tests/test_workspace_credential_helper\.py$''',
+  '''^tests/config_validation/valid/integrations-configured\.yml$''',
+]
+
+# StreamStack's own test suite uses fake stream keys and tokens to prove they
+# are masked in logs, crash reports and the console.
+[[allowlists]]
+description = "catalog#19: synthetic stream keys and tokens in the StreamStack test suite (masking tests)"
+paths = [
+  '''^roles/developer_workstation/files/streamstack/tests/''',
+]

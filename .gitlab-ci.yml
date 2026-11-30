@@ -944,9 +944,21 @@ release_evidence_dry_run:
     - python -m json.tool release-evidence/provenance.intoto.json
   artifacts:
     name: "curiosity-workstation-release-evidence-dry-run-${CI_COMMIT_SHORT_SHA}"
+    # The whole set, as release_evidence keeps it: the record links each file
+    # from this job's artifacts.
     paths:
       - release-evidence/
       - SHA256SUMS
+      - collection.sha256
+      - collection-artifact.sha256
+      - ci-toolchain.txt
+      - collection.cdx.json
+      - "*.tar.gz"
+      - catalog-tools
+      - catalog-tools.sha256
+      - collection-report.md
+      - collection-contents.txt
+      - evidence/
     expire_in: 30 days
 
 secret_hygiene:
@@ -973,6 +985,9 @@ gitleaks:
   rules:
     - *t1_skip
     - when: on_success
+  # Scan the checkout alone: artifacts of earlier jobs (collection installs,
+  # run logs) are not repository content.
+  needs: []
   variables:
     GITLEAKS_VERSION: "8.30.1"
     GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
@@ -1041,6 +1056,7 @@ dependency-scan:
   rules:
     - *t1_skip
     - when: on_success
+  needs: []
   variables:
     OSV_SCANNER_VERSION: "2.7.1"
     OSV_SCANNER_SHA256: "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"

@@ -96,6 +96,13 @@ def test_dependency_scan_covers_both_locks() -> None:
     assert CONFIG["dependency-scan"]["artifacts"]["paths"] == ["dependency-scan.json"]
 
 
+@pytest.mark.parametrize("job", ("gitleaks", "dependency-scan"))
+def test_each_scanner_sees_only_the_checkout(job: str) -> None:
+    # Without needs, a job downloads every earlier artifact and the scan reports
+    # files the repository never held.
+    assert CONFIG[job]["needs"] == [], f"{job} inherits other jobs' artifacts"
+
+
 def test_gitleaks_config_keeps_every_default_rule() -> None:
     config = tomllib.loads(GITLEAKS_CONFIG.read_text())
     assert config["extend"] == {"useDefault": True}
