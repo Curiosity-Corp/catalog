@@ -1,21 +1,17 @@
 # Throwaway diagnosis for catalog#192; this branch is deleted after the read.
-diag-jammy-apt:
-  image: public.ecr.aws/docker/library/${IMAGE}
+diag-node:
+  image: public.ecr.aws/docker/library/ubuntu:22.04
+  variables:
+    KUBERNETES_NODE_SELECTOR_HOSTNAME: "kubernetes.io/hostname=talos-cpu-worker-13"
   parallel:
     matrix:
-      - IMAGE: ["ubuntu:22.04", "ubuntu:24.04"]
+      - TRY: ["1", "2"]
   script:
-    - cat /etc/os-release | sed -n 1,4p; date -u; apt-get --version | sed -n 1,1p || true
-    - ls -la /etc/apt /etc/apt/sources.list.d /etc/apt/apt.conf.d; cat /etc/apt/sources.list 2>/dev/null | grep -v '^#' | grep . || true; cat /etc/apt/sources.list.d/* 2>/dev/null || true || true
-    - cat /etc/apt/apt.conf.d/* 2>/dev/null | grep -v '^//' | grep . || true || true
-    - env | grep -i -E '^(http|https|no)_proxy=' | sed 's/=.*/=<set>/' || true || true
+    - date -u
+    - getent hosts archive.ubuntu.com security.ubuntu.com deb.debian.org || echo "getent exit $?"
     - D=$CI_PROJECT_DIR/.apt-probe; mkdir -p $D/lists/partial $D/cache/archives/partial
     - O="-o Dir::State::Lists=$D/lists -o Dir::Cache=$D/cache -o Debug::NoLocking=1"
-    - LC_ALL=C apt-get $O -o Acquire::Retries=3 update; echo "update exit $?" || true
-    - LC_ALL=C apt-get $O -qq -o Acquire::Retries=3 update; echo "qq update exit $?" || true
-    - ls -la $D/lists $D/lists/partial || true
-    - LC_ALL=C apt-cache $O policy | sed -n 1,40p || true
-    - LC_ALL=C apt-cache $O policy g++ build-essential git | sed -n 1,40p || true
-    - LC_ALL=C apt-cache $O stats || true
-    - LC_ALL=C apt-get $O --simulate --no-install-recommends install 'g++' 2>&1 | tail -n 8; true || true
-    - LC_ALL=C apt-get update 2>&1 | tail -n 15; LC_ALL=C apt-cache policy g++ | sed -n 1,6p || true
+    - LC_ALL=C apt-get $O -qq -o Acquire::Retries=3 update; echo "qq update exit $?"
+    - ls $D/lists | grep -c Packages || true
+    - LC_ALL=C apt-cache $O policy g++ | sed -n 1,4p || true
+    - LC_ALL=C apt-get $O --simulate --no-install-recommends install 'g++' 2>&1 | grep -E "regex|glob|Unable|newly" || true
