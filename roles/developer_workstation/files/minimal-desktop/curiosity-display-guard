@@ -115,6 +115,11 @@ FORCED_DEBOUNCE_MAX = 30
 # and re-applied only if the picture reads broken. Three of the four blanks of
 # 2026-11-30 19:46-19:47Z were such echoes. A sink returning is never an echo.
 WAKE_ECHOES = {"tv-wake", "sink-wake", "idle-wake"}
+# The sink dropping and coming back. While the TV says standby or off this is the
+# TV powering down (or still asleep): there is no picture to restore, and the
+# tv-wake edge forces the re-apply when it comes on (catalog#195, 00:49Z).
+SINK_EVENTS = {"sink-wake", "sink-return"}
+TV_NOT_ON = {"standby", "off"}
 # repair()'s answer when another repair holds the lock. The watch loop keeps a
 # forced repair pending on it and retries when the lock frees: on 2026-11-30
 # 23:05-23:13Z about 15 forced repairs were dropped this way while the unforced
@@ -704,9 +709,13 @@ def repair(cfg: Config, reason: str, force: bool = False, since: float | None = 
             # the picture can be dark until a real modeset (dm45s2 2026-11-30
             # 18:16Z: assessed unforced, verdict ok, TV dark until a person came).
             save_state(state)
-            if not force:
-                log("sink returned after a disconnect; forcing a re-apply", reason=reason)
-            force = True
+            tv = state.get("tv_power")  # the watch loop's debounced TV state
+            if not force and tv in TV_NOT_ON:
+                log(f"sink returned while the TV is {tv}; not re-applying (its wake forces one)", reason=reason)
+            else:
+                if not force:
+                    log("sink returned after a disconnect; forcing a re-apply", reason=reason)
+                force = True
         log("assessed", reason=reason, forced=force, verdict=result.summary())
         if result.ok and not force:
             state["healthy_at"] = time.time()
@@ -957,8 +966,9 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
     tv: str | None = None
     flap = SinkFlap()
     state = load_state()
-    if state.pop("sink_not_locking_since", None) is not None:
-        save_state(state)  # a fault from an earlier run is re-measured, not assumed
+    stale = [state.pop(key, None) for key in ("sink_not_locking_since", "tv_power")]
+    if any(value is not None for value in stale):
+        save_state(state)  # faults and TV state from an earlier run are re-measured, not assumed
     heal_forced_off(cfg, force_check=True)
     log("watching", output=cfg.output, mode=f"{cfg.mode}@{cfg.rate:g}", tv=cfg.tv_host or "none", tv_mac=cfg.tv_mac or "none")
     while True:
@@ -990,12 +1000,18 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
         events = detector.feed(tv, sink, dpms, idle_ms())
         if detector.tv != previous_tv:
             log("tv power", state=detector.tv, previous=previous_tv)
+            state = load_state()
+            state["tv_power"] = detector.tv  # read by the udev hotplug run
+            save_state(state)
         elif tv == "off" and detector.tv_unanswered == 1:
             log("tv api unanswered; not counted as off until it persists",
                 state=detector.tv, polls=detector.UNREACHABLE_CONFIRM_SAMPLES)
         events += kernel_events(kernel.messages(), cfg)
         quiet = now - load_state().get("last_repair_end", 0) < HOTPLUG_QUIET
         for event in events:
+            if event in SINK_EVENTS and detector.tv in TV_NOT_ON:
+                log(f"sink edge while the TV is {detector.tv}; not re-applying (its wake forces one)", event=event)
+                continue
             if event in FORCED_DELAY:
                 # Evidence that the picture is or may be dark: never deferred by
                 # the quiet window; bounded by the modeset rate limit instead.
@@ -1019,6 +1035,9 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
             save_state(state)
             log("quiet window closed: assessing what was deferred")
             repair(cfg, "deferred")
+        if forced is not None and forced.reason in SINK_EVENTS and detector.tv in TV_NOT_ON:
+            log(f"the TV went {detector.tv}; dropping the pending sink re-apply", reason=forced.reason)
+            forced = None
         if forced is not None and forced.due <= now:
             if repair(cfg, forced.reason, force=True, since=forced.first) == BUSY:
                 # Another repair holds the lock (the udev hotplug run, usually
@@ -1045,8 +1064,12 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
             x_disconnected = True
         elif x_disconnected and x_up:
             x_disconnected = False
-            log("wake edge detected", event="sink-return", source="x")
-            forced = schedule_forced(forced, "sink-return", time.time())
+            if detector.tv in TV_NOT_ON:
+                log(f"sink edge while the TV is {detector.tv}; not re-applying (its wake forces one)",
+                    event="sink-return", source="x")
+            else:
+                log("wake edge detected", event="sink-return", source="x")
+                forced = schedule_forced(forced, "sink-return", time.time())
             events.append("sink-return")
         flapped = flap.feed(now, "sink-return" in events, detector.tv == "on")
         if flapped == "fault":
