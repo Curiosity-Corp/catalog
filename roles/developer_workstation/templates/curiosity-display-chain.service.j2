@@ -1,0 +1,25 @@
+# Managed by curiosity.workstation (tasks/display-chain-evidence.yml). Do not edit.
+# Read-only evidence of the {{ workstation_minimal_desktop_display_guard.output }} display chain (catalog#196):
+# DPCD of the PCON through its AUX device and the i915 debugfs connector files,
+# which need root. Writes /var/lib/curiosity-display-chain/{latest.json,history.jsonl}
+# (world-readable) and one summary line to the journal.
+[Unit]
+Description=Curiosity display chain evidence ({{ workstation_minimal_desktop_display_guard.output }}: DP link, DSC, PCON FRL)
+Documentation=file:///usr/local/sbin/curiosity-display-chain
+ConditionVirtualization=!container
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/curiosity-display-chain --output {{ workstation_minimal_desktop_display_guard.output }}
+SyslogIdentifier=curiosity-display-chain
+StateDirectory=curiosity-display-chain
+StateDirectoryMode=0755
+UMask=0022
+Nice=10
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+MemoryMax=64M
+TimeoutStartSec=60

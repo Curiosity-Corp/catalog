@@ -1107,6 +1107,24 @@ cable and port, pin the best mode it holds with the profile's `mode` and
 `.250` to `.5`). Read the result with
 `journalctl -u curiosity-display-guard -u 'curiosity-display-guard@*'`. The watch service also runs one `startup` check whenever X first answers (boot, greeter to session, X restart): `assessed reason=startup`.
 
+When the pinned `output` is a DisplayPort connector, the role also installs
+`curiosity-display-chain.timer` (catalog#196; `tasks/display-chain-evidence.yml`):
+a root oneshot every ten minutes that reads, and never writes, the evidence of
+each link that needs root. From the connector's DP AUX device it reads the
+DPCD of the PCON in the cable: the trained link rate and lane count, per-lane
+clock recovery, equalisation and symbol lock, inter-lane alignment, symbol
+error counts (they clear on read, so each run shows the errors since the last
+one), DSC and FEC state, the branch OUI, device id, hardware and firmware
+revision, the HDMI-side FRL training result, HDMI TX link status, per-lane
+HDMI error flags and the PCON's DSC encoder and YCbCr 4:2:0 conversion
+controls. From i915 debugfs it copies the connector's directory (DSC, FEC,
+bpc and link-rate files), `i915_display_info`, `i915_dmc_info` and
+`i915_display_capabilities`. The full snapshot is
+`/var/lib/curiosity-display-chain/latest.json` and a decoded line per run is
+appended to `history.jsonl` (both world-readable, so the display lane reads
+them without root) and logged to `journalctl -t curiosity-display-chain`.
+Without a DP pin the timer, unit and script are removed.
+
 `/usr/local/bin/curiosity-display-setup` reads the output names (one per line in
 `/etc/curiosity/display-outputs`), picks the first connected one (or the first
 connected output when none matches), sets its largest progressive mode at the

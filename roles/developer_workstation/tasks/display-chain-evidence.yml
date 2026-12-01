@@ -1,0 +1,74 @@
+---
+# =============================================================================
+# Display chain evidence (catalog#196): read-only, root-run collector
+# =============================================================================
+# A host with a display_guard pin on a DisplayPort output (deskmeet-b760:
+# DP-4 -> DP-to-HDMI 2.1 PCON cable -> Samsung 8K TV) gets
+# curiosity-display-chain.timer. Every ten minutes it reads the PCON's DPCD
+# through the connector's AUX device (trained DP link rate and lanes, per-lane
+# lock, symbol errors, DSC and FEC state, branch OUI/id/firmware, the HDMI-side
+# FRL training result and error flags) and the i915 debugfs connector files,
+# all of which need root, and writes them world-readable to
+# /var/lib/curiosity-display-chain/ (latest.json, history.jsonl) plus one
+# journal line (journalctl -t curiosity-display-chain). It never writes to the
+# device. Without a DP pin the timer, unit and script are removed.
+# =============================================================================
+
+- name: Install the display chain evidence collector
+  when:
+    - workstation_minimal_desktop_display_guard_enabled | bool
+    - (workstation_minimal_desktop_display_guard.output | default('')) is match('^(e)?DP-')
+  block:
+    - name: Install the display chain evidence script
+      ansible.builtin.copy:
+        src: curiosity-display-chain
+        dest: /usr/local/sbin/curiosity-display-chain
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the display chain evidence unit and timer
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - curiosity-display-chain.service
+        - curiosity-display-chain.timer
+      notify: Reload systemd
+
+    - name: Enable and start the display chain evidence timer
+      ansible.builtin.systemd:
+        name: curiosity-display-chain.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+
+- name: Remove the display chain evidence collector when no DP output is pinned
+  when: >-
+    not (workstation_minimal_desktop_display_guard_enabled | bool)
+    or not ((workstation_minimal_desktop_display_guard.output | default('')) is match('^(e)?DP-'))
+  block:
+    - name: Look for a previously installed display chain evidence timer
+      ansible.builtin.stat:
+        path: /etc/systemd/system/curiosity-display-chain.timer
+      register: _display_chain_timer
+
+    - name: Stop and disable the display chain evidence timer
+      ansible.builtin.systemd:
+        name: curiosity-display-chain.timer
+        state: stopped
+        enabled: false
+      when: _display_chain_timer.stat.exists
+
+    - name: Remove the display chain evidence script, unit and timer
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/curiosity-display-chain.timer
+        - /etc/systemd/system/curiosity-display-chain.service
+        - /usr/local/sbin/curiosity-display-chain
+      notify: Reload systemd

@@ -81,7 +81,7 @@ Select tags with `--tags` or exclude them with `--skip-tags`. A task carries a t
 | `data-science` | supported | 9 | `main.yml`, `managed-updates.yml` | `desktop`, `workspace` |  |
 | `devops` | supported | 9 | `main.yml`, `managed-updates.yml` | `desktop`, `workspace` |  |
 | `diagnostics` | supported | 1 | `managed-updates.yml` |  |  |
-| `display` | supported | 8 | `main.yml`, `minimal-desktop.yml`, `pro-mimic.yml` | `desktop`, `thin-client`, `byod-kiosk` |  |
+| `display` | supported | 9 | `main.yml`, `minimal-desktop.yml`, `pro-mimic.yml` | `desktop`, `thin-client`, `byod-kiosk` |  |
 | `dns` | supported | 1 | `main.yml` | `thin-client`, `byod-kiosk` |  |
 | `dotfiles` | supported | 1 | `main.yml` |  |  |
 | `dunst` | supported | 1 | `minimal-desktop.yml` |  |  |
@@ -118,7 +118,7 @@ Select tags with `--tags` or exclude them with `--skip-tags`. A task carries a t
 | `maintenance` | supported | 9 | `main.yml`, `managed-updates.yml` | `desktop`, `workspace` |  |
 | `media` | supported | 3 | `main.yml`, `managed-updates.yml` | `desktop` |  |
 | `media-folder` | supported | 1 | `main.yml` | `desktop` |  |
-| `minimal-desktop` | supported | 27 | `main.yml`, `minimal-desktop.yml` | `desktop`, `thin-client`, `byod-kiosk` | The minimal Openbox desktop and its display, lock and greeter pieces. |
+| `minimal-desktop` | supported | 28 | `main.yml`, `minimal-desktop.yml` | `desktop`, `thin-client`, `byod-kiosk` | The minimal Openbox desktop and its display, lock and greeter pieces. |
 | `missionctl` | supported | 9 | `main.yml`, `managed-updates.yml` | `desktop`, `workspace`, `thin-client` |  |
 | `monitor-sleep` | supported | 1 | `main.yml` | `desktop`, `thin-client`, `byod-kiosk` |  |
 | `mosh` | supported | 2 | `main.yml` | `workspace` |  |
