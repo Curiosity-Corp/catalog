@@ -132,6 +132,15 @@ train, the default branch or a tag loses any job, or when a fast-lane job
 needs a job outside the lane. A new job must pick its lane: add it to
 `DRAFT_LANE` there, or start its rules with `*t1_skip`.
 
+## A job the runner lost is run again
+
+Every job retries twice when the runner fails it (`default: retry` in
+`.gitlab-ci.yml`: node not ready, evicted pod, scheduler or API failure, a
+stuck job). A failing script is never retried. Without this, one lost node
+drops a green merge request from the merge train, and an update Renovate
+armed to merge by itself waits for someone to start it again (pipeline
+188273 on 2026-12-01). `tests/test_ci_draft_lane.py` holds the list.
+
 ## Exceptions
 
 - `research-profile` runs `python:${PYTHON_VERSION}-slim` across a matrix of

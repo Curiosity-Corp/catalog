@@ -386,3 +386,26 @@ def test_heavy_jobs_wait_for_a_ready_merge_request() -> None:
     }
     assert heavy <= set(LOCAL_JOBS)
     assert not heavy & DRAFT_LANE
+
+
+# Infrastructure failures every job retries by default (catalog pipeline
+# 188273: the merge train dropped a Renovate update when a node went NotReady).
+RUNNER_FAILURES = frozenset(
+    {"runner_system_failure", "stuck_or_timeout_failure", "scheduler_failure", "api_failure", "data_integrity_failure"}
+)
+
+
+def test_jobs_retry_runner_failures_and_never_a_failing_script_by_default() -> None:
+    retry = CONFIG["default"].get("retry")
+    assert isinstance(retry, dict), "default.retry must list the failures it retries, not retry everything"
+    assert retry.get("max") == 2
+    assert set(retry.get("when", [])) == RUNNER_FAILURES
+
+
+def test_a_job_with_its_own_retry_still_retries_runner_failures() -> None:
+    for name, job in CONFIG.items():
+        if name in GLOBAL_KEYS or not isinstance(job, dict) or "retry" not in job:
+            continue
+        own = job["retry"]
+        assert isinstance(own, dict), f"{name}: retry must name its failure kinds"
+        assert {"runner_system_failure", "stuck_or_timeout_failure"} <= set(own.get("when", [])), name

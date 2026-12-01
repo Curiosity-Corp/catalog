@@ -157,6 +157,19 @@ workflow:
 # them; the package jobs below opt out so artifacts are never half-built.
 default:
   interruptible: true
+  # A job the runner lost (node not ready, pod evicted, scheduling or API
+  # failure) is run again; a failing script is not. On 2026-12-01 the merge
+  # train dropped Renovate's catalog!307 when the node under `policy` went
+  # NotReady (pipeline 188273), and an armed update then waits for someone
+  # to start it again. tests/test_ci_draft_lane.py holds this list.
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+      - scheduler_failure
+      - api_failure
+      - data_integrity_failure
 
 # Included template job: set explicitly by name so it stays cancellable even if
 # the template changes. Its own rules (MR and branch pipelines) are untouched.
