@@ -1294,3 +1294,78 @@ def test_the_role_restarts_the_guard_in_the_same_run_when_its_files_change() -> 
         assert register in state, register
     handlers = yaml.safe_load((ROLE / "handlers/main.yml").read_text())
     assert "Restart the display guard" not in [h.get("name") for h in handlers]
+
+
+# --- catalog#195: a sink return while the TV powers down is not a re-apply -----------
+# 2026-12-01 00:49:13Z the udev hotplug run forced a retrain and re-apply on a sink
+# return 45 s after the TV said standby; the TV was off 8 s later. A TV that is not
+# on shows no picture to restore, and its tv-wake edge forces the re-apply anyway.
+
+
+@pytest.mark.parametrize("power", ["standby", "off"])
+def test_sink_drop_and_return_with_the_tv_not_on_gives_zero_modesets(
+    env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], power: str
+) -> None:
+    conn = _kernel_connector(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    tv = tmp_path / "tv"
+    tv.write_text(f"{power}\n")
+    monkeypatch.setenv("CURIOSITY_DISPLAY_GUARD_TV_FILE", str(tv))
+
+    def tick(t: int) -> None:
+        # the TV state is settled (an unanswered "off" needs 6 polls) before the sink drops
+        if t in (12, 20):
+            (conn / "status").write_text("disconnected\n")
+        elif t in (14, 22):
+            (conn / "status").write_text("connected\n")
+
+    Clock(monkeypatch, ticks=40, on_tick=tick)
+    _watch()
+    assert x.offs() == 0, x.calls
+    assert not any("--retrain" in " ".join(c) for c in x.calls)
+    assert "not re-applying" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("power", ["standby", "off"])
+def test_the_hotplug_run_does_not_force_a_return_while_the_tv_is_not_on(
+    env: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], power: str
+) -> None:
+    _kernel_connector(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    guard.STATE_DIR.mkdir(parents=True)
+    guard.save_state({"disconnected_since": time.time() - 20, "tv_power": power})
+    assert guard.repair(_cfg(), "hotplug") == 0
+    assert x.offs() == 0, x.calls
+    assert "disconnected_since" not in guard.load_state()
+    assert "sink returned while the TV is " + power in capsys.readouterr().out
+
+
+def test_the_hotplug_run_still_forces_a_return_with_the_tv_on(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _kernel_connector(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    guard.STATE_DIR.mkdir(parents=True)
+    guard.save_state({"disconnected_since": time.time() - 20, "tv_power": "on"})
+    assert guard.repair(_cfg(), "hotplug") == 0
+    assert x.offs() == 1
+
+
+def test_the_watch_loop_records_the_tv_power_for_the_hotplug_run(
+    env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _kernel_connector(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    guard.STATE_DIR.mkdir(parents=True)
+    guard.save_state({"tv_power": "standby"})  # left by an earlier run: not trusted
+    tv = tmp_path / "tv"
+    tv.write_text("on\n")
+    monkeypatch.setenv("CURIOSITY_DISPLAY_GUARD_TV_FILE", str(tv))
+    Clock(monkeypatch, ticks=10, on_tick=lambda t: t == 5 and tv.write_text("standby\n"))
+    _watch()
+    assert guard.load_state()["tv_power"] == "standby"
