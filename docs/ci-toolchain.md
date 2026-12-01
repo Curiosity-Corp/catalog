@@ -141,6 +141,19 @@ drops a green merge request from the merge train, and an update Renovate
 armed to merge by itself waits for someone to start it again (pipeline
 188273 on 2026-12-01). `tests/test_ci_draft_lane.py` holds the list.
 
+## Renovate lands its own updates
+
+Renovate opens an update, arms GitLab auto-merge on it (`platformAutomerge`
+in `renovate.json`) and the merge train lands it when the pipeline is green.
+Do not ship, arm, retry, rebase or push to a merge request that
+`renovate-bot` opened: when a pipeline fails for a reason outside the update,
+fix that reason on main in your own merge request, and the bot's next daily
+run (about 11:15 UTC) rebases and arms its merge request again. An update
+that only lands when someone starts it is the gap Curiosity-Corp/overview#11
+closes; catalog!307 was dropped by a lost runner on 2026-12-01 and then
+shipped by hand. The dependency dashboard (catalog#58) shows what waits and
+why.
+
 ## Exceptions
 
 - `research-profile` runs `python:${PYTHON_VERSION}-slim` across a matrix of
