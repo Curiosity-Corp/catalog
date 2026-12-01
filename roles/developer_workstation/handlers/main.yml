@@ -260,12 +260,6 @@
     - _tmp_hygiene_remount.rc != 0
   listen: Remount /tmp with the managed inode cap
 
-- name: Restart the display guard
-  ansible.builtin.systemd:
-    name: curiosity-display-guard.service
-    state: restarted
-    daemon_reload: true
-
 # Mouse debounce (tasks/mouse-debounce.yml). These run after "Reload systemd" and
 # "Reload udev rules" (handlers run in file order): running instances pick up a
 # changed window, script or unit, then the trigger starts an instance for every

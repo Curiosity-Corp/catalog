@@ -105,6 +105,7 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(guard, "DEBUGFS_DRI", str(tmp_path / "dri"))
     monkeypatch.setattr(guard, "DEV_DIR", str(tmp_path / "dev"))
     monkeypatch.setattr(guard, "KMSG", str(tmp_path / "kmsg"))
+    monkeypatch.setattr(guard, "CONF_PATH", str(tmp_path / "display-guard.conf"))  # never the host's
     (tmp_path / "dev").mkdir()
     (tmp_path / "kmsg").write_text("")
     return tmp_path
@@ -1203,3 +1204,93 @@ def test_a_healthy_sink_with_the_tv_on_stays_ok(env: Path, tmp_path: Path, monke
     _watch()
     assert "sink_not_locking_since" not in guard.load_state()
     assert guard.verdict(_cfg()).ok
+
+
+# --- catalog#195: the guard never acts on a stale config ----------------------------
+# 2026-12-01 00:28:59Z the conf moved from rate 30 to 60 (catalog!301), but the
+# running guard kept rate=30 until the play's end handler restarted it at 00:35:43Z,
+# judged the new 8K60 picture wrong-rate and modeset 7 times: the owner's flickers.
+
+
+def _conf(rate: str) -> str:
+    return f"output=DP-4\nmode=7680x4320\nrate={rate}\nlane_count=4\ntv_host=\n"
+
+
+def test_a_pin_change_under_a_running_watch_loop_is_followed_not_fought(
+    env: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _kernel_connector(env)
+    _retrain_node(env)
+    conf = Path(guard.CONF_PATH)
+    conf.write_text(_conf("30"))
+    x = FakeX(("7680x4320", "30"))
+    monkeypatch.setattr(guard, "run", x.run)
+
+    def tick(t: int) -> None:
+        if t == 6:
+            conf.write_text(_conf("60"))  # the role writes the new pin ...
+            x.active = ("7680x4320", "60")  # ... and the new pin is applied
+
+    Clock(monkeypatch, ticks=60, on_tick=tick)
+    _watch(guard.load_config(guard.CONF_PATH))
+    assert x.offs() == 0, x.calls  # never a re-apply against the old pin or the new one
+    out = capsys.readouterr().out
+    assert "config changed on disk" in out
+    assert "wrong-rate" not in out
+
+
+def test_a_pin_change_with_the_old_mode_still_on_screen_applies_the_new_pin(
+    env: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _kernel_connector(env)
+    _retrain_node(env)
+    conf = Path(guard.CONF_PATH)
+    conf.write_text(_conf("60"))
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    Clock(monkeypatch, ticks=40, on_tick=lambda t: t == 6 and conf.write_text(_conf("30")))
+    _watch(guard.load_config(guard.CONF_PATH))
+    out = capsys.readouterr().out
+    assert "old=DP-4:7680x4320@60 new=DP-4:7680x4320@30" in out
+    after = out.split("config changed on disk", 1)[1]
+    # judged against the new pin: 60 on screen is now the wrong rate, so it re-applies
+    assert "BROKEN wrong-rate" in after and x.offs() >= 1
+    before = out.split("config changed on disk", 1)[0]
+    assert "wrong-rate" not in before and "output off" not in before
+
+
+def test_an_invalid_config_stops_the_guard_instead_of_acting_on_the_old_one(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _kernel_connector(env)
+    conf = Path(guard.CONF_PATH)
+    conf.write_text(_conf("60"))
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    Clock(monkeypatch, ticks=40, on_tick=lambda t: t == 4 and conf.write_text("output=DP-4\n"))
+    with pytest.raises(SystemExit) as stopped:
+        guard.watch(guard.load_config(guard.CONF_PATH), interval=5.0)
+    assert "must set output, mode and a numeric rate" in str(stopped.value)
+    assert x.offs() == 0
+
+
+def test_the_role_restarts_the_guard_in_the_same_run_when_its_files_change() -> None:
+    """Not at the end of the play: the conf landed 7 minutes before the handler fired."""
+    names = [task.get("name", "") for task in TASKS]
+    guard_files = {
+        "Install the shared TV locator module": "_display_guard_locate",
+        "Install the display guard": "_display_guard_program",
+        "Pin the display output and mode": "_display_guard_pin",
+        "Install the display guard units": "_display_guard_units",
+    }
+    by_name = {task.get("name"): task for task in TASKS}
+    for name, register in guard_files.items():
+        task = by_name[name]
+        assert task.get("register") == register, name
+        assert "Restart the display guard" not in str(task.get("notify", "")), name
+    enable = next(t for t in TASKS if str(t.get("name", "")).startswith("Enable the display guard"))
+    assert names.index(enable["name"]) > max(names.index(n) for n in guard_files)
+    state = enable["ansible.builtin.systemd"]["state"]
+    assert "restarted" in state and "started" in state
+    for register in guard_files.values():
+        assert register in state, register
+    handlers = yaml.safe_load((ROLE / "handlers/main.yml").read_text())
+    assert "Restart the display guard" not in [h.get("name") for h in handlers]

@@ -1093,7 +1093,12 @@ running (the udev hotplug run) stays pending and runs when the lock frees,
 unless that run already repaired. A sink that returns five times inside two
 minutes while the TV is on is a fault (`FAULT: the sink is not locking` in the
 journal, `sink-not-locking` from `curiosity-display-guard check`): the pinned
-mode does not train on that cable, and only a different pin or cable fixes it. When a panel cannot hold the top mode on its
+mode does not train on that cable, and only a different pin or cable fixes it.
+The guard re-reads `/etc/curiosity/display-guard.conf` whenever it changes and
+from then on judges and repairs only against the new pin (an unreadable or
+invalid conf stops it rather than leave it acting on the old one), and the role
+restarts the service in the same run when the program, the pin or the units
+change, not from an end-of-play handler. When a panel cannot hold the top mode on its
 cable and port, pin the best mode it holds with the profile's `mode` and
 `rate` (and `console_video` to match): a stable picture outranks the top mode. `tv_mac` makes it find the TV by MAC when DHCP moves it (the TV went from
 `.250` to `.5`). Read the result with

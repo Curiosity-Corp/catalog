@@ -240,7 +240,7 @@
     owner: root
     group: root
     mode: "0644"
-  notify: Restart the display guard
+  register: _display_guard_locate
   when: workstation_minimal_desktop_display_guard_enabled | bool
 
 - name: Install the display guard
@@ -250,8 +250,8 @@
     owner: root
     group: root
     mode: "0755"
+  register: _display_guard_program
   when: workstation_minimal_desktop_display_guard_enabled | bool
-  notify: Restart the display guard
 
 - name: Pin the display output and mode
   ansible.builtin.copy:
@@ -270,8 +270,8 @@
       tv_mac={{ workstation_minimal_desktop_display_guard.tv_mac | default('') }}
       display=:0
       xauthority=/var/run/lightdm/root/:0
+  register: _display_guard_pin
   when: workstation_minimal_desktop_display_guard_enabled | bool
-  notify: Restart the display guard
 
 - name: Install the display guard units
   ansible.builtin.copy:
@@ -314,6 +314,7 @@
         TimeoutStartSec=300
   loop_control:
     label: "{{ item.name }}"
+  register: _display_guard_units
   when: workstation_minimal_desktop_display_guard_enabled | bool
   notify: Reload systemd
 
@@ -348,11 +349,18 @@
       exit 0
   when: workstation_minimal_desktop_display_guard_enabled | bool
 
-- name: Enable the display guard
+# Restarted here, in the same run, when its program, pin or units changed: not
+# by an end-of-play handler. On 2026-12-01 the pin moved from 8K30 to 8K60 at
+# 00:28:59Z and the handler restarted the guard only at 00:35:43Z; meanwhile the
+# old process judged the new picture wrong-rate and modeset 7 times (catalog#195).
+# The guard also re-reads its conf on change, so the two together leave no window.
+- name: Enable the display guard, restarting it at once when it changed
   ansible.builtin.systemd:
     name: curiosity-display-guard.service
     enabled: true
-    state: started
+    state: >-
+      {{ 'restarted' if (_display_guard_locate is changed or _display_guard_program is changed
+      or _display_guard_pin is changed or _display_guard_units is changed) else 'started' }}
     daemon_reload: true
   when: workstation_minimal_desktop_display_guard_enabled | bool
 
