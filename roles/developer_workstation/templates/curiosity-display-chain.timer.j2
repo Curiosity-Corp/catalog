@@ -1,0 +1,11 @@
+# Managed by curiosity.workstation (tasks/display-chain-evidence.yml). Do not edit.
+[Unit]
+Description=Read the display chain evidence every ten minutes (catalog#196)
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=10min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

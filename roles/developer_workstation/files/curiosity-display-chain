@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+# Managed by curiosity.workstation (tasks/display-chain-evidence.yml). Do not edit.
+"""curiosity-display-chain: read-only evidence of every link in a DP -> PCON -> HDMI display chain.
+
+Curiosity-Corp/catalog#196. Root reads that the display lane cannot do itself:
+
+* DPCD of the DisplayPort sink (the PCON in the cable) through /dev/drm_dp_auxN:
+  link rate and lane count trained, per-lane clock-recovery / equalisation /
+  symbol lock, inter-lane alignment, symbol error counts, DSC and FEC state,
+  the PCON's branch identity (OUI, device id, hardware and firmware revision),
+  its HDMI-side FRL training result, HDMI TX link status and per-lane HDMI
+  error flags, and the DSC encoder / YCbCr conversion controls.
+* i915 debugfs: the connector's directory (DSC, FEC, bpc, link-rate files),
+  i915_display_info, i915_dmc_info and i915_display_capabilities.
+
+It never writes to the device, debugfs or DPCD. Note: DP symbol error counts
+(DPCD 0x210-0x217) clear on read, so each run reports the errors since the
+previous run. The full snapshot goes to <state>/latest.json, a decoded summary
+line is appended to <state>/history.jsonl and printed to the journal.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import glob
+import json
+import os
+import sys
+from pathlib import Path
+
+SYSFS_DRM = Path(os.environ.get("CURIOSITY_DISPLAY_CHAIN_SYSFS_DRM", "/sys/class/drm"))
+DEBUGFS_DRI = Path(os.environ.get("CURIOSITY_DISPLAY_CHAIN_DEBUGFS", "/sys/kernel/debug/dri"))
+DEV = Path(os.environ.get("CURIOSITY_DISPLAY_CHAIN_DEV", "/dev"))
+STATE = Path(os.environ.get("CURIOSITY_DISPLAY_CHAIN_STATE", "/var/lib/curiosity-display-chain"))
+HISTORY_MAX_BYTES = 4 * 1024 * 1024
+DEBUGFS_MAX_BYTES = 256 * 1024
+DEBUGFS_TOP = ("i915_display_info", "i915_dmc_info", "i915_display_capabilities")
+
+# (start, length) DPCD windows. All reads; 0x210 clears on read (see module doc).
+DPCD_WINDOWS = (
+    (0x0000, 0x10),  # receiver capabilities
+    (0x0060, 0x10),  # DSC decoder capabilities
+    (0x0080, 0x10),  # downstream port (PCON) capabilities
+    (0x0090, 0x10),  # PCON DSC encoder capabilities (0x92-0x9E)
+    (0x0100, 0x10),  # link configuration set by the source
+    (0x0120, 0x01),  # FEC configuration
+    (0x0160, 0x01),  # DSC enable
+    (0x0200, 0x08),  # sink count, IRQ vector, lane status, alignment, sink status
+    (0x0210, 0x08),  # symbol error counts lanes 0-3 (clear on read)
+    (0x0280, 0x03),  # FEC status and error count
+    (0x0500, 0x0C),  # branch OUI, device id, hardware and firmware revision
+    (0x2200, 0x10),  # extended receiver capabilities
+    (0x3036, 0x06),  # PCON HDMI post-FRL status, HDMI error status lanes 0-3, TX link status
+    (0x3050, 0x03),  # protocol converter controls (YCbCr 4:2:0, DSC encoder)
+    (0x305A, 0x02),  # PCON HDMI link configuration 1 and 2
+)
+
+FRL_GBPS = {1: 9, 2: 18, 3: 24, 4: 32, 5: 40, 6: 48}
+FRL_TRAINED_BITS = ((1, 9), (2, 18), (3, 24), (4, 32), (5, 40), (6, 48))
+
+
+class ChainError(Exception):
+    """A precondition of the read is missing (no connector, no AUX device)."""
+
+
+def log(message: str) -> None:
+    print(f"curiosity-display-chain: {message}", flush=True)
+
+
+def find_connector(output: str) -> Path:
+    matches = sorted(SYSFS_DRM.glob(f"card*-{output}"))
+    if not matches:
+        raise ChainError(f"no DRM connector named {output} under {SYSFS_DRM}")
+    return matches[0]
+
+
+def read_text(path: Path, limit: int = DEBUGFS_MAX_BYTES) -> str:
+    with open(path, "rb") as handle:
+        return handle.read(limit).decode("utf-8", "replace")
+
+
+def card_pci_address(connector: Path) -> str | None:
+    card = connector.name.split("-", 1)[0]
+    device = SYSFS_DRM / card / "device"
+    try:
+        return os.path.basename(os.path.realpath(device))
+    except OSError:
+        return None
+
+
+def read_dpcd(aux_node: Path) -> tuple[dict[int, int], dict[str, str]]:
+    values: dict[int, int] = {}
+    errors: dict[str, str] = {}
+    fd = os.open(aux_node, os.O_RDONLY)
+    try:
+        for start, length in DPCD_WINDOWS:
+            try:
+                data = os.pread(fd, length, start)
+            except OSError as exc:
+                errors[f"0x{start:04x}"] = f"{exc.__class__.__name__}: {exc.strerror or exc}"
+                continue
+            if len(data) < length:
+                errors[f"0x{start:04x}"] = f"short read {len(data)}/{length}"
+            for offset, byte in enumerate(data):
+                values[start + offset] = byte
+    finally:
+        os.close(fd)
+    return values, errors
+
+
+def _lanes(lane_count: int, status_lo: int | None, status_hi: int | None) -> str:
+    """One character per lane: L = CR+EQ+symbol lock, else the missing stage (c/e/s)."""
+    if status_lo is None or status_hi is None:
+        return "?"
+    nibbles = [status_lo & 0xF, status_lo >> 4, status_hi & 0xF, status_hi >> 4]
+    out = []
+    for nibble in nibbles[: max(lane_count, 1)]:
+        if nibble & 0x7 == 0x7:
+            out.append("L")
+        elif not nibble & 0x1:
+            out.append("c")
+        elif not nibble & 0x2:
+            out.append("e")
+        else:
+            out.append("s")
+    return "".join(out)
+
+
+def decode(d: dict[int, int]) -> dict[str, object]:
+    g = d.get
+    summary: dict[str, object] = {}
+    if g(0x000) is not None:
+        summary["dpcd_rev"] = f"{g(0x000) >> 4}.{g(0x000) & 0xF}"
+    if g(0x001) is not None:
+        summary["max_link_gbps"] = round(g(0x001) * 0.27, 2)
+    if g(0x002) is not None:
+        summary["max_lanes"] = g(0x002) & 0x1F
+    if g(0x100) is not None:
+        summary["link_gbps"] = round(g(0x100) * 0.27, 2)
+    lane_count = (g(0x101) or 0) & 0x1F
+    if g(0x101) is not None:
+        summary["lanes"] = lane_count
+    summary["lane_lock"] = _lanes(lane_count, g(0x202), g(0x203))
+    if g(0x204) is not None:
+        summary["aligned"] = bool(g(0x204) & 0x1)
+    if g(0x200) is not None:
+        summary["sink_count"] = g(0x200) & 0xBF
+    if g(0x201) is not None:
+        summary["irq_vector"] = f"0x{g(0x201):02x}"
+    errs = []
+    for lane in range(4):
+        lo, hi = g(0x210 + 2 * lane), g(0x211 + 2 * lane)
+        if lo is None or hi is None:
+            errs.append(None)
+            continue
+        word = lo | (hi << 8)
+        errs.append(word & 0x7FFF if word & 0x8000 else 0)
+    summary["symbol_errors_since_last"] = errs[: max(lane_count, 1)]
+    if g(0x060) is not None:
+        summary["dsc_sink_support"] = bool(g(0x060) & 0x1)
+    if g(0x160) is not None:
+        summary["dsc_enabled"] = bool(g(0x160) & 0x1)
+    if g(0x120) is not None:
+        summary["fec_ready"] = bool(g(0x120) & 0x1)
+    if g(0x280) is not None:
+        summary["fec_status"] = f"0x{g(0x280):02x}"
+    if g(0x281) is not None and g(0x282) is not None:
+        word = g(0x281) | (g(0x282) << 8)
+        summary["fec_errors"] = word & 0x7FFF if word & 0x8000 else None
+    if g(0x005) is not None:
+        summary["branch"] = bool(g(0x005) & 0x1)
+    if all(g(a) is not None for a in range(0x500, 0x50C)):
+        summary["branch_oui"] = "".join(f"{g(a):02x}" for a in range(0x500, 0x503))
+        summary["branch_id"] = bytes(g(a) for a in range(0x503, 0x509)).rstrip(b"\0").decode("ascii", "replace")
+        summary["branch_hw_rev"] = f"{g(0x509) >> 4}.{g(0x509) & 0xF}"
+        summary["branch_fw_rev"] = f"{g(0x50A)}.{g(0x50B)}"
+    if g(0x080) is not None:
+        summary["dfp_type"] = g(0x080) & 0x7
+    if g(0x081) is not None:
+        summary["pcon_max_tmds_mhz"] = round(g(0x081) * 2.5, 1)
+    if g(0x082) is not None:
+        summary["pcon_max_frl_gbps"] = FRL_GBPS.get((g(0x082) >> 2) & 0x7, 0)
+    if g(0x092) is not None:
+        summary["pcon_dsc_encoder"] = bool(g(0x092) & 0x1)
+    if g(0x3036) is not None:
+        post = g(0x3036)
+        summary["hdmi_link_mode"] = "FRL" if post & 0x1 else "TMDS"
+        trained = [gbps for bit, gbps in FRL_TRAINED_BITS if post & (1 << bit)]
+        summary["hdmi_frl_trained_gbps"] = max(trained) if trained else 0
+    hdmi_errors = []
+    for lane in range(4):
+        flag = g(0x3037 + lane)
+        if flag is None:
+            hdmi_errors.append(None)
+        elif flag & 0x4:
+            hdmi_errors.append("100+")
+        elif flag & 0x2:
+            hdmi_errors.append("10+")
+        elif flag & 0x1:
+            hdmi_errors.append("3+")
+        else:
+            hdmi_errors.append("0")
+    summary["hdmi_lane_errors"] = hdmi_errors
+    if g(0x303B) is not None:
+        summary["hdmi_tx_active"] = bool(g(0x303B) & 0x1)
+        summary["hdmi_frl_ready"] = bool(g(0x303B) & 0x2)
+    if g(0x3051) is not None:
+        summary["pcon_ycbcr420_conversion"] = bool(g(0x3051) & 0x1)
+    if g(0x3052) is not None:
+        summary["pcon_dsc_encoding"] = bool(g(0x3052) & 0x2)
+    if g(0x305A) is not None:
+        cfg = g(0x305A)
+        summary["pcon_frl_cap_requested_gbps"] = FRL_GBPS.get(cfg & 0x7, 0)
+        summary["pcon_frl_mode"] = bool(cfg & 0x20)
+        summary["pcon_hdmi_link_enabled"] = bool(cfg & 0x80)
+    return summary
+
+
+def find_debugfs(output: str, pci: str | None) -> Path | None:
+    for candidate in sorted(DEBUGFS_DRI.glob("*")):
+        if not (candidate / output).is_dir():
+            continue
+        if pci:
+            try:
+                if pci not in read_text(candidate / "name", 4096):
+                    continue
+            except OSError:
+                continue
+        return candidate
+    return None
+
+
+def read_debugfs(root: Path, output: str) -> tuple[dict[str, str], dict[str, str]]:
+    files: dict[str, str] = {}
+    errors: dict[str, str] = {}
+    paths = [root / name for name in DEBUGFS_TOP]
+    paths += sorted(p for p in (root / output).iterdir() if p.is_file())
+    for path in paths:
+        key = str(path.relative_to(root))
+        if "crc" in path.name:
+            continue
+        try:
+            if not path.stat().st_mode & 0o444:
+                continue
+            files[key] = read_text(path)
+        except OSError as exc:
+            errors[key] = f"{exc.__class__.__name__}: {exc.strerror or exc}"
+    return files, errors
+
+
+def collect(output: str) -> dict[str, object]:
+    connector = find_connector(output)
+    status = read_text(connector / "status", 64).strip()
+    auxes = sorted(connector.glob("drm_dp_aux*"))
+    if not auxes:
+        raise ChainError(f"{connector.name} has no DisplayPort AUX device")
+    aux_node = DEV / auxes[0].name
+    dpcd, dpcd_errors = read_dpcd(aux_node)
+    pci = card_pci_address(connector)
+    snapshot: dict[str, object] = {
+        "time": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "output": output,
+        "connector": connector.name,
+        "status": status,
+        "pci": pci,
+        "aux": aux_node.name,
+        "kernel": os.uname().release,
+        "summary": decode(dpcd),
+        "dpcd": {f"0x{a:04x}": f"0x{v:02x}" for a, v in sorted(dpcd.items())},
+        "dpcd_errors": dpcd_errors,
+    }
+    debugfs = find_debugfs(output, pci)
+    if debugfs is None:
+        snapshot["debugfs_errors"] = {"*": f"no i915 debugfs directory with {output} under {DEBUGFS_DRI}"}
+    else:
+        files, errors = read_debugfs(debugfs, output)
+        snapshot["debugfs"] = files
+        snapshot["debugfs_errors"] = errors
+    return snapshot
+
+
+def summary_line(snapshot: dict[str, object]) -> str:
+    s = snapshot["summary"]
+    assert isinstance(s, dict)
+    keys = (
+        "link_gbps", "lanes", "lane_lock", "aligned", "symbol_errors_since_last", "dsc_enabled",
+        "fec_ready", "branch_oui", "branch_id", "branch_hw_rev", "branch_fw_rev", "hdmi_link_mode",
+        "hdmi_frl_trained_gbps", "hdmi_tx_active", "hdmi_lane_errors", "pcon_dsc_encoding",
+        "pcon_ycbcr420_conversion",
+    )
+    parts = [f"output={snapshot['output']}", f"status={snapshot['status']}"]
+    for key in keys:
+        if key in s:
+            value = s[key]
+            if isinstance(value, list):
+                value = ",".join("?" if v is None else str(v) for v in value)
+            parts.append(f"{key}={value}")
+    if snapshot.get("dpcd_errors"):
+        parts.append(f"dpcd_errors={len(snapshot['dpcd_errors'])}")
+    return " ".join(parts)
+
+
+def write_state(snapshot: dict[str, object]) -> None:
+    STATE.mkdir(parents=True, exist_ok=True)
+    latest = STATE / "latest.json"
+    tmp = latest.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(snapshot, indent=1, sort_keys=True) + "\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, latest)
+    history = STATE / "history.jsonl"
+    if history.exists() and history.stat().st_size > HISTORY_MAX_BYTES:
+        os.replace(history, STATE / "history.jsonl.1")
+    record = {k: snapshot[k] for k in ("time", "output", "status", "summary")}
+    with open(history, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(record, sort_keys=True) + "\n")
+    os.chmod(history, 0o644)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser.add_argument("--output", required=True, help="DRM connector name, e.g. DP-4")
+    parser.add_argument("--print", action="store_true", help="print the snapshot instead of writing state")
+    args = parser.parse_args(argv)
+    try:
+        snapshot = collect(args.output)
+    except (ChainError, OSError) as exc:
+        log(f"cannot read the chain: {exc}")
+        return 1
+    if args.print:
+        print(json.dumps(snapshot, indent=1, sort_keys=True))
+        return 0
+    try:
+        write_state(snapshot)
+    except OSError as exc:
+        log(f"cannot write {STATE}: {exc}")
+        return 1
+    log(summary_line(snapshot))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
