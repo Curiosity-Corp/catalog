@@ -174,7 +174,7 @@ def test_wrong_mode_and_other_output_are_broken(env: Path, monkeypatch: pytest.M
 def test_tv_wake_forces_link_retrain_and_reapplies_8k60_never_4k(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # After a TV wake everything LOOKS fine (the DP side stayed trained), and the
     # forced repair must still retrain the link and re-apply 7680x4320@60.
-    _kernel_connector(env)
+    _kernel_connector(env, link=None)  # no lane read: a wake still forces (catalog#195)
     node = _retrain_node(env)
     x = FakeX(("7680x4320", "60"))
     monkeypatch.setattr(guard, "run", x.run)
@@ -865,7 +865,7 @@ def test_the_boot_line_warning_on_every_probe_forces_no_reapply(env: Path, monke
 def test_a_cec_reregistration_among_boot_line_warnings_is_one_reapply(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # A hotplug probe prints the boot-line warning around the sink's CEC
     # re-registration; only the CEC line counts, once.
-    _kernel_connector(env)
+    _kernel_connector(env, link=None)  # no lane read: a wake still forces (catalog#195)
     _retrain_node(env)
     x = FakeX(("7680x4320", "60"))
     monkeypatch.setattr(guard, "run", x.run)
@@ -902,7 +902,7 @@ def _x_disconnected(x: FakeX):
 def test_waiting_out_a_disconnect_does_not_open_the_quiet_window(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The no-op "waiting before acting" path wrote last_repair_end, so the sink's
     return was deferred and later assessed unforced (dm45s2, 2026-11-30 18:16Z)."""
-    _kernel_connector(env)
+    _kernel_connector(env, link=None)  # no lane read: a wake still forces (catalog#195)
     _retrain_node(env)
     x = FakeX(("7680x4320", "60"))
     monkeypatch.setattr(guard, "run", _x_disconnected(x))
@@ -920,7 +920,7 @@ def test_waiting_out_a_disconnect_does_not_open_the_quiet_window(env: Path, monk
 def test_a_deferred_return_keeps_its_force(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # A return inside the quiet window of a real repair is deferred, and the
     # deferred assess still re-applies because the disconnect is remembered.
-    _kernel_connector(env)
+    _kernel_connector(env, link=None)  # no lane read: a wake still forces (catalog#195)
     _retrain_node(env)
     _open_quiet_window()
     state = guard.load_state()
@@ -951,7 +951,7 @@ def test_a_repair_after_the_trigger_already_answered_it(env: Path, monkeypatch: 
 def test_one_tv_wake_is_one_forced_reapply(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # 2026-11-30 14:45:50: tv-wake and sink-wake each forced two repairs, four
     # blanks in 75 s on a picture that was already back.
-    _kernel_connector(env)
+    _kernel_connector(env, link=None)  # no lane read: a wake still forces (catalog#195)
     _retrain_node(env)
     tv = env / "tv"
     tv.write_text("standby\n")
@@ -974,7 +974,7 @@ def test_a_wake_episode_is_one_forced_repair(env: Path, monkeypatch: pytest.Monk
     """Acceptance (f) of catalog#194: a tv-wake plus sink-wake pair, each delivered
     twice within 60 s, is exactly one `output off`. The later edges are echoes of
     the same wake: assessed, not re-applied (19:46-19:47Z: three blanks of a good picture)."""
-    _kernel_connector(env)
+    _kernel_connector(env, link=None)  # no lane read: a wake still forces (catalog#195)
     _retrain_node(env)
     tv = env / "tv"
     tv.write_text("standby\n")
@@ -997,7 +997,7 @@ def test_a_wake_episode_is_one_forced_repair(env: Path, monkeypatch: pytest.Monk
 
 
 def test_a_wake_edge_right_after_a_forced_repair_only_assesses(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _kernel_connector(env)
+    _kernel_connector(env, link=None)  # no lane read: a wake still forces (catalog#195)
     _retrain_node(env)
     x = FakeX(("7680x4320", "60"))
     monkeypatch.setattr(guard, "run", x.run)
@@ -1092,7 +1092,7 @@ def test_the_cli_keeps_exit_0_for_a_coalesced_udev_run(env: Path, monkeypatch: p
 def test_a_forced_repair_that_meets_the_lock_runs_when_it_frees(
     env: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    conn = _kernel_connector(env)
+    conn = _kernel_connector(env, link=None)  # no lane read: a wake still forces (catalog#195)
     _retrain_node(env)
     x = FakeX(("7680x4320", "60"))
     monkeypatch.setattr(guard, "run", x.run)
@@ -1345,7 +1345,7 @@ def test_the_hotplug_run_does_not_force_a_return_while_the_tv_is_not_on(
 
 
 def test_the_hotplug_run_still_forces_a_return_with_the_tv_on(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _kernel_connector(env)
+    _kernel_connector(env, link=None)  # no lane read: a wake still forces (catalog#195)
     _retrain_node(env)
     x = FakeX(("7680x4320", "60"))
     monkeypatch.setattr(guard, "run", x.run)
@@ -1369,3 +1369,99 @@ def test_the_watch_loop_records_the_tv_power_for_the_hotplug_run(
     Clock(monkeypatch, ticks=10, on_tick=lambda t: t == 5 and tv.write_text("standby\n"))
     _watch()
     assert guard.load_state()["tv_power"] == "standby"
+
+
+# --- catalog#195: a wake with a healthy picture path is not a re-apply ---------------
+# 2026-12-01 02:42:50Z the TV came on, the guard assessed tv-wake verdict=ok
+# link=locked mode=7680x4320@60, and still retrained and re-applied: an 11 s blank
+# right after the CEO turned the TV on. A forced re-apply on wake needs evidence
+# of no picture: the link not locked, a wrong mode, or the sink not locking.
+
+
+def test_tv_off_to_on_with_verdict_ok_gives_zero_modesets(
+    env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conn = _kernel_connector(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    tv = tmp_path / "tv"
+    tv.write_text("standby\n")
+    monkeypatch.setenv("CURIOSITY_DISPLAY_GUARD_TV_FILE", str(tv))
+
+    def tick(t: int) -> None:
+        if t == 10:  # the TV powers on; its sink drops and comes back with it
+            tv.write_text("on\n")
+            (conn / "status").write_text("disconnected\n")
+        elif t == 11:
+            (conn / "status").write_text("connected\n")
+
+    Clock(monkeypatch, ticks=40, on_tick=tick)
+    _watch()
+    assert x.offs() == 0, x.calls
+    assert not any("--retrain" in " ".join(c) for c in x.calls)
+    assert "link locked; not re-applying" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("reason", ["tv-wake", "sink-wake", "sink-return", "idle-wake", "resume"])
+def test_a_wake_with_verdict_ok_and_a_locked_link_is_not_a_reapply(
+    env: Path, monkeypatch: pytest.MonkeyPatch, reason: str
+) -> None:
+    _kernel_connector(env)
+    node = _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    assert guard.repair(_cfg(), reason) == 0
+    assert x.offs() == 0 and node.read_text() == "0"
+
+
+def test_a_sink_return_after_a_disconnect_with_a_locked_link_is_not_a_reapply(
+    env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _kernel_connector(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    guard.STATE_DIR.mkdir(parents=True)
+    guard.save_state({"disconnected_since": time.time() - 20, "tv_power": "on"})
+    assert guard.repair(_cfg(), "hotplug") == 0
+    assert x.offs() == 0
+    assert "disconnected_since" not in guard.load_state()
+
+
+def test_a_wake_with_the_link_lost_still_reapplies(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _kernel_connector(env, link=bytes([0x00, 0x00, 0x00]))
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    guard.repair(_cfg(), "tv-wake")
+    assert x.offs() >= 1
+
+
+def test_a_wake_with_the_link_state_unknown_still_reapplies(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _kernel_connector(env, link=None)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    assert guard.repair(_cfg(), "tv-wake") == 0
+    assert x.offs() == 1
+
+
+def test_a_wake_while_the_sink_is_not_locking_still_reapplies(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _kernel_connector(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    guard.STATE_DIR.mkdir(parents=True)
+    guard.save_state({"sink_not_locking_since": time.time() - 60})
+    assert guard.repair(_cfg(), "tv-wake") == 0
+    assert x.offs() == 1
+
+
+def test_a_manual_force_still_reapplies_a_healthy_output(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _kernel_connector(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    assert guard.repair(_cfg(), "manual-force") == 0
+    assert x.offs() == 1

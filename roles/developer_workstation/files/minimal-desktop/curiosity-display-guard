@@ -716,6 +716,16 @@ def repair(cfg: Config, reason: str, force: bool = False, since: float | None = 
                 if not force:
                     log("sink returned after a disconnect; forcing a re-apply", reason=reason)
                 force = True
+        if force and reason != "manual-force" and result.ok and result.facts.get("link") == "locked" \
+                and not state.get("sink_not_locking_since"):
+            # A wake is not evidence of a dark TV when the pinned mode is up and the
+            # DP link is locked: the forced retrain and re-apply blanked a healthy
+            # 8K60 picture for 11 s right after the TV came on (dm45s2 2026-12-01
+            # 02:42:50Z, catalog#195). Forcing stays for evidence of no picture: the
+            # link lost or unreadable, a wrong mode, or the sink not locking. A
+            # person can still run repair --reason manual-force.
+            log("wake with the pinned mode up and the link locked; not re-applying", reason=reason)
+            force = False
         log("assessed", reason=reason, forced=force, verdict=result.summary())
         if result.ok and not force:
             state["healthy_at"] = time.time()
