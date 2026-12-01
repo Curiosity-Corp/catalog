@@ -11,7 +11,11 @@
 # all of which need root, and writes them world-readable to
 # /var/lib/curiosity-display-chain/ (latest.json, history.jsonl) plus one
 # journal line (journalctl -t curiosity-display-chain). It never writes to the
-# device. Without a DP pin the timer, unit and script are removed.
+# device. A udev rule also takes a snapshot at every DRM hotplug event
+# (curiosity-display-chain-hotplug.service, trigger=hotplug), so a drop is read
+# while it happens, not up to ten minutes later; systemd folds a burst of
+# hotplugs into at most one queued run. Without a DP pin the timer, units, rule
+# and script are removed.
 # =============================================================================
 
 - name: Install the display chain evidence collector
@@ -27,17 +31,36 @@
         group: root
         mode: "0755"
 
-    - name: Install the display chain evidence unit and timer
+    - name: Install the display chain evidence units and timer
       ansible.builtin.template:
-        src: "{{ item }}.j2"
-        dest: "/etc/systemd/system/{{ item }}"
+        src: "{{ item.src }}"
+        dest: "/etc/systemd/system/{{ item.dest }}"
         owner: root
         group: root
         mode: "0644"
+      vars:
+        display_chain_trigger: "{{ item.trigger }}"
       loop:
-        - curiosity-display-chain.service
-        - curiosity-display-chain.timer
+        - { src: curiosity-display-chain.service.j2, dest: curiosity-display-chain.service, trigger: timer }
+        - { src: curiosity-display-chain.service.j2, dest: curiosity-display-chain-hotplug.service, trigger: hotplug }
+        - { src: curiosity-display-chain.timer.j2, dest: curiosity-display-chain.timer, trigger: timer }
+      loop_control:
+        label: "{{ item.dest }}"
       notify: Reload systemd
+
+    - name: Take a display chain snapshot at every DRM hotplug event
+      ansible.builtin.copy:
+        dest: /etc/udev/rules.d/90-curiosity-display-chain.rules
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # Managed by curiosity.workstation (tasks/display-chain-evidence.yml).
+          # Read the display chain while a hotplug happens (catalog#196). An
+          # active device does not re-start SYSTEMD_WANTS units on "change", so
+          # start the read-only oneshot explicitly and without blocking udev.
+          SUBSYSTEM=="drm", KERNEL=="card[0-9]*", ACTION=="change", ENV{HOTPLUG}=="1", RUN+="/usr/bin/systemctl --no-block start curiosity-display-chain-hotplug.service"
+      notify: Reload udev rules
 
     - name: Enable and start the display chain evidence timer
       ansible.builtin.systemd:
@@ -63,12 +86,19 @@
         enabled: false
       when: _display_chain_timer.stat.exists
 
-    - name: Remove the display chain evidence script, unit and timer
+    - name: Remove the display chain evidence hotplug rule
+      ansible.builtin.file:
+        path: /etc/udev/rules.d/90-curiosity-display-chain.rules
+        state: absent
+      notify: Reload udev rules
+
+    - name: Remove the display chain evidence script, units and timer
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
       loop:
         - /etc/systemd/system/curiosity-display-chain.timer
         - /etc/systemd/system/curiosity-display-chain.service
+        - /etc/systemd/system/curiosity-display-chain-hotplug.service
         - /usr/local/sbin/curiosity-display-chain
       notify: Reload systemd
