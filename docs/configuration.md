@@ -1128,7 +1128,14 @@ bpc and link-rate files), `i915_display_info`, `i915_dmc_info` and
 `/var/lib/curiosity-display-chain/latest.json` and a decoded line per run is
 appended to `history.jsonl` (both world-readable, so the display lane reads
 them without root) and logged to `journalctl -t curiosity-display-chain`.
-Without a DP pin the timer, unit and script are removed.
+A udev rule (`/etc/udev/rules.d/90-curiosity-display-chain.rules`) also starts
+`curiosity-display-chain-hotplug.service` at every DRM hotplug event, so a drop
+is read while it happens; those records carry `trigger=hotplug`, the timer's
+`trigger=timer`, and systemd folds a burst of hotplugs into at most one queued
+run. The summary takes the DPCD revision and maximum link rate from the
+extended receiver caps at `0x2200` when the device has them (a DPCD 1.4 PCON
+reports 1.2 and HBR2 at `0x000` for old sources), as i915 does.
+Without a DP pin the timer, units, rule and script are removed.
 
 `/usr/local/bin/curiosity-display-setup` reads the output names (one per line in
 `/etc/curiosity/display-outputs`), picks the first connected one (or the first

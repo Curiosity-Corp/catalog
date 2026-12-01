@@ -92,6 +92,8 @@ def test_decodes_every_link_of_the_chain(tmp_path: Path) -> None:
     s = snap["summary"]
     assert snap["pci"] == "0000:03:00.0"
     assert (s["link_gbps"], s["lanes"], s["max_link_gbps"], s["max_lanes"]) == (8.1, 4, 8.1, 4)
+    assert s["receiver_caps_at"] == "0x0000" and s["dpcd_rev"] == "1.4"
+    assert snap["trigger"] == "timer"
     assert s["lane_lock"] == "LLLL" and s["aligned"] is True
     assert s["symbol_errors_since_last"] == [5, 0, 0, 0]  # lane 3 count lacks its valid bit
     assert s["dsc_enabled"] is True and s["fec_ready"] is True and s["dsc_sink_support"] is True
@@ -127,8 +129,30 @@ def test_writes_world_readable_state_and_one_journal_line(tmp_path: Path) -> Non
     history = (state / "history.jsonl").read_text().splitlines()
     assert len(history) == 2 and "dpcd" not in json.loads(history[0])
     line = result.stdout.strip()
-    assert line.startswith("curiosity-display-chain: output=DP-4 status=connected link_gbps=8.1 lanes=4 lane_lock=LLLL")
+    assert line.startswith(
+        "curiosity-display-chain: output=DP-4 trigger=timer status=connected link_gbps=8.1 lanes=4 lane_lock=LLLL"
+    )
     assert "hdmi_frl_trained_gbps=40" in line and "branch_id=PCON" in line and "\n" not in line
+
+
+def test_extended_receiver_caps_win_over_the_dpcd_1_2_copy(tmp_path: Path) -> None:
+    # The live VMM7100 PCON: 0x000 says DPCD 1.2 / HBR2 for old sources, 0x00E
+    # bit 7 points at 0x2200, which says DPCD 1.4 / HBR3 (what i915 trains).
+    dpcd = {**DPCD, 0x000: 0x12, 0x001: 0x14, 0x00E: 0x84, 0x2200: 0x14, 0x2201: 0x1E, 0x2202: 0xC4,
+            0x080: 0x08}
+    s = json.loads(_run(_fake(tmp_path, dpcd), "--output", "DP-4", "--print").stdout)["summary"]
+    assert (s["receiver_caps_at"], s["dpcd_rev"], s["max_link_gbps"], s["max_lanes"]) == ("0x2200", "1.4", 8.1, 4)
+    assert s["dfp_type"] == "DP"  # what firmware 7.1 reports for its HDMI port
+
+
+def test_hotplug_trigger_is_recorded(tmp_path: Path) -> None:
+    env = _fake(tmp_path)
+    result = _run(env, "--output", "DP-4", "--trigger", "hotplug")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "trigger=hotplug" in result.stdout
+    record = json.loads((tmp_path / "state" / "history.jsonl").read_text().splitlines()[-1])
+    assert record["trigger"] == "hotplug"
+    assert _run(env, "--output", "DP-4", "--trigger", "cron").returncode == 2
 
 
 def test_missing_debugfs_is_recorded_not_fatal(tmp_path: Path) -> None:
@@ -158,15 +182,17 @@ def test_short_aux_window_is_reported(tmp_path: Path) -> None:
 # --- role wiring -------------------------------------------------------------
 
 
-def _render(path: Path, output: str) -> str:
+def _render(path: Path, output: str, **extra: str) -> str:
     return jinja2.Environment(undefined=jinja2.StrictUndefined).from_string(path.read_text()).render(
-        workstation_minimal_desktop_display_guard={"output": output}
+        workstation_minimal_desktop_display_guard={"output": output}, **extra
     )
 
 
 def test_unit_runs_the_collector_for_the_pinned_output_as_a_sandboxed_oneshot() -> None:
     unit = _render(SERVICE, "DP-4")
-    assert "ExecStart=/usr/local/sbin/curiosity-display-chain --output DP-4\n" in unit
+    assert "ExecStart=/usr/local/sbin/curiosity-display-chain --output DP-4 --trigger timer\n" in unit
+    hotplug = _render(SERVICE, "DP-4", display_chain_trigger="hotplug")
+    assert "--output DP-4 --trigger hotplug\n" in hotplug
     for line in ("Type=oneshot", "StateDirectory=curiosity-display-chain", "ProtectSystem=strict",
                  "PrivateNetwork=yes", "NoNewPrivileges=yes", "SyslogIdentifier=curiosity-display-chain"):
         assert line in unit
@@ -183,6 +209,13 @@ def test_tasks_install_only_for_a_pinned_dp_output_and_remove_otherwise() -> Non
     removed = remove["block"][-1]["loop"]
     assert "/usr/local/sbin/curiosity-display-chain" in removed
     assert "/etc/systemd/system/curiosity-display-chain.timer" in removed
+    assert "/etc/systemd/system/curiosity-display-chain-hotplug.service" in removed
+    rule = next(t for t in install["block"] if t["name"].startswith("Take a display chain snapshot"))
+    content = rule["ansible.builtin.copy"]["content"]
+    assert 'SUBSYSTEM=="drm"' in content and 'ENV{HOTPLUG}=="1"' in content
+    assert "systemctl --no-block start curiosity-display-chain-hotplug.service" in content
+    assert any(t["ansible.builtin.file"].get("path") == "/etc/udev/rules.d/90-curiosity-display-chain.rules"
+               for t in remove["block"] if "ansible.builtin.file" in t)
     include = yaml.safe_load((ROLE / "tasks/minimal-desktop.yml").read_text())
     assert any(t.get("ansible.builtin.include_tasks", {}).get("file") == "display-chain-evidence.yml" for t in include)
 

@@ -4,13 +4,13 @@
 # which need root. Writes /var/lib/curiosity-display-chain/{latest.json,history.jsonl}
 # (world-readable) and one summary line to the journal.
 [Unit]
-Description=Curiosity display chain evidence ({{ workstation_minimal_desktop_display_guard.output }}: DP link, DSC, PCON FRL)
+Description=Curiosity display chain evidence ({{ workstation_minimal_desktop_display_guard.output }}: DP link, DSC, PCON FRL; {{ display_chain_trigger | default('timer') }})
 Documentation=file:///usr/local/sbin/curiosity-display-chain
 ConditionVirtualization=!container
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/curiosity-display-chain --output {{ workstation_minimal_desktop_display_guard.output }}
+ExecStart=/usr/local/sbin/curiosity-display-chain --output {{ workstation_minimal_desktop_display_guard.output }} --trigger {{ display_chain_trigger | default('timer') }}
 SyslogIdentifier=curiosity-display-chain
 StateDirectory=curiosity-display-chain
 StateDirectoryMode=0755

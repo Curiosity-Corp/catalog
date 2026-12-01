@@ -58,6 +58,9 @@ DPCD_WINDOWS = (
 
 FRL_GBPS = {1: 9, 2: 18, 3: 24, 4: 32, 5: 40, 6: 48}
 FRL_TRAINED_BITS = ((1, 9), (2, 18), (3, 24), (4, 32), (5, 40), (6, 48))
+# Detailed downstream port caps, byte 0 bits 2:0 (DPCD 0x080).
+DFP_TYPES = {0: "DP", 1: "VGA", 2: "DVI", 3: "HDMI", 4: "other", 5: "DP++"}
+TRIGGERS = ("timer", "hotplug")
 
 
 class ChainError(Exception):
@@ -130,12 +133,17 @@ def _lanes(lane_count: int, status_lo: int | None, status_hi: int | None) -> str
 def decode(d: dict[int, int]) -> dict[str, object]:
     g = d.get
     summary: dict[str, object] = {}
-    if g(0x000) is not None:
-        summary["dpcd_rev"] = f"{g(0x000) >> 4}.{g(0x000) & 0xF}"
-    if g(0x001) is not None:
-        summary["max_link_gbps"] = round(g(0x001) * 0.27, 2)
-    if g(0x002) is not None:
-        summary["max_lanes"] = g(0x002) & 0x1F
+    # DPCD 1.4 devices keep DPCD 1.2 values at 0x000 for old sources and the
+    # real receiver caps at 0x2200 (EXTENDED_RECEIVER_CAP_FIELD_PRESENT, 0x00E
+    # bit 7); i915 uses the extended copy, so the summary does too.
+    caps = 0x2200 if (g(0x00E) or 0) & 0x80 and g(0x2200) is not None else 0x000
+    summary["receiver_caps_at"] = f"0x{caps:04x}"
+    if g(caps) is not None:
+        summary["dpcd_rev"] = f"{g(caps) >> 4}.{g(caps) & 0xF}"
+    if g(caps + 1) is not None:
+        summary["max_link_gbps"] = round(g(caps + 1) * 0.27, 2)
+    if g(caps + 2) is not None:
+        summary["max_lanes"] = g(caps + 2) & 0x1F
     if g(0x100) is not None:
         summary["link_gbps"] = round(g(0x100) * 0.27, 2)
     lane_count = (g(0x101) or 0) & 0x1F
@@ -176,7 +184,7 @@ def decode(d: dict[int, int]) -> dict[str, object]:
         summary["branch_hw_rev"] = f"{g(0x509) >> 4}.{g(0x509) & 0xF}"
         summary["branch_fw_rev"] = f"{g(0x50A)}.{g(0x50B)}"
     if g(0x080) is not None:
-        summary["dfp_type"] = g(0x080) & 0x7
+        summary["dfp_type"] = DFP_TYPES.get(g(0x080) & 0x7, f"reserved-{g(0x080) & 0x7}")
     if g(0x081) is not None:
         summary["pcon_max_tmds_mhz"] = round(g(0x081) * 2.5, 1)
     if g(0x082) is not None:
@@ -249,7 +257,7 @@ def read_debugfs(root: Path, output: str) -> tuple[dict[str, str], dict[str, str
     return files, errors
 
 
-def collect(output: str) -> dict[str, object]:
+def collect(output: str, trigger: str = "timer") -> dict[str, object]:
     connector = find_connector(output)
     status = read_text(connector / "status", 64).strip()
     auxes = sorted(connector.glob("drm_dp_aux*"))
@@ -261,6 +269,7 @@ def collect(output: str) -> dict[str, object]:
     snapshot: dict[str, object] = {
         "time": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "output": output,
+        "trigger": trigger,
         "connector": connector.name,
         "status": status,
         "pci": pci,
@@ -289,7 +298,7 @@ def summary_line(snapshot: dict[str, object]) -> str:
         "hdmi_frl_trained_gbps", "hdmi_tx_active", "hdmi_lane_errors", "pcon_dsc_encoding",
         "pcon_ycbcr420_conversion",
     )
-    parts = [f"output={snapshot['output']}", f"status={snapshot['status']}"]
+    parts = [f"output={snapshot['output']}", f"trigger={snapshot['trigger']}", f"status={snapshot['status']}"]
     for key in keys:
         if key in s:
             value = s[key]
@@ -311,7 +320,7 @@ def write_state(snapshot: dict[str, object]) -> None:
     history = STATE / "history.jsonl"
     if history.exists() and history.stat().st_size > HISTORY_MAX_BYTES:
         os.replace(history, STATE / "history.jsonl.1")
-    record = {k: snapshot[k] for k in ("time", "output", "status", "summary")}
+    record = {k: snapshot[k] for k in ("time", "output", "trigger", "status", "summary")}
     with open(history, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(record, sort_keys=True) + "\n")
     os.chmod(history, 0o644)
@@ -321,9 +330,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--output", required=True, help="DRM connector name, e.g. DP-4")
     parser.add_argument("--print", action="store_true", help="print the snapshot instead of writing state")
+    parser.add_argument(
+        "--trigger", choices=TRIGGERS, default="timer",
+        help="what started this read: the 10-minute timer or a DRM hotplug event (udev)",
+    )
     args = parser.parse_args(argv)
     try:
-        snapshot = collect(args.output)
+        snapshot = collect(args.output, args.trigger)
     except (ChainError, OSError) as exc:
         log(f"cannot read the chain: {exc}")
         return 1
