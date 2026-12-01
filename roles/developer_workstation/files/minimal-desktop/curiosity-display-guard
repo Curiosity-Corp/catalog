@@ -26,8 +26,7 @@ Usage:
   curiosity-display-guard watch     the daemon: reads X's cached state, detects
                                     wake edges (TV power on the LAN, the sink
                                     returning after a disconnect, DPMS on, input
-                                    after idle), follows the kernel log for a
-                                    refused modeset of the pinned mode and the
+                                    after idle), follows the kernel log for the
                                     sink's CEC re-registration, and repairs
 
 Why it exists. After the TV sleeps and wakes, the kernel may log nothing at
@@ -43,11 +42,13 @@ converter; every 5 s that was ~17,000 transactions a day on the path that
 renegotiates (dm45s2, catalog#194). The routine check reads X's cached state
 (`xrandr --current`) and sysfs; only the repair ladder probes.
 
-A refused modeset is invisible to X: after the kernel logs
-`User-defined mode not supported` for the pinned mode, X and sysfs still read
-the mode, connected and On while the TV is dark. That line, the sink's CEC
-re-registration and a sink returning after a disconnect each schedule one
-forced re-apply, debounced so a burst of them is one modeset.
+A renegotiated sink is invisible to X: X and sysfs still read the mode,
+connected and On while the TV can be dark. The sink's CEC re-registration and
+a sink returning after a disconnect each schedule one forced re-apply,
+debounced so a burst of them is one modeset. The kernel line
+`User-defined mode not supported` is not such a signal: drm prints it on every
+connector probe while the `video=` boot argument's mode fails validation
+(catalog#194), so acting on it would blank the screen on every probe.
 
 Safety rules (each one has a test):
   * only the pinned mode is ever applied, never another resolution; when the
@@ -98,21 +99,21 @@ MIN_GAP = 15  # seconds between repair runs that actually change something
 COOLDOWN_AFTER_FAILURE = 120
 DISCONNECT_GRACE = 90  # a disconnected output is only "dead" after this long
 SETTLE = {"startup": 5, "hotplug": 3, "resume": 6, "tv-wake": 8, "sink-wake": 3, "sink-return": 3,
-          "mode-refused": 2, "dpms-on": 3, "idle-wake": 2}
+          "dpms-on": 3, "idle-wake": 2}
 VERIFY_WAIT = 5
-FORCED_REASONS = {"resume", "tv-wake", "sink-wake", "sink-return", "mode-refused", "idle-wake", "manual-force"}
+FORCED_REASONS = {"resume", "tv-wake", "sink-wake", "sink-return", "idle-wake", "manual-force"}
 # The watch loop waits this long after a forced trigger before it repairs, and
 # every further trigger in the burst pushes the repair out (never past
-# FORCED_DEBOUNCE_MAX after the first), so a refusal, the sink's CEC
-# re-registration and a TV power edge arriving together are one modeset. The
+# FORCED_DEBOUNCE_MAX after the first), so the sink's CEC re-registration
+# and a TV power edge arriving together are one modeset. The
 # old schedule re-applied twice per edge: one TV wake on 2026-11-30 14:45Z was
 # four blanks in 75 s.
-FORCED_DELAY = {"tv-wake": 10, "sink-wake": 5, "sink-return": 5, "mode-refused": 5, "idle-wake": 2}
+FORCED_DELAY = {"tv-wake": 10, "sink-wake": 5, "sink-return": 5, "idle-wake": 2}
 FORCED_DEBOUNCE_MAX = 30
 # A wake edge (TV power, CEC re-registration) inside the quiet window after a
 # real repair belongs to the wake episode that repair answered: it is assessed,
 # and re-applied only if the picture reads broken. Three of the four blanks of
-# 2026-11-30 19:46-19:47Z were such echoes. A refused mode is never an echo.
+# 2026-11-30 19:46-19:47Z were such echoes. A sink returning is never an echo.
 WAKE_ECHOES = {"tv-wake", "sink-wake", "idle-wake"}
 
 
@@ -328,37 +329,23 @@ def pipe_alive(conn: str) -> bool | None:
     return None
 
 
-def output_device(conn: str) -> str | None:
-    """The PCI address of the GPU behind a connector (card2-DP-4 -> 0000:03:00.0)."""
-    card = os.path.basename(conn).split("-", 1)[0]
-    link = f"{SYSFS_DRM}/{card}/device"
-    if not os.path.exists(link):
-        return None
-    return os.path.basename(os.path.realpath(link))
-
-
-REFUSED_LINE = re.compile(
-    r'^\S+ (?P<device>\S+): \[drm\] User-defined mode not supported: "(?P<name>[^"]+)": (?P<rate>\d+) ')
 CEC_LINE = re.compile(r"^rc rc\d+: (?P<output>\S+) as ")
 KMSG_PREFIX = re.compile(r"^\d+,\d+,\d+,[^;]*;")
 
 
-def kernel_events(messages: list[str], cfg: Config, device: str | None) -> list[str]:
-    """Kernel log lines that mean the pinned output is dark or its sink re-handshook.
+def kernel_events(messages: list[str], cfg: Config) -> list[str]:
+    """Kernel log lines that mean the pinned output's sink re-handshook.
 
-    mode-refused: i915 refused a modeset of exactly the pinned mode on our GPU
-    (X and sysfs keep reading that mode afterwards, so nothing else sees it).
     sink-wake: the sink re-registered its CEC adapter on our connector, which it
-    does when it renegotiates the link (dm45s2: 20 refusals in one boot, most
-    followed by one)."""
+    does when it renegotiates the link.
+
+    Never "User-defined mode not supported": drm_helper_probe_single_connector_modes
+    prints it on every probe of a connector whose video= boot argument names a
+    mode that fails validation. It is not a refused modeset; on dm45s2 it came
+    with every hotplug probe (catalog#194), so treating it as a dark screen
+    forced a blanking re-apply on every probe."""
     events: list[str] = []
     for message in messages:
-        refused = REFUSED_LINE.match(message)
-        if refused:
-            if (refused.group("name") == cfg.mode and abs(int(refused.group("rate")) - cfg.rate) < 0.5
-                    and (device is None or refused.group("device") == device)):
-                events.append("mode-refused")
-            continue
         cec = CEC_LINE.match(message)
         if cec and cec.group("output") == cfg.output:
             events.append("sink-wake")
@@ -382,7 +369,7 @@ class KernelLog:
             if self.fd is not None:
                 os.close(self.fd)
                 self.fd = None
-            log("cannot read the kernel log; refused modesets will not be seen", path=path, error=exc)
+            log("cannot read the kernel log; CEC re-registrations will not be seen", path=path, error=exc)
 
     def messages(self) -> list[str]:
         if self.fd is None:
@@ -396,7 +383,7 @@ class KernelLog:
             except BrokenPipeError:
                 continue  # records were overwritten before we read them; the next one follows
             except OSError as exc:
-                log("kernel log read failed; refused modesets will not be seen", path=self.path, error=exc)
+                log("kernel log read failed; CEC re-registrations will not be seen", path=self.path, error=exc)
                 os.close(self.fd)
                 self.fd = None
                 break
@@ -901,8 +888,6 @@ def schedule_forced(slot: ForcedRepair | None, event: str, now: float) -> Forced
     if slot is None:
         return ForcedRepair(first=now, due=due, reason=event)
     slot.due = min(max(slot.due, due), slot.first + FORCED_DEBOUNCE_MAX)
-    if event == "mode-refused":
-        slot.reason = event  # the most telling name for the log
     return slot
 
 
@@ -934,16 +919,13 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
         elif tv == "off" and detector.tv_unanswered == 1:
             log("tv api unanswered; not counted as off until it persists",
                 state=detector.tv, polls=detector.UNREACHABLE_CONFIRM_SAMPLES)
-        events += kernel_events(kernel.messages(), cfg, output_device(conn) if conn else None)
+        events += kernel_events(kernel.messages(), cfg)
         quiet = now - load_state().get("last_repair_end", 0) < HOTPLUG_QUIET
         for event in events:
             if event in FORCED_DELAY:
                 # Evidence that the picture is or may be dark: never deferred by
                 # the quiet window; bounded by the modeset rate limit instead.
-                if event == "mode-refused":
-                    log("kernel refused the pinned mode; the picture is dark", event=event)
-                else:
-                    log("wake edge detected", event=event)
+                log("wake edge detected", event=event)
                 forced = schedule_forced(forced, event, now)
                 continue
             if quiet and event == "dpms-on":

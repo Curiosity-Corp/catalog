@@ -2561,10 +2561,9 @@ workstation_hardware_profiles:
     # Curiosity-Corp/catalog-internal#26 "we want the monitor to turn off").
     monitor_off_minutes: 60
     # Samsung 8K TV, two DP -> HDMI 2.1 cables from the Arc A380 (2026-10-27):
-    # - Primary: A380 DP-4 (kernel card2-DP-4), pinned at 7680x4320@30 since
-    #   2026-11-30 (see display_guard below). It ran 7680x4320@60 with DSC
-    #   (10 bpp compressed, RGB 4:4:4, 12 bpc uncompressed, no dithering) until
-    #   the kernel's repeated refusals of that mode left the TV dark (catalog#194).
+    # - Primary: A380 DP-4 (kernel card2-DP-4) at 7680x4320@60 with DSC
+    #   (10 bpp compressed, RGB 4:4:4, 12 bpc uncompressed, no dithering) and
+    #   Broadcast RGB Full. 8K30 on this cable never trains (catalog#194).
     # - Fallback: A380 DP-3 over the StarTech (VL605 PCON) cable, 8K30 only;
     #   left connected but switched off while DP-4 is connected.
     # The i915_pcon_frl_444 patch was made for
@@ -2578,29 +2577,28 @@ workstation_hardware_profiles:
     # wins whenever it is connected and DP-3 (8K30) is the fallback.
     display_outputs:
       - DP-4
-    # Every VT comes up at the TV's own CTA 8K30 mode (VIC 196, from the EDID,
-    # 1188 MHz) on DP-4 so VT switches never modeset; X runs that mode (the
-    # GRUB change takes effect at the next boot). Never
+    # Every VT comes up at the TV's own CTA 8K60 mode (VIC 199, from the EDID,
+    # 2376 MHz) on DP-4 so VT switches never modeset; X runs that mode. Never
     # use reduced blanking or custom timings here: the TV answers "mode not
     # supported". The DP-3 fallback cable only offers 8K30 (VIC 194-196).
-    console_video: "DP-4:7680x4320@30"
+    console_video: "DP-4:7680x4320@60"
     # Keeps DP-4 at exactly this mode through TV standby/wake, suspend, DPMS,
     # link loss and VT switches (curiosity-display-guard). tv_host is the TV's
     # LAN address: its PowerState off -> on edge is the wake signal, because
     # the active cable keeps the DP link trained while the TV sleeps and the
     # kernel logs nothing when it wakes. Keep in step with workstation_console_video.
     #
-    # Pinned at 7680x4320@30 (CTA VIC 196, 1188 MHz), owner's constraint of
-    # 2026-11-30 (Curiosity-Corp/catalog#194): keep the 8K
-    # resolution, drop the refresh. 8K60 (VIC 199, 2376 MHz) needs DSC through
-    # the DP-4 PCON onto FRL with both legs above 90 % of their ceiling, and i915
-    # refused it 21 times in one boot ("User-defined mode not supported"), each a
-    # dark screen. 8K30 needs no DSC or bigjoiner; it still uses FRL. If it does
-    # not hold for a whole day, the next step down is 3840x2160@60 (TMDS only).
+    # Pinned at 7680x4320@60 (CTA VIC 199, 2376 MHz, DSC). Do not pin 8K30 on
+    # DP-4: on 2026-11-30 the 8K30 pin (VIC 196, no DSC) never trained through
+    # this DP -> HDMI 2.1 converter; with the TV on, the sink dropped hotplug
+    # every ~10 s and the TV showed no picture (Curiosity-Corp/catalog#194). The
+    # kernel line 'User-defined mode not supported: "7680x4320": 60' is drm
+    # validating the video= boot argument on each connector probe, not a refused
+    # modeset. If 8K60 stops holding, the next step down is 3840x2160@60 (TMDS).
     display_guard:
       output: DP-4
       mode: 7680x4320
-      rate: 30
+      rate: 60
       lane_count: 4
       # The TV left 192.168.1.250 for .5, then .5 for .11 (seen 2026-11-04), on
       # DHCP lease changes: the guard finds it by MAC, then by the last address
