@@ -1096,7 +1096,12 @@ journal, `sink-not-locking` from `curiosity-display-guard check`): the pinned
 mode does not train on that cable, and only a different pin or cable fixes it.
 A sink that drops and returns while the TV says standby or off is the TV
 powering down, so neither the watch loop nor the udev hotplug run re-applies
-for it; the TV's wake edge forces the re-apply when it comes on.
+for it. A wake edge (the TV coming on, a sink return, resume) forces a retrain
+and re-apply only on evidence of no picture: the DP link lost or unreadable, a
+wrong mode, or the sink not locking. With the pinned mode up and the link
+locked it assesses and leaves the picture alone (a forced re-apply there blanked
+a healthy 8K60 picture right after the TV came on). `repair --reason
+manual-force` still re-applies unconditionally.
 The guard re-reads `/etc/curiosity/display-guard.conf` whenever it changes and
 from then on judges and repairs only against the new pin (an unreadable or
 invalid conf stops it rather than leave it acting on the old one), and the role
