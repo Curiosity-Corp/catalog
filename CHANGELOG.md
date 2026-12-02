@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- CI apt fetches fail fast and name the unreachable archive host (catalog#197). `apt-get update` in the aide-config-check job, the Debian quickstart and Debian 13 VM runs now runs with `APT::Update::Error-Mode=any` and a 30-second HTTP timeout, so a source that cannot be fetched fails the run instead of exiting 0. The catalog-tools package probe (platform-packages) and the aide job also stop an update that runs past five minutes, retry it with backoff, and name the archive host in the failure (`archive host: <host>`) rather than reporting a missing package. `tests/test_apt_fail_fast.py` runs the aide job against an apt stub.
+
 ### Added
 
 - Display chain evidence at every hotplug (catalog#196, `docs/configuration.md#display-setup`): a udev rule starts `curiosity-display-chain-hotplug.service` on each DRM hotplug event, so the DP link, DSC and PCON FRL state are read while a drop happens, not up to ten minutes later; every record carries `trigger` (`timer` or `hotplug`). The summary reads the DPCD revision and maximum link rate from the extended receiver caps at `0x2200` (the live VMM7100 PCON reports DPCD 1.2 and HBR2 at `0x000`, 1.4 and HBR3 at `0x2200`) and names the downstream port type. Read-only as before.

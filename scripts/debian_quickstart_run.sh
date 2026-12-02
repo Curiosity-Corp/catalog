@@ -77,7 +77,7 @@ step() {
 # Python stands in for Debian's python3. The guide clones v0.1.0; here the
 # job's own checkout is the code under test.
 apt_user=(-o "Dir::State::Lists=$WORK/prereq/lists" -o "Dir::Cache=$WORK/prereq/cache"
-          -o Debug::NoLocking=1)
+          -o Debug::NoLocking=1 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o APT::Update::Error-Mode=any)
 mkdir -p "$WORK/prereq/lists/partial" "$WORK/prereq/cache/archives/partial"
 step 1-apt-update apt-get "${apt_user[@]}" update
 step 1-apt-prereqs-simulate apt-get "${apt_user[@]}" install --simulate -y git gpg python3-venv python3-pip

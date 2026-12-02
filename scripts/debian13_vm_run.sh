@@ -91,7 +91,7 @@ trap cleanup EXIT
 # --- QEMU from Debian packages, without root --------------------------------
 QROOT="$WORK/qemu-root"
 apt_user=(-o "Dir::State::Lists=$WORK/apt/lists" -o "Dir::Cache=$WORK/apt/cache"
-          -o Debug::NoLocking=1 -o APT::Get::Assume-Yes=true)
+          -o Debug::NoLocking=1 -o APT::Get::Assume-Yes=true -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o APT::Update::Error-Mode=any)
 mkdir -p "$WORK/apt/lists/partial" "$WORK/apt/cache/archives/partial" "$QROOT"
 apt-get "${apt_user[@]}" update >"$OUT/0-qemu-apt.log" 2>&1 \
   || die "apt-get update for QEMU failed (0-qemu-apt.log)"
