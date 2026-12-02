@@ -101,6 +101,7 @@
           - curl
           - sudo
           - libnotify-bin
+          - socat
         state: present
 
     - name: Install the packages of the routed apps
@@ -145,6 +146,35 @@
         owner: root
         group: root
         mode: "0755"
+
+    # catalog#198: a tunnelled app reaches the X server only through its socket
+    # file, since abstract sockets stay in the host network namespace. When the
+    # file is gone and the X server still runs, the bridge binds the file again
+    # and forwards it to the abstract socket (see the script's docstring).
+    - name: Install the X socket bridge
+      ansible.builtin.copy:
+        src: curiosity-x11-socket-bridge
+        dest: /usr/local/sbin/curiosity-x11-socket-bridge
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Restart the X socket bridge
+
+    - name: Install the X socket bridge unit
+      ansible.builtin.template:
+        src: curiosity-x11-socket-bridge.service.j2
+        dest: /etc/systemd/system/curiosity-x11-socket-bridge.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart the X socket bridge
+
+    - name: Enable and start the X socket bridge
+      ansible.builtin.systemd:
+        name: curiosity-x11-socket-bridge.service
+        enabled: true
+        state: started
+        daemon_reload: true
 
     - name: Install the PIA tunnel configuration
       ansible.builtin.template:
@@ -373,6 +403,18 @@
         path: /etc/systemd/system/curiosity-pia-tunnel.service
       register: _pia_tunnel_unit
 
+    - name: Look for a previously installed X socket bridge
+      ansible.builtin.stat:
+        path: /etc/systemd/system/curiosity-x11-socket-bridge.service
+      register: _pia_tunnel_x11_bridge_unit
+
+    - name: Stop and disable the X socket bridge
+      ansible.builtin.systemd:
+        name: curiosity-x11-socket-bridge.service
+        state: stopped
+        enabled: false
+      when: _pia_tunnel_x11_bridge_unit.stat.exists
+
     - name: Restore the launch paths (diversions, entries, wrappers) of the routed apps
       ansible.builtin.command:
         argv: >-
@@ -413,6 +455,8 @@
           '/etc/systemd/system/curiosity-pia-tunnel-watchdog.timer',
           '/etc/systemd/system/curiosity-pia-tunnel-bind.service',
           '/etc/systemd/system/curiosity-pia-tunnel-bind.timer',
+          '/etc/systemd/system/curiosity-x11-socket-bridge.service',
+          '/usr/local/sbin/curiosity-x11-socket-bridge',
           '/etc/sudoers.d/curiosity-pia-tunnel',
           '/etc/curiosity/pia-tunnel/config.json',
           '/usr/share/curiosity/pia-tunnel/ca.rsa.4096.crt',

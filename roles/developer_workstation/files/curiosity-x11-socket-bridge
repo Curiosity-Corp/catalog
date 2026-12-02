@@ -1,0 +1,297 @@
+#!/usr/bin/python3
+# Managed by curiosity.workstation (tasks/pia-tunnel.yml).
+"""Give a running X server its socket file back after /tmp cleanup removed it.
+
+An X server listens twice: on the abstract socket @/tmp/.X11-unix/X<n> and on the
+socket file /tmp/.X11-unix/X<n>. Abstract sockets belong to a network namespace,
+socket files to the mount namespace. Host apps use either, but an app in the PIA
+namespace (curiosity-pia-run) reaches the screen only through the file. When the
+file is gone (catalog#198: a tmpfiles pass aged it out) the X server keeps
+running and nothing on the host notices, while every tunnelled app dies at start.
+Only an X server restart recreates the file, and that ends the desktop session.
+
+This supervisor closes that gap without touching the X server. For each display
+whose abstract socket listens while its socket file is missing (seen twice in a
+row, so it never races an X server that is starting), it runs
+
+    socat UNIX-LISTEN:/tmp/.X11-unix/X<n>,fork,mode=0600,unlink-close=0 \
+          ABSTRACT-CONNECT:/tmp/.X11-unix/X<n>
+
+as the user who owns the display's logind session. The bridge runs in the host
+network namespace, so it reaches the abstract socket; the file it binds is
+reachable from every network namespace. The X server sees the session user as
+the peer, so its access rules (SI:localuser, the MIT cookie) apply unchanged,
+and the file is that user's alone (0600), so no other account borrows the
+session user's identity through it.
+
+The bridge stops, and the supervisor goes back to watching, when:
+  * the X server goes away (its abstract socket stops listening): the file is
+    removed so the next X server binds its own;
+  * the file is replaced or removed (an X server that restarted bound its own
+    socket there): the file is left alone, it is not ours any more;
+  * socat exits: the file is removed when it is still ours.
+
+It never deletes a file it did not create (it compares inodes), never starts a
+bridge while any file exists at the path, and never signals the X server.
+"""
+
+from __future__ import annotations
+
+import os
+import pwd
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+# Overridable for the tests only; the unit sets none of these.
+X11_DIR = Path(os.environ.get("CURIOSITY_X11_SOCKET_DIR", "/tmp/.X11-unix"))
+PROC_NET_UNIX = Path(os.environ.get("CURIOSITY_X11_PROC_NET_UNIX", "/proc/net/unix"))
+POLL_SECONDS = float(os.environ.get("CURIOSITY_X11_POLL_SECONDS", "2"))
+SAFE_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
+
+# The abstract name is fixed by Xtrans, whatever directory the file lives in.
+ABSTRACT_RE = re.compile(r"^@/tmp/\.X11-unix/X([0-9]+)$")
+SO_ACCEPTCON = 0x00010000  # /proc/net/unix Flags: the socket is listening
+MISSING_TICKS_BEFORE_BRIDGE = 2
+BIND_WAIT_SECONDS = 5.0
+STOP_WAIT_SECONDS = 5.0
+
+
+def log(message: str) -> None:
+    print(message, file=sys.stderr, flush=True)
+
+
+def listening_abstract_displays(table: str) -> set[int]:
+    """Display numbers whose abstract X socket is listening, from /proc/net/unix text."""
+    displays: set[int] = set()
+    for line in table.splitlines()[1:]:
+        fields = line.split()
+        if len(fields) < 8:
+            continue
+        try:
+            flags = int(fields[3], 16)
+        except ValueError:
+            continue
+        match = ABSTRACT_RE.match(fields[7])
+        if match and flags & SO_ACCEPTCON:
+            displays.add(int(match.group(1)))
+    return displays
+
+
+def read_listeners() -> set[int]:
+    try:
+        return listening_abstract_displays(PROC_NET_UNIX.read_text())
+    except OSError as error:
+        raise SystemExit(f"cannot read {PROC_NET_UNIX}: {error}") from error
+
+
+def socket_path(display: int) -> Path:
+    return X11_DIR / f"X{display}"
+
+
+def path_inode(path: Path) -> int | None:
+    """The inode of whatever is at the path (any type), None when nothing is."""
+    try:
+        return path.lstat().st_ino
+    except FileNotFoundError:
+        return None
+
+
+def run_loginctl(args: list[str]) -> str:
+    loginctl = shutil.which("loginctl", path=SAFE_PATH)
+    if loginctl is None:
+        raise RuntimeError("loginctl is not installed")
+    result = subprocess.run(
+        [loginctl, *args], capture_output=True, text=True, timeout=10, check=False,
+        env={"PATH": SAFE_PATH, "LC_ALL": "C"},
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"loginctl {' '.join(args)} failed: {result.stderr.strip() or result.returncode}")
+    return result.stdout
+
+
+def parse_properties(text: str) -> dict[str, str]:
+    props: dict[str, str] = {}
+    for line in text.splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            props[key] = value
+    return props
+
+
+def display_owner(display: int) -> int | None:
+    """The uid of the logind user session on DISPLAY=:<display>; None when not exactly one user has it."""
+    # The first column of the legend-less table is the session id (loginctl prints
+    # the table even when asked for JSON, so the stable form is used).
+    session_ids = [line.split()[0] for line in run_loginctl(["list-sessions", "--no-legend"]).splitlines() if line.strip()]
+    owners: set[int] = set()
+    for session_id in session_ids:
+        props = parse_properties(run_loginctl([
+            "show-session", session_id,
+            "--property=Display", "--property=Type", "--property=Class", "--property=User",
+        ]))
+        if props.get("Display") == f":{display}" and props.get("Type") == "x11" and props.get("Class") == "user":
+            owners.add(int(props.get("User", "")))
+    return owners.pop() if len(owners) == 1 else None
+
+
+@dataclass
+class Bridge:
+    display: int
+    uid: int
+    process: subprocess.Popen[bytes]
+    inode: int | None = None
+
+    @property
+    def path(self) -> Path:
+        return socket_path(self.display)
+
+    def owns_path(self) -> bool:
+        return self.inode is not None and path_inode(self.path) == self.inode
+
+    def stop(self, reason: str) -> None:
+        """Stop socat and its connection children; remove the file only while it is still ours."""
+        if self.process.poll() is None:
+            try:
+                os.killpg(self.process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                self.process.wait(timeout=STOP_WAIT_SECONDS)
+            except subprocess.TimeoutExpired:
+                os.killpg(self.process.pid, signal.SIGKILL)
+                self.process.wait()
+        if self.owns_path():
+            self.path.unlink()
+            log(f"display :{self.display}: bridge stopped ({reason}); removed its socket file {self.path}")
+        else:
+            log(f"display :{self.display}: bridge stopped ({reason}); {self.path} is not the bridge's, left as it is")
+
+
+def start_bridge(display: int, uid: int) -> Bridge | None:
+    socat = shutil.which("socat", path=SAFE_PATH)
+    if socat is None:
+        log("socat is not installed; cannot bridge the X socket")
+        return None
+    account = pwd.getpwuid(uid)
+    path = socket_path(display)
+    # As root (the unit) socat runs as the session user; a supervisor that already
+    # is that user (a manual run) cannot and need not switch.
+    identity: dict[str, object] = {}
+    if os.geteuid() != uid:
+        identity = {
+            "user": uid,
+            "group": account.pw_gid,
+            "extra_groups": os.getgrouplist(account.pw_name, account.pw_gid),
+        }
+    process = subprocess.Popen(
+        [
+            socat,
+            f"UNIX-LISTEN:{path},fork,mode=0600,unlink-close=0",
+            f"ABSTRACT-CONNECT:/tmp/.X11-unix/X{display}",
+        ],
+        **identity,
+        umask=0o077,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,  # its own process group, so stop() reaches the fork children
+        env={"PATH": SAFE_PATH, "LC_ALL": "C"},
+    )
+    bridge = Bridge(display, uid, process)
+    deadline = time.monotonic() + BIND_WAIT_SECONDS
+    while time.monotonic() < deadline and process.poll() is None:
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            time.sleep(0.05)
+            continue
+        if stat.S_ISSOCK(info.st_mode) and info.st_uid == uid:
+            bridge.inode = info.st_ino
+            log(f"display :{display}: socket file was missing; bridging {path} to the X server's abstract socket as {account.pw_name}")
+            return bridge
+        break
+    bridge.stop("socat did not bind the socket file")
+    return None
+
+
+@dataclass
+class Supervisor:
+    bridges: dict[int, Bridge] = field(default_factory=dict)
+    missing_ticks: dict[int, int] = field(default_factory=dict)
+    reported: set[str] = field(default_factory=set)
+
+    def note_once(self, key: str, message: str) -> None:
+        if key not in self.reported:
+            self.reported.add(key)
+            log(message)
+
+    def tick(self) -> None:
+        listeners = read_listeners()
+        for display, bridge in list(self.bridges.items()):
+            if bridge.process.poll() is not None:
+                reason = f"socat exited with {bridge.process.returncode}"
+            elif display not in listeners:
+                reason = "the X server stopped listening"
+            elif not bridge.owns_path():
+                reason = "the socket file was replaced or removed, the X server owns the path again"
+            else:
+                continue
+            bridge.stop(reason)
+            del self.bridges[display]
+            self.missing_ticks.pop(display, None)
+
+        for display in sorted(listeners - set(self.bridges)):
+            if path_inode(socket_path(display)) is not None:
+                self.missing_ticks.pop(display, None)
+                self.reported.discard(f"owner:{display}")
+                continue
+            self.missing_ticks[display] = self.missing_ticks.get(display, 0) + 1
+            if self.missing_ticks[display] < MISSING_TICKS_BEFORE_BRIDGE:
+                continue
+            try:
+                uid = display_owner(display)
+            except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as error:
+                self.note_once(f"owner:{display}", f"display :{display}: socket file missing; cannot read its session owner: {error}")
+                continue
+            if uid is None:
+                self.note_once(
+                    f"owner:{display}",
+                    f"display :{display}: socket file missing, but no single logged-in user owns the display; not bridging",
+                )
+                continue
+            bridge = start_bridge(display, uid)
+            if bridge is not None:
+                self.bridges[display] = bridge
+                self.reported.discard(f"owner:{display}")
+
+        for display in set(self.missing_ticks) - listeners:
+            del self.missing_ticks[display]
+
+    def stop_all(self, reason: str) -> None:
+        for bridge in self.bridges.values():
+            bridge.stop(reason)
+        self.bridges.clear()
+
+
+def main() -> int:
+    supervisor = Supervisor()
+
+    def on_signal(signum: int, _frame: object) -> None:
+        supervisor.stop_all(f"supervisor stopping on {signal.Signals(signum).name}")
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, on_signal)
+    signal.signal(signal.SIGINT, on_signal)
+    log(f"watching {X11_DIR} for X servers whose socket file is missing")
+    while True:
+        supervisor.tick()
+        time.sleep(POLL_SECONDS)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

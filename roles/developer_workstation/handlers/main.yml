@@ -35,6 +35,15 @@
     - _pia_tunnel_login.stat.exists | default(false)
     - not (_pia_tunnel_started.changed | default(false))
 
+# Restarting the X socket bridge drops the display connections it carries (a
+# tunnelled app's window while the X socket file is missing), so only a change
+# to the bridge itself restarts it.
+- name: Restart the X socket bridge
+  ansible.builtin.systemd:
+    name: curiosity-x11-socket-bridge.service
+    state: restarted
+    daemon_reload: true
+
 - name: Refresh the local desktop entry cache
   ansible.builtin.command: update-desktop-database /usr/local/share/applications
   changed_when: true
