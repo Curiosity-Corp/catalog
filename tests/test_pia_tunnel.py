@@ -917,9 +917,13 @@ def root_stage(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.setattr(launcher.pwd, "getpwuid", lambda _uid: type("P", (), {
         "pw_dir": "/home/test", "pw_name": "test", "pw_shell": "/bin/sh"})())
     monkeypatch.setattr(launcher, "notify_user", lambda *a, **k: None)
+    x11 = tmp_path / "x11"
+    x11.mkdir()
+    os.mknod(x11 / "X0", 0o777 | stat.S_IFSOCK)  # the live display's socket file
+    monkeypatch.setattr(launcher, "X11_SOCKET_DIR", x11)
     executed: list[list[str]] = []
     monkeypatch.setattr(os, "execv", lambda path, argv: executed.append(list(argv)))
-    return type("Stage", (), {"run": run, "proc": proc, "executed": executed, "uid": uid, "config": config})()
+    return type("Stage", (), {"run": run, "proc": proc, "executed": executed, "uid": uid, "config": config, "x11": x11})()
 
 
 def _proc(stage, pid: int, exe: str, cmdline: bytes, ns_inode_file: Path) -> None:
@@ -980,6 +984,32 @@ def test_root_stage_starts_the_app_inside_the_namespace(root_stage) -> None:
     argv = root_stage.executed[0]
     assert argv[1:4] == ["netns", "exec", "pia"] and argv[-2:] == ["/opt/brave.com/brave/brave-browser", "--new-window"]
     assert "DISPLAY=:0" in argv and any(a.startswith("--reuid=") for a in argv)
+
+
+def test_root_stage_refuses_when_the_display_socket_is_gone(root_stage) -> None:
+    # catalog#198: a /tmp cleanup deleted /tmp/.X11-unix/X0. Host apps still reach X
+    # through its abstract socket, but that does not cross into the namespace, so the
+    # app died silently. The launcher now says so instead of starting it.
+    (root_stage.run / "pia").write_text("")
+    (root_stage.x11 / "X0").unlink()
+    with pytest.raises(launcher.LaunchError) as raised:
+        launcher.run_root("brave-browser", ["DISPLAY=:0"], [])
+    assert raised.value.code == launcher.EXIT_NO_DISPLAY
+    assert str(root_stage.x11 / "X0") in str(raised.value) and "brave-browser was not started" in str(raised.value)
+    assert root_stage.executed == []
+
+
+def test_root_stage_display_check_needs_a_socket_and_skips_remote_displays(root_stage) -> None:
+    (root_stage.run / "pia").write_text("")
+    (root_stage.x11 / "X0").unlink()
+    (root_stage.x11 / "X0").write_text("")  # a plain file is not a display
+    with pytest.raises(launcher.LaunchError):
+        launcher.run_root("brave-browser", ["DISPLAY=:0.0"], [])
+    assert launcher.missing_display_socket({"DISPLAY": "unix:0"}) == root_stage.x11 / "X0"
+    for env in ({}, {"DISPLAY": "otherhost:0"}, {"DISPLAY": ""}):
+        assert launcher.missing_display_socket(env) is None
+    launcher.run_root("brave-browser", ["DISPLAY=remote:0"], [])
+    assert len(root_stage.executed) == 1
 
 
 def test_exec_arguments_are_parsed_strictly() -> None:

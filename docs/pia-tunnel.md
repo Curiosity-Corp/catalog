@@ -48,7 +48,11 @@ Applied by `tasks/pia-tunnel.yml` on any desktop host whose hardware profile set
   command.
 * Refusals (the app does not start): exit 71 when the namespace does not exist,
   72 when the app is already running outside the tunnel (a second launch would
-  silently attach to that instance; quit it completely first). A menu launch has
+  silently attach to that instance; quit it completely first), 73 when DISPLAY
+  is a local X display whose socket file (`/tmp/.X11-unix/X0`) is missing. The X
+  server's abstract socket does not cross network namespaces, so without the
+  file the app cannot reach the screen and would die at once with "Missing X
+  server or $DISPLAY" (catalog#198). A menu launch has
   no terminal, so the launcher also says it where the person looks, as a desktop
   notification (`notify-send` as the user, on their session bus) and as a journal
   line (`journalctl -t curiosity-pia-run`):
@@ -56,6 +60,8 @@ Applied by `tasks/pia-tunnel.yml` on any desktop host whose hardware profile set
     open it again to use PIA."
   * 71: "The PIA tunnel is down, so Brave was not started. It would run without
     the VPN otherwise."
+  * 73: "Brave cannot reach the screen from the VPN: the display socket is
+    missing. Restart the computer to restore it."
   * Namespace present but no tunnel interface in it (the tunnel is being rebuilt):
     the app starts and has no network, the notification says "The PIA tunnel is
     down; Brave stays offline until it reconnects."

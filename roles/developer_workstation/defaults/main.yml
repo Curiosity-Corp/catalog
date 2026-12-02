@@ -1374,28 +1374,32 @@ workstation_tmp_hygiene_user_quota_percent: 80
 # pass with this shorter age. Empty disables the second pass (warn only).
 workstation_tmp_hygiene_pressure_age: 1d
 workstation_tmp_hygiene_pressure_interval: 1h
-# Paths excluded from age-based cleanup, as tmpfiles.d x/X lines (X also
-# excludes the contents of a directory). The pressure pass additionally merges
-# every x/X rule under /tmp shipped by installed packages at run time.
+# Paths excluded from age-based cleanup, as tmpfiles.d `x` lines. Use lowercase
+# `x`: it excludes the path and everything under it. Capital `X` excludes only
+# the directory itself, so its contents still age out (tmpfiles.d(5)); with `X`
+# the live X server socket /tmp/.X11-unix/X0 was deleted on dm45s2 and every
+# app in the PIA namespace lost the display (catalog#198). The pressure pass
+# additionally merges every x/X rule under /tmp shipped by installed packages
+# at run time.
 workstation_tmp_hygiene_exclusions:
-  - X /tmp/.X11-unix
-  - X /tmp/.ICE-unix
-  - X /tmp/.XIM-unix
-  - X /tmp/.font-unix
-  - X /tmp/.X[0-9]*-lock
-  - X /tmp/systemd-private-%b-*
-  - X /tmp/tmux-*
-  - X /tmp/ssh-*
-  - X /tmp/snap-private-tmp
-  - X /tmp/.org.chromium.*
-  - X /tmp/org.chromium.*
-  - X /tmp/.com.google.Chrome.*
-  - X /tmp/com.google.Chrome.*
-  - X /tmp/.mount_*
-  - X /tmp/tsx-*
-  - X /tmp/claude-*
+  - x /tmp/.X11-unix
+  - x /tmp/.ICE-unix
+  - x /tmp/.XIM-unix
+  - x /tmp/.font-unix
+  - x /tmp/.X[0-9]*-lock
+  - x /tmp/systemd-private-%b-*
+  - x /tmp/tmux-*
+  - x /tmp/ssh-*
+  - x /tmp/snap-private-tmp
+  - x /tmp/.org.chromium.*
+  - x /tmp/org.chromium.*
+  - x /tmp/.com.google.Chrome.*
+  - x /tmp/com.google.Chrome.*
+  - x /tmp/.mount_*
+  - x /tmp/tsx-*
+  - x /tmp/claude-*
   # ziti-edge-tunnel IPC and event sockets live here for the process lifetime.
-  - X /tmp/.ziti
+  - x /tmp/.ziti
 # Host-specific additions without replacing the list above.
 workstation_tmp_hygiene_extra_exclusions: []
 # Short-age pass for known leaky application temp folders directly under /tmp.

@@ -230,8 +230,8 @@ Check it with `systemctl list-timers curiosity-tmp-short-age.timer` and
 | `workstation_tmp_hygiene_user_quota_percent` | `80` | The per-user quota as a percentage of the tmpfs (systemd's default `tmpLimit`, 1-100) |
 | `workstation_tmp_hygiene_pressure_age` | `1d` | Age for the second pass; empty means warn only |
 | `workstation_tmp_hygiene_pressure_interval` | `1h` | Time between pressure checks |
-| `workstation_tmp_hygiene_exclusions` | X11, ICE, XIM, font sockets, `systemd-private-%b-*`, `tmux-*`, `ssh-*`, `snap-private-tmp`, Chromium singletons, AppImage mounts, `tsx-*`, `claude-*`, OpenZiti tunneler IPC sockets (`.ziti`) | tmpfiles `x`/`X` lines excluded from aging |
-| `workstation_tmp_hygiene_extra_exclusions` | `[]` | Host-specific additions, for example `X /tmp/my-long-lived-dir` |
+| `workstation_tmp_hygiene_exclusions` | X11, ICE, XIM, font sockets, `systemd-private-%b-*`, `tmux-*`, `ssh-*`, `snap-private-tmp`, Chromium singletons, AppImage mounts, `tsx-*`, `claude-*`, OpenZiti tunneler IPC sockets (`.ziti`) | tmpfiles `x` lines excluded from aging, with their contents |
+| `workstation_tmp_hygiene_extra_exclusions` | `[]` | Host-specific additions, for example `x /tmp/my-long-lived-dir` |
 | `workstation_tmp_hygiene_short_age_paths` | `[/tmp/scoped_dir*]` | Leaky application folders whose contents the hourly short-age pass ages out; empty turns the pass off |
 | `workstation_tmp_hygiene_short_age` | `6h` | Age for the short-age pass (systemd span: `m`, `h`, `d`, `w`) |
 | `workstation_tmp_hygiene_short_age_interval` | `1h` | Time between short-age passes |
@@ -254,7 +254,10 @@ Check it with `systemctl list-timers curiosity-tmp-short-age.timer` and
   AppImage, tsx IPC pipes and Claude Code session directories. tmpfiles.d has
   no way to filter by file type (it cannot say "keep sockets and FIFOs"), so
   protection is by path only; add anything else your tools keep in `/tmp` with
-  `workstation_tmp_hygiene_extra_exclusions`, for example `X /tmp/my-tool-*`.
+  `workstation_tmp_hygiene_extra_exclusions`, for example `x /tmp/my-tool-*`.
+  Use lowercase `x`: capital `X` excludes only the directory itself and lets
+  its contents age out (tmpfiles.d(5)). That is how the live X server socket
+  `/tmp/.X11-unix/X0` was deleted on dm45s2 (catalog#198).
 - Disk-backed `/tmp` still gets the daily age-based cleanup; the pressure timer
   does nothing there because `/tmp` is not a mount point.
 - Ansible itself is a `/tmp` user. Every module unpacks its payload with

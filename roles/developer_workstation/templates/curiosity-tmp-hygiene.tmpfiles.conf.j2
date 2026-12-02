@@ -8,7 +8,8 @@
 # Type Path Mode User Group Age
 q /tmp 1777 root root {{ workstation_tmp_hygiene_max_age }}
 
-# Never age out these live-session paths (X excludes the path and its content).
+# Never age out these live-session paths (x excludes the path and its content;
+# capital X would protect only the directory itself, not what is in it).
 {% for rule in workstation_tmp_hygiene_exclusions + workstation_tmp_hygiene_extra_exclusions %}
 {{ rule }}
 {% endfor %}
