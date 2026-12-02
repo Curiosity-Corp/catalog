@@ -63,8 +63,14 @@ STALL = 150
 # 175187, catalog#177). The job's 45-minute timeout is the backstop for all
 # runs together.
 PLAY_BUDGET = 480
-# The Claude Code binary is the largest download.
-CLAUDE_PLAY_BUDGET = 900
+# The Claude Code binary is the largest download, and downloads.claude.ai is
+# sometimes slow while every other vendor is fast: on 2026-12-02 it delivered
+# 277 MB in 900 s (about 0.3 MB/s, job 3525570) and the old 900 s ceiling
+# failed a transfer that was still moving, which dropped an update Renovate
+# had armed (catalog!311). STALL still fails a stopped download after 150 s;
+# this ceiling only ends a trickle, and leaves room in the 45-minute job for
+# the other runs (under 2 minutes together).
+CLAUDE_PLAY_BUDGET = 1800
 
 
 def _cached(directory: Path, prefix: str) -> Path:
