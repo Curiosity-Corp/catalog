@@ -204,7 +204,7 @@ quickstarts:
 # this throwaway container; the non-root runner cannot apt-get the package.
 # Merge requests only: main does not change the example without one.
 cloud-init-schema:
-  image: public.ecr.aws/docker/library/python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
+  image: public.ecr.aws/docker/library/python:3.15@sha256:9a432b7f5e2d651c668113227e93fac71728470ccc792061e903c2f074741028
   stage: test
   variables:
     CLOUD_INIT_VERSION: "26.2"
@@ -225,7 +225,7 @@ cloud-init-schema:
 # The full python image ships curl; the slim one does not, and the shared
 # runner is non-root, so it cannot apt-get it.
 resume-standin:
-  image: public.ecr.aws/docker/library/python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
+  image: public.ecr.aws/docker/library/python:3.15@sha256:9a432b7f5e2d651c668113227e93fac71728470ccc792061e903c2f074741028
   stage: test
   rules:
     - *t1_skip
@@ -260,7 +260,7 @@ verified-downloads:
   rules:
     - *t1_skip
     - when: on_success
-  image: public.ecr.aws/docker/library/python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
+  image: public.ecr.aws/docker/library/python:3.15@sha256:9a432b7f5e2d651c668113227e93fac71728470ccc792061e903c2f074741028
   timeout: 15m
   script:
     - >-
@@ -275,7 +275,7 @@ verified-downloads-vendors:
   rules:
     - *t1_skip
     - when: on_success
-  image: public.ecr.aws/docker/library/python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
+  image: public.ecr.aws/docker/library/python:3.15@sha256:9a432b7f5e2d651c668113227e93fac71728470ccc792061e903c2f074741028
   timeout: 45m
   script:
     - python -m pytest -v --durations=0 tests/test_verified_download_vendors.py
@@ -293,7 +293,7 @@ workspace-helper:
   rules:
     - *t1_skip
     - when: on_success
-  image: public.ecr.aws/docker/library/python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
+  image: public.ecr.aws/docker/library/python:3.15@sha256:9a432b7f5e2d651c668113227e93fac71728470ccc792061e903c2f074741028
   script:
     - python -m pytest -q tests/test_workspace_credential_helper.py
 
@@ -493,7 +493,7 @@ policy:
 # must stay monitored. Ubuntu 26.04 is the fleet's workstation release.
 aide-config-check:
   stage: test
-  image: public.ecr.aws/docker/library/ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
+  image: public.ecr.aws/docker/library/ubuntu:26.04@sha256:2431ef40ba297198424288808116592542a461063c4abe97e2bbe048582b8d49
   timeout: 15m
   rules:
     - *t1_skip
@@ -664,7 +664,7 @@ platform-evidence:
 # full python image has git; building needs no collections.
 collection:
   extends: .python_tools
-  image: public.ecr.aws/docker/library/python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
+  image: public.ecr.aws/docker/library/python:3.15@sha256:9a432b7f5e2d651c668113227e93fac71728470ccc792061e903c2f074741028
   stage: package
   rules:
     - *t1_skip
@@ -994,7 +994,7 @@ secret_hygiene:
 # The binary is the pinned release, checked against its SHA-256 before use.
 gitleaks:
   stage: security
-  image: public.ecr.aws/docker/library/python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
+  image: public.ecr.aws/docker/library/python:3.15@sha256:9a432b7f5e2d651c668113227e93fac71728470ccc792061e903c2f074741028
   rules:
     - *t1_skip
     - when: on_success
@@ -1065,7 +1065,7 @@ gitleaks:
 # full result.
 dependency-scan:
   stage: security
-  image: public.ecr.aws/docker/library/python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
+  image: public.ecr.aws/docker/library/python:3.15@sha256:9a432b7f5e2d651c668113227e93fac71728470ccc792061e903c2f074741028
   rules:
     - *t1_skip
     - when: on_success
