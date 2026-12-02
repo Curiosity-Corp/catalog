@@ -551,6 +551,42 @@ research-profile:
       - .research-profile/sample.png
     expire_in: 30 days
 
+# Issue #134: the research profile on Ubuntu 24.04, the other supported LTS
+# (docs/compatibility.md). The stock image has no Python, and the runner is
+# non-root, so this job installs the distribution's python3 and venv with apt
+# and runs the hash-locked CI tooling in a venv, as .python_tools does. The
+# validation runs with that venv's python3, which is 24.04's own 3.12. Manual
+# on merge requests so it stays off the cheap lane; the job log and the report
+# are the evidence in docs/evidence/python-research-ubuntu-2404-sample-install.md.
+research-profile-ubuntu2404:
+  stage: test
+  image: public.ecr.aws/docker/library/ubuntu:24.04
+  timeout: 45m
+  rules:
+    - *t1_skip
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: manual
+      allow_failure: true
+    - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/
+  before_script:
+    - export DEBIAN_FRONTEND=noninteractive
+    - apt-get update
+    - apt-get install -y --no-install-recommends python3 python3-venv
+    - python3 -m venv .ci-venv
+    - export PATH="$CI_PROJECT_DIR/.ci-venv/bin:$PATH"
+    - python -m pip install --require-hashes -r ci/requirements.txt
+  script:
+    - python --version
+    - python -m pip --version
+    - python scripts/validate_python_research.py --work .research-profile-ubuntu2404 --report research-profile-ubuntu2404-report.md
+  artifacts:
+    when: always
+    name: "research-profile-ubuntu2404-${CI_COMMIT_SHORT_SHA}"
+    paths:
+      - research-profile-ubuntu2404-report.md
+      - .research-profile-ubuntu2404/sample.png
+    expire_in: 30 days
+
 # catalog#160: the Rust tool crate (tools/README.md, docs/decisions/0005-rust-tool-crate.md).
 # Lints and tests the crate, then fails when docs/reference.md is out of date
 # with the role defaults, tasks or docs/reference-annotations.yml. Whatever the
