@@ -48,6 +48,7 @@ import os
 import pwd
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import syslog
@@ -66,6 +67,7 @@ SHIM_DIR = Path(os.environ.get("CURIOSITY_PIA_SHIM_DIR", "/usr/local/bin"))
 SAFE_PATH = os.environ.get("CURIOSITY_PIA_SAFE_PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
 STATE_DIR = Path(os.environ.get("CURIOSITY_PIA_STATE_DIR", "/run/curiosity-pia-tunnel"))
 RUNTIME_ROOT = Path(os.environ.get("CURIOSITY_PIA_RUNTIME_ROOT", "/run/user"))
+X11_SOCKET_DIR = Path(os.environ.get("CURIOSITY_PIA_X11_SOCKET_DIR", "/tmp/.X11-unix"))
 
 MARKER_KEY = "X-Curiosity-Pia-Tunnel-App"
 MARKER_COMMENT = "# Managed by curiosity.workstation (tasks/pia-tunnel.yml). Do not edit."
@@ -78,6 +80,7 @@ SCOPE_VALUE_RE = re.compile(r"^(?:infinity|[0-9]+(?:\.[0-9]+)?[KMGT]?|[0-9]{1,3}
 EXIT_USAGE = 2
 EXIT_NO_NAMESPACE = 71
 EXIT_STRAY = 72
+EXIT_NO_DISPLAY = 73
 
 # Names (exact or by prefix) of the session variables an app needs from the
 # user's desktop. Everything else is dropped; LD_* and friends never pass.
@@ -92,6 +95,8 @@ ENV_PREFIXES = ("LC_", "XDG_", "GTK_", "GDK_", "QT_", "XCURSOR_", "BRAVE_", "CHR
 ENV_VALUE_LIMIT = 8192
 HELPER_PROCESS_RE = re.compile(rb"(?:^|[\0 ])--type=")
 APP_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+# A display on this machine (":0", ":1.0", "unix:0"); "host:0" goes over TCP.
+LOCAL_DISPLAY_RE = re.compile(r"^(?:unix)?:([0-9]+)(?:\.[0-9]+)?$")
 
 
 def str_list(value: object) -> list[str]:
@@ -346,6 +351,28 @@ def tunnel_interface_present(ns: str, interface: str) -> bool | None:
     return result.returncode == 0
 
 
+def missing_display_socket(env: Mapping[str, str]) -> Path | None:
+    """The X socket file a local DISPLAY needs inside the namespace, when it is missing.
+
+    The X server listens on an abstract socket and on a socket file. Abstract
+    sockets belong to a network namespace, so inside the PIA namespace the app
+    reaches the display only through the file. When the file is gone (catalog#198:
+    a /tmp cleanup aged it out), host apps keep working and the tunnelled app dies
+    at once with "Missing X server or $DISPLAY", so say so before starting it.
+    None when there is no local X display to check.
+    """
+    match = LOCAL_DISPLAY_RE.match(env.get("DISPLAY", ""))
+    if match is None:
+        return None
+    path = X11_SOCKET_DIR / f"X{match.group(1)}"
+    try:
+        if stat.S_ISSOCK(path.stat().st_mode):
+            return None
+    except OSError:
+        pass
+    return path
+
+
 def refuse(uid: int, gid: int, env: Mapping[str, str], notice: str, detail: str, code: int) -> LaunchError:
     """Tell the person (desktop notice) and the journal, then return the error to raise."""
     notify_user(uid, gid, env, notice)
@@ -434,6 +461,18 @@ def run_root(app: str, env_pairs: Sequence[str], args: Sequence[str]) -> int:
                 "Quit it completely and start it again so it runs through the VPN.",
                 EXIT_STRAY,
             )
+
+    socket_path = missing_display_socket(passed)
+    if socket_path is not None:
+        raise refuse(
+            uid, gid, passed,
+            f"{label} cannot reach the screen from the VPN: the display socket is missing. "
+            "Restart the computer to restore it.",
+            f"{socket_path} is missing, so {app} cannot reach DISPLAY={passed.get('DISPLAY')} from the PIA namespace "
+            f"(abstract X sockets do not cross network namespaces); {app} was not started. "
+            "Restarting the X server recreates the socket.",
+            EXIT_NO_DISPLAY,
+        )
 
     interface = config.get("interface")
     if isinstance(interface, str) and tunnel_interface_present(ns, interface) is False:

@@ -1193,6 +1193,7 @@ connector status, so it cannot loop; it exits with the X server.
 | --- | --- | --- |
 | `workstation_minimal_desktop_tint2_layout` | `bottom` | tint2 layout deployed to each user's `~/.config/tint2/tint2rc`. |
 | `workstation_dev_users[].tint2_layout` | unset | Per-user override of the variable above. |
+| `workstation_minimal_desktop_tint2_launcher_apps` | entries of the PIA-routed apps | Desktop entries added to the panel as one-click launcher icons; the bottom layout gains a launcher section for them. `[]` for a bare panel. |
 
 ```yaml
 workstation_minimal_desktop_tint2_layout: bottom

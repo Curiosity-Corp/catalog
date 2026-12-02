@@ -41,14 +41,19 @@ Applied by `tasks/pia-tunnel.yml` on any desktop host whose hardware profile set
   The user stage runs the app in a memory-capped `systemd-run --user --scope`
   (where the app definition has one) and calls `sudo -n curiosity-pia-run --exec`.
   The sudoers rule (`/etc/sudoers.d/curiosity-pia-tunnel`) allows only that
-  subcommand. The root stage re-validates the environment against an allow-list
+  subcommand of the launcher (plus the tunnel status and the service stop/start
+  switch, see Operate and verify). The root stage re-validates the environment against an allow-list
   (display, session bus, locale, XDG, GTK, Qt; never `LD_*`), enters the namespace,
   drops to the calling user with `setpriv` and starts the command that the
   root-owned `config.json` names for that app. The caller cannot choose the
   command.
 * Refusals (the app does not start): exit 71 when the namespace does not exist,
   72 when the app is already running outside the tunnel (a second launch would
-  silently attach to that instance; quit it completely first). A menu launch has
+  silently attach to that instance; quit it completely first), 73 when DISPLAY
+  is a local X display whose socket file (`/tmp/.X11-unix/X0`) is missing. The X
+  server's abstract socket does not cross network namespaces, so without the
+  file the app cannot reach the screen and would die at once with "Missing X
+  server or $DISPLAY" (catalog#198). A menu launch has
   no terminal, so the launcher also says it where the person looks, as a desktop
   notification (`notify-send` as the user, on their session bus) and as a journal
   line (`journalctl -t curiosity-pia-run`):
@@ -56,6 +61,8 @@ Applied by `tasks/pia-tunnel.yml` on any desktop host whose hardware profile set
     open it again to use PIA."
   * 71: "The PIA tunnel is down, so Brave was not started. It would run without
     the VPN otherwise."
+  * 73: "Brave cannot reach the screen from the VPN: the display socket is
+    missing. Restart the computer to restore it."
   * Namespace present but no tunnel interface in it (the tunnel is being rebuilt):
     the app starts and has no network, the notification says "The PIA tunnel is
     down; Brave stays offline until it reconnects."
@@ -75,6 +82,10 @@ Applied by `tasks/pia-tunnel.yml` on any desktop host whose hardware profile set
     `Exec=` rewritten (marker `X-Curiosity-Pia-Tunnel-App`); a user entry in
     `~/.local/share/applications` that shadows the system one is replaced (the
     original is kept as `*.pre-pia-tunnel`).
+  * Each routed app gets a one-click icon on the tint2 panel (the bottom layout
+    gains a launcher section for it; `workstation_minimal_desktop_tint2_launcher_apps`)
+    and an entry in the Openbox Applications and Quick Launch menus, all starting
+    it through the launcher.
   * `legacy_wrappers` (home-relative paths such as `.local/bin/brave-capped`) that
     exist are replaced by a shim into the launcher, the original kept as
     `*.pre-pia-tunnel`. A wrapper the user does not have is not created.
@@ -167,7 +178,7 @@ listen port. `qbittorrent` has one, so `workstation_pia_tunnel_port_forward` is 
 | `workstation_pia_tunnel_max_handshake_age` | 240 | Seconds without a handshake before the tunnel counts as dead. |
 | `workstation_pia_tunnel_session_max_hours` | 0 | Rebuild at this age (0 = never). |
 | `workstation_pia_tunnel_watchdog_interval` | `1min` | Watchdog period. |
-| `workstation_pia_tunnel_users` | `workstation_dev_users` names | Users the sudoers rule covers. |
+| `workstation_pia_tunnel_users` | `workstation_dev_users` names | Users the sudoers rule covers: the launcher's `--exec` stage, `curiosity-pia-tunnel status`, and stop/start of the tunnel service. |
 
 The feature is mutually exclusive with `pia_vpn` (the PIA desktop app split
 tunnel, see `docs/pia-vpn-and-wifi.md`); the role asserts that.
@@ -226,9 +237,13 @@ curl -s https://www.privateinternetaccess.com/api/client/v2/ip   # the normal IP
 journalctl -u curiosity-pia-tunnel -u curiosity-pia-tunnel-watchdog
 ```
 
-Fail-closed check: `sudo systemctl stop curiosity-pia-tunnel` leaves the
+Fail-closed check: `sudo -n systemctl stop curiosity-pia-tunnel.service` leaves the
 namespace in place with no interface; the app loses its network, not its jail.
-`systemctl start curiosity-pia-tunnel` brings it back.
+`sudo -n systemctl start curiosity-pia-tunnel.service` brings it back, and the
+watchdog does so by itself within its interval. The users in
+`workstation_pia_tunnel_users` may run exactly these two commands and
+`sudo -n curiosity-pia-tunnel status` without a password (the sudoers rule names
+the full arguments, so `down --destroy` and other units stay root-only).
 
 ## Known limits
 

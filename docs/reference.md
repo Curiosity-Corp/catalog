@@ -313,7 +313,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 
 ### Role `developer_workstation`
 
-577 variables, from `roles/developer_workstation/defaults/main.yml`.
+578 variables, from `roles/developer_workstation/defaults/main.yml`.
 
 | Variable | Type | Default | Valid values | Status | Safety impact | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -611,7 +611,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_tmp_hygiene_user_quota_percent` | int | `80` |  | supported |  | The per-user /tmp quota as a percentage of the tmpfs (1-100). Keep it equal to the user records' tmpLimit; systemd's default is 80. |
 | `workstation_tmp_hygiene_pressure_age` | string | `"1d"` |  | supported |  | When the standard pass leaves /tmp at or above the threshold, run one more pass with this shorter age. Empty disables the second pass (warn only). |
 | `workstation_tmp_hygiene_pressure_interval` | string | `"1h"` |  | supported |  | (undocumented) |
-| `workstation_tmp_hygiene_exclusions` | list | list, 17 items |  | supported |  | Paths excluded from age-based cleanup, as tmpfiles.d x/X lines (X also excludes the contents of a directory). The pressure pass additionally merges every x/X rule under /tmp shipped by installed packages at run time. |
+| `workstation_tmp_hygiene_exclusions` | list | list, 17 items |  | supported |  | Paths excluded from age-based cleanup, as tmpfiles.d `x` lines. Use lowercase `x`: it excludes the path and everything under it. (...) |
 | `workstation_tmp_hygiene_extra_exclusions` | list | `[]` |  | supported |  | Host-specific additions without replacing the list above. |
 | `workstation_tmp_hygiene_short_age_paths` | list | `["/tmp/scoped_dir*"]` |  | supported |  | Short-age pass for known leaky application temp folders directly under /tmp. (...) |
 | `workstation_tmp_hygiene_short_age` | string | `"6h"` |  | supported |  | (undocumented) |
@@ -661,6 +661,7 @@ Variables marked experimental, internal or private-hook. Do not depend on intern
 | `workstation_minimal_desktop_display_layout` | list | `[]` |  | supported | boot | Declared multi-output layout (needs workstation_minimal_desktop_display_setup_enabled). Each item: {output, mode: WxH or auto (default auto), rate (optional, the nearest listed rate is used), pos: "XxY" (optional; quote it, YAML reads a bare 0x2160 as hex), primary: true\|false}. (...) |
 | `workstation_minimal_desktop_touch_outputs` | list | `[]` |  | supported |  | Touch panels mapped to an output by exact xinput device name (never by id): [{device: "PIXCIR Inc. PIXC65 Touch", output: HDMI-2}]. Only pointers with absolute axes are mapped; the watcher re-maps a panel plugged in later. |
 | `workstation_minimal_desktop_tint2_layout` | string | `"bottom"` |  | supported |  | tint2 panel layout deployed to ~/.config/tint2/tint2rc for each workstation_dev_users entry: `bottom` (dark 32px bottom bar with taskbar, tray and clock) or `top` (36px top bar with launcher, multi-desktop taskbar, tray, PulseAudio volume and clock). (...) |
+| `workstation_minimal_desktop_tint2_launcher_apps` | string (template) | template expression |  | supported |  | Desktop entries (absolute paths) added to the tint2 panel as one-click launcher icons, after a layout's own launcher items; the bottom layout gains a launcher section at its left end for them. (...) |
 | `workstation_minimal_desktop_xdg_autostart_hidden` | list | list, 6 items |  | supported |  | XDG autostart ids (basename of /etc/xdg/autostart/&lt;id&gt;.desktop) that each workstation_dev_users entry hides with a managed ~/.config/autostart/&lt;id&gt;.desktop (Hidden=true). (...) |
 | `workstation_focuspass_screenlock_enabled` | bool | `false` |  | supported |  | Optional FocusPass-branded XScreenSaver package. The package keeps the role's local PAM contract; it does not connect to a network identity provider. Supply the artifact URL and its trusted SHA-256 in host/group variables when opting in. Kiosk profiles never use this integration. |
 | `workstation_focuspass_screenlock_install_url` | string | `""` |  | private-hook | supply-chain | (undocumented) |

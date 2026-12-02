@@ -33,25 +33,52 @@
     owner: "{{ dw_user.name }}"
     group: "{{ dw_user.name }}"
     mode: "0644"
-  when: workstation_minimal_desktop_display_scale | float <= 1
+  when:
+    - workstation_minimal_desktop_display_scale | float <= 1
+    - workstation_minimal_desktop_tint2_launcher_apps | length == 0
+
+# workstation_minimal_desktop_tint2_launcher_apps (by default the desktop entries
+# of the PIA-routed apps) become one-click launcher icons. A layout with a
+# launcher gets them after its own items; a layout without one (bottom) gets a
+# launcher section at the far left, sized for its panel (32px panel, 24px icons).
+- name: Read the selected tint2 panel layout and add the extra launcher icons
+  ansible.builtin.set_fact:
+    _minimal_desktop_tint2_source: |-
+      {%- set layout = lookup('ansible.builtin.file', 'minimal-desktop/tint2/' ~ _minimal_desktop_tint2_layout ~ '.tint2rc') -%}
+      {%- set items = workstation_minimal_desktop_tint2_launcher_apps | map('regex_replace', '^', 'launcher_item_app = ') | join('\n') -%}
+      {%- if workstation_minimal_desktop_tint2_launcher_apps | length == 0 -%}
+      {{ layout }}
+      {%- elif layout is search('(?m)^launcher_item_app = ') -%}
+      {{ layout | regex_replace('(?m)^(launcher_item_app = .*)$(?![\s\S]*^launcher_item_app = )', '\\1\n' ~ items) }}
+      {%- else -%}
+      {{ layout | regex_replace('(?m)^panel_items = ', 'panel_items = L') }}
+
+      #-------------------------------------
+      # Launcher (workstation_minimal_desktop_tint2_launcher_apps)
+      launcher_padding = 2 0 2
+      launcher_background_id = 0
+      launcher_icon_size = 24
+      launcher_tooltip = 1
+      {{ items }}
+      {%- endif -%}
+  when: (workstation_minimal_desktop_display_scale | float > 1) or (workstation_minimal_desktop_tint2_launcher_apps | length > 0)
 
 # At a display scale above 1 the layout's panel height and launcher icon size
 # are multiplied by the scale and rounded to the nearest whole pixel (halves
 # away from zero): the top layout's 36 and 25 become 72 and 50 at 2x, 81 and 56
 # at 2.25x. tasks/minimal-desktop-display-scale.yml validates the scale.
 # Rendering the content keeps the task idempotent.
-- name: Read the selected tint2 panel layout and scale its sizes
+- name: Scale the tint2 panel sizes for the display
   ansible.builtin.set_fact:
-    _minimal_desktop_tint2_source: "{{ lookup('ansible.builtin.file', 'minimal-desktop/tint2/' ~ _minimal_desktop_tint2_layout ~ '.tint2rc') }}"
     _minimal_desktop_tint2_panel_height: >-
-      {{ ((lookup('ansible.builtin.file', 'minimal-desktop/tint2/' ~ _minimal_desktop_tint2_layout ~ '.tint2rc')
+      {{ ((_minimal_desktop_tint2_source
       | regex_findall('(?m)^panel_size = 100% ([0-9]+)$') | first | int)
       * (workstation_minimal_desktop_display_scale | float)) | round | int }}
     _minimal_desktop_tint2_launcher_size: >-
-      {{ ((lookup('ansible.builtin.file', 'minimal-desktop/tint2/' ~ _minimal_desktop_tint2_layout ~ '.tint2rc')
+      {{ ((_minimal_desktop_tint2_source
       | regex_findall('(?m)^launcher_icon_size = ([0-9]+)$') | first | default(0) | int)
       * (workstation_minimal_desktop_display_scale | float)) | round | int }}
-  when: workstation_minimal_desktop_display_scale | float > 1
+  when: (workstation_minimal_desktop_display_scale | float > 1) or (workstation_minimal_desktop_tint2_launcher_apps | length > 0)
 
 - name: Deploy the selected tint2 panel layout scaled for the display
   ansible.builtin.copy:
@@ -59,10 +86,10 @@
     owner: "{{ dw_user.name }}"
     group: "{{ dw_user.name }}"
     mode: "0644"
-    # The layout has no launcher on the bottom bar; the second substitution then
-    # matches nothing.
+    # A bottom bar without extra launcher icons has no launcher; the second
+    # substitution then matches nothing.
     content: |
       {{ _minimal_desktop_tint2_source
       | regex_replace('(?m)^panel_size = 100% [0-9]+$', 'panel_size = 100% ' ~ _minimal_desktop_tint2_panel_height)
       | regex_replace('(?m)^launcher_icon_size = [0-9]+$', 'launcher_icon_size = ' ~ _minimal_desktop_tint2_launcher_size) }}
-  when: workstation_minimal_desktop_display_scale | float > 1
+  when: (workstation_minimal_desktop_display_scale | float > 1) or (workstation_minimal_desktop_tint2_launcher_apps | length > 0)

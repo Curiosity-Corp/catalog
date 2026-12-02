@@ -108,7 +108,9 @@ def test_tmp_hygiene_is_off_by_default_with_documented_values() -> None:
 def test_default_exclusions_are_x_rules_under_tmp_and_cover_live_sessions() -> None:
     exclusions = DEFAULTS["workstation_tmp_hygiene_exclusions"]
     for rule in exclusions:
-        assert re.fullmatch(r"[xX] /tmp/[^ ]+", rule), rule
+        # Lowercase x: capital X protects only a directory, not its contents, so
+        # the live X socket /tmp/.X11-unix/X0 aged out (catalog#198).
+        assert re.fullmatch(r"x /tmp/[^ ]+", rule), rule
         assert ".." not in rule
     paths = {rule.split()[1] for rule in exclusions}
     for required in (
@@ -700,7 +702,8 @@ def test_second_pass_merges_static_and_package_exclusions(stubs: Path, tmp_path:
     assert [r for r in rules if r[0] == "q"] == [rules[0]]
     # Static exclusions are kept, package x/X rules under /tmp are added once,
     # and rules outside /tmp, r! rules and duplicates are not.
-    assert ["X", "/tmp/.X11-unix"] in rules
+    assert ["x", "/tmp/.X11-unix"] in rules
+    assert ["X", "/tmp/ssh-*"] in rules
     assert ["x", "/tmp/podman-run-*"] in rules
     assert ["x!", "/tmp/boot-only-excluded"] in rules
     assert not any(r[1].startswith("/var/tmp") for r in rules)
