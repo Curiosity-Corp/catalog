@@ -1592,6 +1592,17 @@ workstation_minimal_desktop_touch_outputs: []
 # (36px top bar with launcher, multi-desktop taskbar, tray, PulseAudio volume
 # and clock). A workstation_dev_users item may set `tint2_layout` to override this default.
 workstation_minimal_desktop_tint2_layout: bottom
+# Desktop entries (absolute paths) added to the tint2 panel as one-click
+# launcher icons, after a layout's own launcher items; the bottom layout gains a
+# launcher section at its left end for them. By default: the entry of each
+# PIA-routed app (workstation_pia_tunnel_apps), which the tunnel launcher writes
+# under /usr/local/share/applications, so one click starts the app inside the
+# tunnel (FocusApiary/devices/overview#97). tint2 skips an entry that does not
+# exist. Set [] for a bare panel.
+workstation_minimal_desktop_tint2_launcher_apps: >-
+  {{ workstation_pia_tunnel_apps | select('in', workstation_pia_tunnel_app_definitions)
+     | map('extract', workstation_pia_tunnel_app_definitions) | map(attribute='desktop_ids') | map('first')
+     | map('regex_replace', '^', '/usr/local/share/applications/') | list }}
 
 # XDG autostart ids (basename of /etc/xdg/autostart/<id>.desktop) that each
 # workstation_dev_users entry hides with a managed ~/.config/autostart/<id>.desktop

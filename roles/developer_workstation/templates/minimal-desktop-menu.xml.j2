@@ -7,6 +7,12 @@
   <item label="Firefox">
     <action name="Execute"><command>firefox</command></action>
   </item>
+{# Each PIA-routed app starts inside the tunnel (tasks/pia-tunnel.yml). #}
+{% for app in workstation_pia_tunnel_apps | default([]) | select('in', workstation_pia_tunnel_app_definitions | default({})) %}
+  <item label="{{ workstation_pia_tunnel_app_definitions[app].display_name | default(app) | e }}">
+    <action name="Execute"><command>/usr/local/bin/curiosity-pia-run {{ app }}</command></action>
+  </item>
+{% endfor %}
   <item label="Terminal">
     <action name="Execute"><command>lxterminal</command></action>
   </item>
@@ -58,6 +64,11 @@
   <item label="Firefox">
     <action name="Execute"><command>firefox</command></action>
   </item>
+{% for app in workstation_pia_tunnel_apps | default([]) | select('in', workstation_pia_tunnel_app_definitions | default({})) %}
+  <item label="{{ workstation_pia_tunnel_app_definitions[app].display_name | default(app) | e }}">
+    <action name="Execute"><command>/usr/local/bin/curiosity-pia-run {{ app }}</command></action>
+  </item>
+{% endfor %}
   <item label="Terminal">
     <action name="Execute"><command>lxterminal</command></action>
   </item>

@@ -502,3 +502,94 @@ def test_an_agent_on_another_display_does_not_count() -> None:
     result, log, _ = _run_autostart(live_panel_display=None, live_agent_display=":other")
     assert result.returncode == 0, result.stderr
     assert log.count("lxpolkit") == 1, log
+
+
+# --- One-click icons for the PIA-routed apps (FocusApiary/devices/overview#97) ---
+
+
+def _ansible_environment() -> jinja2.Environment:
+    """A Jinja environment with the Ansible filters, test and lookup the panel tasks use."""
+
+    environment = jinja2.Environment()
+    environment.filters["regex_replace"] = lambda value, pattern, replacement="": re.sub(pattern, replacement, value)
+    environment.filters["extract"] = lambda item, container: container[item]
+    environment.tests["search"] = lambda value, pattern: re.search(pattern, value) is not None
+    environment.globals["lookup"] = lambda _plugin, relative: (FILES / relative.removeprefix("minimal-desktop/")).read_text().rstrip("\n")
+    return environment
+
+
+ROUTED = {"brave-browser": {"display_name": "Brave", "desktop_ids": ["brave-browser.desktop", "com.brave.Browser.desktop"]}}
+BRAVE_ENTRY = "/usr/local/share/applications/brave-browser.desktop"
+
+
+def test_routed_apps_become_panel_launcher_icons_by_default() -> None:
+    expression = _defaults()["workstation_minimal_desktop_tint2_launcher_apps"]
+    render = _ansible_environment().from_string(expression).render
+    assert render(workstation_pia_tunnel_apps=["brave-browser"], workstation_pia_tunnel_app_definitions=ROUTED) == str([BRAVE_ENTRY])
+    assert render(workstation_pia_tunnel_apps=[], workstation_pia_tunnel_app_definitions=ROUTED) == "[]"
+    # An unknown name is the PIA task's assert to report, not a crash here.
+    assert render(workstation_pia_tunnel_apps=["nope"], workstation_pia_tunnel_app_definitions=ROUTED) == "[]"
+
+
+def _panel_with_launcher_apps(layout: str, apps: list[str]) -> str:
+    tasks = _tasks("minimal-desktop-tint2.yml")
+    source = _named(tasks, "add the extra launcher icons")["ansible.builtin.set_fact"]["_minimal_desktop_tint2_source"]
+    return _ansible_environment().from_string(source).render(
+        _minimal_desktop_tint2_layout=layout, workstation_minimal_desktop_tint2_launcher_apps=apps
+    )
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_launcher_apps_render_a_valid_panel_for_each_layout(layout: str, tmp_path: Path) -> None:
+    rendered = tmp_path / f"{layout}.tint2rc"
+    rendered.write_text(_panel_with_launcher_apps(layout, [BRAVE_ENTRY]) + "\n")
+    options = _options(rendered)
+    settings = dict(options)
+    items = [value for key, value in options if key == "launcher_item_app"]
+    assert items[-1] == BRAVE_ENTRY and items.count(BRAVE_ENTRY) == 1
+    assert settings["panel_items"].startswith("L") and settings["panel_items"].count("L") == 1
+    assert {key for key, _ in options} <= TINT2_17_OPTIONS
+    # Launcher options follow the panel's background blocks (tint2 17 crashes otherwise).
+    blocks = sum(1 for key, _ in options if key == "rounded")
+    assert all(int(value) <= blocks for key, value in options if BACKGROUND_REFERENCES.match(key))
+    original = dict(_options(LAYOUT_DIR / f"{layout}.tint2rc"))
+    if layout == "bottom":
+        assert settings["panel_items"] == "L" + original["panel_items"]
+        assert settings["launcher_icon_size"] == "24"
+    else:
+        assert settings["panel_items"] == original["panel_items"]
+        assert items[:-1] == [value for key, value in _options(LAYOUT_DIR / f"{layout}.tint2rc") if key == "launcher_item_app"]
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_no_launcher_apps_leave_the_layout_untouched(layout: str) -> None:
+    assert _panel_with_launcher_apps(layout, []) == (LAYOUT_DIR / f"{layout}.tint2rc").read_text().rstrip("\n")
+
+
+def test_the_plain_copy_runs_only_without_scale_or_launcher_apps() -> None:
+    tasks = _tasks("minimal-desktop-tint2.yml")
+    plain = _named(tasks, "Deploy the selected tint2 panel layout")
+    assert "workstation_minimal_desktop_tint2_launcher_apps | length == 0" in plain["when"]
+    rendered = _named(tasks, "scaled for the display")
+    assert "workstation_minimal_desktop_tint2_launcher_apps | length > 0" in rendered["when"]
+
+
+def test_openbox_menu_starts_routed_apps_through_the_tunnel() -> None:
+    import xml.etree.ElementTree as ET
+
+    menu = (ROLE / "templates/minimal-desktop-menu.xml.j2").read_text()
+    environment = jinja2.Environment()
+    environment.filters["bool"] = bool
+    ns = {"o": "http://openbox.org/3.4/menu"}
+
+    def commands(**variables: object) -> dict[str, list[str]]:
+        root = ET.fromstring(environment.from_string(menu).render(**variables))
+        return {
+            menu_id: [item.findtext(".//o:command", default="", namespaces=ns) for item in root.find(f"o:menu[@id='{menu_id}']", ns).findall("o:item", ns)]
+            for menu_id in ("apps-menu", "root-menu")
+        }
+
+    routed = commands(workstation_pia_tunnel_apps=["brave-browser"], workstation_pia_tunnel_app_definitions=ROUTED)
+    for menu_id in ("apps-menu", "root-menu"):
+        assert routed[menu_id][:2] == ["firefox", "/usr/local/bin/curiosity-pia-run brave-browser"]
+    assert not any("curiosity-pia-run" in command for items in commands().values() for command in items)

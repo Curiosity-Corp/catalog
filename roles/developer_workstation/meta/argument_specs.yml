@@ -337,6 +337,7 @@ argument_specs:
       workstation_minimal_desktop_display_layout: {type: list}
       workstation_minimal_desktop_touch_outputs: {type: list}
       workstation_minimal_desktop_tint2_layout: {type: str, choices: ["bottom", "top"]}
+      workstation_minimal_desktop_tint2_launcher_apps: {type: list, elements: str}
       workstation_minimal_desktop_xdg_autostart_hidden: {type: list}
       workstation_focuspass_screenlock_enabled: {type: bool}
       workstation_focuspass_screenlock_install_url: {type: str}
