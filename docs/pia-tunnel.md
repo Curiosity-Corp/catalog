@@ -41,7 +41,8 @@ Applied by `tasks/pia-tunnel.yml` on any desktop host whose hardware profile set
   The user stage runs the app in a memory-capped `systemd-run --user --scope`
   (where the app definition has one) and calls `sudo -n curiosity-pia-run --exec`.
   The sudoers rule (`/etc/sudoers.d/curiosity-pia-tunnel`) allows only that
-  subcommand. The root stage re-validates the environment against an allow-list
+  subcommand of the launcher (plus the tunnel status and the service stop/start
+  switch, see Operate and verify). The root stage re-validates the environment against an allow-list
   (display, session bus, locale, XDG, GTK, Qt; never `LD_*`), enters the namespace,
   drops to the calling user with `setpriv` and starts the command that the
   root-owned `config.json` names for that app. The caller cannot choose the
@@ -173,7 +174,7 @@ listen port. `qbittorrent` has one, so `workstation_pia_tunnel_port_forward` is 
 | `workstation_pia_tunnel_max_handshake_age` | 240 | Seconds without a handshake before the tunnel counts as dead. |
 | `workstation_pia_tunnel_session_max_hours` | 0 | Rebuild at this age (0 = never). |
 | `workstation_pia_tunnel_watchdog_interval` | `1min` | Watchdog period. |
-| `workstation_pia_tunnel_users` | `workstation_dev_users` names | Users the sudoers rule covers. |
+| `workstation_pia_tunnel_users` | `workstation_dev_users` names | Users the sudoers rule covers: the launcher's `--exec` stage, `curiosity-pia-tunnel status`, and stop/start of the tunnel service. |
 
 The feature is mutually exclusive with `pia_vpn` (the PIA desktop app split
 tunnel, see `docs/pia-vpn-and-wifi.md`); the role asserts that.
@@ -232,9 +233,13 @@ curl -s https://www.privateinternetaccess.com/api/client/v2/ip   # the normal IP
 journalctl -u curiosity-pia-tunnel -u curiosity-pia-tunnel-watchdog
 ```
 
-Fail-closed check: `sudo systemctl stop curiosity-pia-tunnel` leaves the
+Fail-closed check: `sudo -n systemctl stop curiosity-pia-tunnel.service` leaves the
 namespace in place with no interface; the app loses its network, not its jail.
-`systemctl start curiosity-pia-tunnel` brings it back.
+`sudo -n systemctl start curiosity-pia-tunnel.service` brings it back, and the
+watchdog does so by itself within its interval. The users in
+`workstation_pia_tunnel_users` may run exactly these two commands and
+`sudo -n curiosity-pia-tunnel status` without a password (the sudoers rule names
+the full arguments, so `down --destroy` and other units stay root-only).
 
 ## Known limits
 

@@ -256,12 +256,19 @@ def test_units_use_the_expected_commands() -> None:
     assert "OnUnitActiveSec=1min" in timer and "WantedBy=timers.target" in timer
 
 
-def test_sudoers_is_limited_to_the_exec_stage() -> None:
+def test_sudoers_is_limited_to_the_exec_stage_and_the_tunnel_switch() -> None:
     text = _env().get_template("pia-tunnel-sudoers.j2").render(**_vars())
     rules = [line for line in text.splitlines() if line and not line.startswith("#")]
+    switch = (
+        "ALL=(root) NOPASSWD: /usr/local/sbin/curiosity-pia-tunnel status, "
+        "/usr/bin/systemctl stop curiosity-pia-tunnel.service, /usr/bin/systemctl start curiosity-pia-tunnel.service"
+    )
+    # Exact arguments only: no `down --destroy`, no other unit, no wildcard outside --exec.
     assert rules == [
         "mrh ALL=(root) NOPASSWD: /usr/local/bin/curiosity-pia-run --exec *",
+        f"mrh {switch}",
         "second ALL=(root) NOPASSWD: /usr/local/bin/curiosity-pia-run --exec *",
+        f"second {switch}",
     ]
 
 

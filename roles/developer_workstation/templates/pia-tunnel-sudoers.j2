@@ -2,6 +2,11 @@
 # Lets the listed accounts reach the privileged stage of the PIA launcher. The
 # stage only starts apps named in /etc/curiosity/pia-tunnel/config.json, inside
 # the PIA namespace, as the calling user.
+# They may also read the tunnel state and stop or start the tunnel service. A
+# stop removes only the tunnel: the namespace stays closed, so tunnelled apps go
+# offline and never fall back to the home line (the fail-closed check in
+# docs/pia-tunnel.md), and the watchdog brings it back within its interval.
 {% for user in workstation_pia_tunnel_users %}
 {{ user }} ALL=(root) NOPASSWD: /usr/local/bin/curiosity-pia-run --exec *
+{{ user }} ALL=(root) NOPASSWD: /usr/local/sbin/curiosity-pia-tunnel status, /usr/bin/systemctl stop curiosity-pia-tunnel.service, /usr/bin/systemctl start curiosity-pia-tunnel.service
 {% endfor %}
