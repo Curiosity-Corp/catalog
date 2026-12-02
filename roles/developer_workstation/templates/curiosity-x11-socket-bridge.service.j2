@@ -1,0 +1,36 @@
+# Managed by curiosity.workstation (tasks/pia-tunnel.yml). Do not edit.
+[Unit]
+Description=Bridge a missing X socket file to the X server's abstract socket, for apps in the PIA namespace
+Documentation=file:///usr/local/sbin/curiosity-x11-socket-bridge
+ConditionVirtualization=!container
+After=systemd-tmpfiles-setup.service systemd-logind.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/curiosity-x11-socket-bridge
+Restart=on-failure
+RestartSec=5
+SyslogIdentifier=curiosity-x11-socket-bridge
+# The bridge must see the host's abstract sockets and the real /tmp, so no
+# PrivateNetwork and no PrivateTmp.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/tmp/.X11-unix
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX
+# Run socat as the session user, signal it, and remove its file in the sticky directory.
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_KILL CAP_FOWNER
+
+[Install]
+WantedBy=multi-user.target

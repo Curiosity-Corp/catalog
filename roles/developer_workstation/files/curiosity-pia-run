@@ -467,10 +467,11 @@ def run_root(app: str, env_pairs: Sequence[str], args: Sequence[str]) -> int:
         raise refuse(
             uid, gid, passed,
             f"{label} cannot reach the screen from the VPN: the display socket is missing. "
-            "Restart the computer to restore it.",
+            "It comes back by itself within a few seconds; try again shortly.",
             f"{socket_path} is missing, so {app} cannot reach DISPLAY={passed.get('DISPLAY')} from the PIA namespace "
             f"(abstract X sockets do not cross network namespaces); {app} was not started. "
-            "Restarting the X server recreates the socket.",
+            "curiosity-x11-socket-bridge.service recreates it while the X server runs "
+            "(journalctl -u curiosity-x11-socket-bridge).",
             EXIT_NO_DISPLAY,
         )
 

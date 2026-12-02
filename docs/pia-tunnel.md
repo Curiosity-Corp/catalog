@@ -62,12 +62,28 @@ Applied by `tasks/pia-tunnel.yml` on any desktop host whose hardware profile set
   * 71: "The PIA tunnel is down, so Brave was not started. It would run without
     the VPN otherwise."
   * 73: "Brave cannot reach the screen from the VPN: the display socket is
-    missing. Restart the computer to restore it."
+    missing. It comes back by itself within a few seconds; try again shortly."
   * Namespace present but no tunnel interface in it (the tunnel is being rebuilt):
     the app starts and has no network, the notification says "The PIA tunnel is
     down; Brave stays offline until it reconnects."
 
   The wording comes from the app definition (`display_name`, `quit_hint`).
+* `curiosity-x11-socket-bridge.service` (root, sandboxed, host network
+  namespace) gives a running X server its socket file back when something
+  removed it (devices/overview#97, after catalog#198). For each display whose
+  abstract socket listens while `/tmp/.X11-unix/X<n>` is missing on two checks
+  in a row, it runs `socat UNIX-LISTEN:/tmp/.X11-unix/X<n>,fork,mode=0600,unlink-close=0
+  ABSTRACT-CONNECT:/tmp/.X11-unix/X<n>` as the user of that display's logind
+  session. A socket file lives in the mount namespace, so the tunnelled app
+  reaches it from the `pia` namespace and stays inside the VPN. The X server
+  sees the session user as the peer, so its access rules (`SI:localuser`, the
+  cookie) apply as before, and the file is that user's alone. The bridge never
+  starts while anything exists at the path, stops without touching the file
+  when an X server that restarted binds its own socket there, removes its own
+  file when the X server goes away, and never signals the X server. Restarting
+  the service drops the connections it carries (the tunnelled app's window), so
+  the role restarts it only when the bridge itself changes. Without a single
+  logged-in X user on the display (the greeter) it does nothing.
 * Every launch by name or path goes through the launcher:
   * `/usr/bin/brave-browser-stable` (the package's symlink) is moved aside with
     `dpkg-divert` (diversion owned by `curiosity-pia-tunnel`, file kept as
@@ -235,6 +251,7 @@ sudo curiosity-pia-tunnel status                 # connected: yes/no, region, pe
 sudo ip netns exec pia curl -s https://www.privateinternetaccess.com/api/client/v2/ip
 curl -s https://www.privateinternetaccess.com/api/client/v2/ip   # the normal IP, for comparison
 journalctl -u curiosity-pia-tunnel -u curiosity-pia-tunnel-watchdog
+journalctl -u curiosity-x11-socket-bridge         # when it bridged a missing X socket, and when it stepped aside
 ```
 
 Fail-closed check: `sudo -n systemctl stop curiosity-pia-tunnel.service` leaves the
