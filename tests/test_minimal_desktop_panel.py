@@ -504,7 +504,7 @@ def test_an_agent_on_another_display_does_not_count() -> None:
     assert log.count("lxpolkit") == 1, log
 
 
-# --- One-click icons for the PIA-routed apps (FocusApiary/devices/overview#97) ---
+# --- One-click icons for the PIA-routed apps ---
 
 
 def _ansible_environment() -> jinja2.Environment:

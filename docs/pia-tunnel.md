@@ -85,7 +85,7 @@ Applied by `tasks/pia-tunnel.yml` on any desktop host whose hardware profile set
   * Each routed app gets a one-click icon on the tint2 panel (the bottom layout
     gains a launcher section for it; `workstation_minimal_desktop_tint2_launcher_apps`)
     and an entry in the Openbox Applications and Quick Launch menus, all starting
-    it through the launcher (FocusApiary/devices/overview#97).
+    it through the launcher.
   * `legacy_wrappers` (home-relative paths such as `.local/bin/brave-capped`) that
     exist are replaced by a shim into the launcher, the original kept as
     `*.pre-pia-tunnel`. A wrapper the user does not have is not created.

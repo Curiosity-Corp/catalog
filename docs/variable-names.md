@@ -448,6 +448,7 @@ No variable is left in the earlier **planned** state.
 | `minimal_desktop_display_layout` | `workstation_minimal_desktop_display_layout` | supported | renamed |
 | `minimal_desktop_touch_outputs` | `workstation_minimal_desktop_touch_outputs` | supported | renamed |
 | `minimal_desktop_tint2_layout` | `workstation_minimal_desktop_tint2_layout` | supported | renamed |
+| `workstation_minimal_desktop_tint2_launcher_apps` | `workstation_minimal_desktop_tint2_launcher_apps` | supported | scoped |
 | `minimal_desktop_xdg_autostart_hidden` | `workstation_minimal_desktop_xdg_autostart_hidden` | supported | renamed |
 | `focuspass_screenlock_enabled` | `workstation_focuspass_screenlock_enabled` | supported | renamed |
 | `focuspass_screenlock_install_url` | `workstation_focuspass_screenlock_install_url` | private-hook | renamed |

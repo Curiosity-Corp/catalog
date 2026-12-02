@@ -1597,8 +1597,7 @@ workstation_minimal_desktop_tint2_layout: bottom
 # launcher section at its left end for them. By default: the entry of each
 # PIA-routed app (workstation_pia_tunnel_apps), which the tunnel launcher writes
 # under /usr/local/share/applications, so one click starts the app inside the
-# tunnel (FocusApiary/devices/overview#97). tint2 skips an entry that does not
-# exist. Set [] for a bare panel.
+# tunnel. tint2 skips an entry that does not exist. Set [] for a bare panel.
 workstation_minimal_desktop_tint2_launcher_apps: >-
   {{ workstation_pia_tunnel_apps | select('in', workstation_pia_tunnel_app_definitions)
      | map('extract', workstation_pia_tunnel_app_definitions) | map(attribute='desktop_ids') | map('first')
