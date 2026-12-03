@@ -29,7 +29,7 @@ RestrictSUIDSGID=yes
 LockPersonality=yes
 SystemCallArchitectures=native
 RestrictAddressFamilies=AF_UNIX
-# Run socat as the session user, signal it, and remove its file in the sticky directory.
+# Run the relay as the session user, signal it, and remove its file in the sticky directory.
 CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_KILL CAP_FOWNER
 
 [Install]

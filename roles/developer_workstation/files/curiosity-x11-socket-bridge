@@ -12,12 +12,18 @@ Only an X server restart recreates the file, and that ends the desktop session.
 
 This supervisor closes that gap without touching the X server. For each display
 whose abstract socket listens while its socket file is missing (seen twice in a
-row, so it never races an X server that is starting), it runs
+row, so it never races an X server that is starting), it starts this script's
+relay (`--relay`) as the user who owns the display's logind session. The relay
+binds /tmp/.X11-unix/X<n> (mode 0600) and joins every connection to the
+abstract socket @/tmp/.X11-unix/X<n>.
 
-    socat UNIX-LISTEN:/tmp/.X11-unix/X<n>,fork,mode=0600,unlink-close=0 \
-          ABSTRACT-CONNECT:/tmp/.X11-unix/X<n>
-
-as the user who owns the display's logind session. The bridge runs in the host
+The relay carries file descriptors as well as bytes (SCM_RIGHTS). X clients pass
+descriptors over the X connection: DRI3 and Present hand GPU buffers and fences
+across, MIT-SHM hands shared memory segments. A byte-only relay such as socat
+drops them, and a GPU-drawing client (Brave, every Chromium) then opens a window
+that stays blank, which is how devices/overview#97 still saw "Brave doesn't
+work" after the socket file came back. Each received message is forwarded with
+its descriptors in one sendmsg, so they stay attached to the same bytes. The bridge runs in the host
 network namespace, so it reaches the abstract socket; the file it binds is
 reachable from every network namespace. The X server sees the session user as
 the peer, so its access rules (SI:localuser, the MIT cookie) apply unchanged,
@@ -29,7 +35,7 @@ The bridge stops, and the supervisor goes back to watching, when:
     removed so the next X server binds its own;
   * the file is replaced or removed (an X server that restarted bound its own
     socket there): the file is left alone, it is not ours any more;
-  * socat exits: the file is removed when it is still ours.
+  * the relay exits: the file is removed when it is still ours.
 
 It never deletes a file it did not create (it compares inodes), never starts a
 bridge while any file exists at the path, and never signals the X server.
@@ -37,14 +43,18 @@ bridge while any file exists at the path, and never signals the X server.
 
 from __future__ import annotations
 
+import array
+import errno
 import os
 import pwd
 import re
 import shutil
 import signal
+import socket
 import stat
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -52,6 +62,8 @@ from pathlib import Path
 # Overridable for the tests only; the unit sets none of these.
 X11_DIR = Path(os.environ.get("CURIOSITY_X11_SOCKET_DIR", "/tmp/.X11-unix"))
 PROC_NET_UNIX = Path(os.environ.get("CURIOSITY_X11_PROC_NET_UNIX", "/proc/net/unix"))
+# Directory part of the abstract name the relay connects to; Xtrans fixes it.
+ABSTRACT_DIR = os.environ.get("CURIOSITY_X11_ABSTRACT_DIR", "/tmp/.X11-unix")
 POLL_SECONDS = float(os.environ.get("CURIOSITY_X11_POLL_SECONDS", "2"))
 SAFE_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
 
@@ -61,6 +73,10 @@ SO_ACCEPTCON = 0x00010000  # /proc/net/unix Flags: the socket is listening
 MISSING_TICKS_BEFORE_BRIDGE = 2
 BIND_WAIT_SECONDS = 5.0
 STOP_WAIT_SECONDS = 5.0
+RELAY_CHUNK = 256 * 1024
+# Far above what one X request or reply carries (DRI3 sends at most 4 planes).
+RELAY_MAX_FDS = 64
+FD_SIZE = array.array("i").itemsize
 
 
 def log(message: str) -> None:
@@ -156,7 +172,7 @@ class Bridge:
         return self.inode is not None and path_inode(self.path) == self.inode
 
     def stop(self, reason: str) -> None:
-        """Stop socat and its connection children; remove the file only while it is still ours."""
+        """Stop the relay and its connections; remove the file only while it is still ours."""
         if self.process.poll() is None:
             try:
                 os.killpg(self.process.pid, signal.SIGTERM)
@@ -175,14 +191,10 @@ class Bridge:
 
 
 def start_bridge(display: int, uid: int) -> Bridge | None:
-    socat = shutil.which("socat", path=SAFE_PATH)
-    if socat is None:
-        log("socat is not installed; cannot bridge the X socket")
-        return None
     account = pwd.getpwuid(uid)
     path = socket_path(display)
-    # As root (the unit) socat runs as the session user; a supervisor that already
-    # is that user (a manual run) cannot and need not switch.
+    # As root (the unit) the relay runs as the session user; a supervisor that
+    # already is that user (a manual run) cannot and need not switch.
     identity: dict[str, object] = {}
     if os.geteuid() != uid:
         identity = {
@@ -192,14 +204,13 @@ def start_bridge(display: int, uid: int) -> Bridge | None:
         }
     process = subprocess.Popen(
         [
-            socat,
-            f"UNIX-LISTEN:{path},fork,mode=0600,unlink-close=0",
-            f"ABSTRACT-CONNECT:/tmp/.X11-unix/X{display}",
+            sys.executable, "-I", str(Path(__file__).resolve()),
+            "--relay", str(path), f"{ABSTRACT_DIR}/X{display}",
         ],
         **identity,
         umask=0o077,
         stdin=subprocess.DEVNULL,
-        start_new_session=True,  # its own process group, so stop() reaches the fork children
+        start_new_session=True,  # its own process group, so stop() reaches it whatever it runs
         env={"PATH": SAFE_PATH, "LC_ALL": "C"},
     )
     bridge = Bridge(display, uid, process)
@@ -215,7 +226,7 @@ def start_bridge(display: int, uid: int) -> Bridge | None:
             log(f"display :{display}: socket file was missing; bridging {path} to the X server's abstract socket as {account.pw_name}")
             return bridge
         break
-    bridge.stop("socat did not bind the socket file")
+    bridge.stop("the relay did not bind the socket file")
     return None
 
 
@@ -234,7 +245,7 @@ class Supervisor:
         listeners = read_listeners()
         for display, bridge in list(self.bridges.items()):
             if bridge.process.poll() is not None:
-                reason = f"socat exited with {bridge.process.returncode}"
+                reason = f"the relay exited with {bridge.process.returncode}"
             elif display not in listeners:
                 reason = "the X server stopped listening"
             elif not bridge.owns_path():
@@ -278,7 +289,107 @@ class Supervisor:
         self.bridges.clear()
 
 
-def main() -> int:
+
+# ---------------------------------------------------------------------------
+# Relay: runs as the session user, one process per bridged display
+# ---------------------------------------------------------------------------
+
+
+def received_fds(ancillary: list[tuple[int, int, bytes]]) -> list[int]:
+    """The descriptors an SCM_RIGHTS control message carried (now open in this process)."""
+    fds: list[int] = []
+    for level, kind, data in ancillary:
+        if level == socket.SOL_SOCKET and kind == socket.SCM_RIGHTS:
+            fds.extend(array.array("i", data[: len(data) - len(data) % FD_SIZE]))
+    return fds
+
+
+def pump(source: socket.socket, sink: socket.socket, label: str) -> None:
+    """Copy one direction until EOF or an error, with every passed descriptor.
+
+    Each recvmsg result goes out in one sendmsg with the same descriptors, so a
+    descriptor stays attached to the request or reply it belongs to. The copies
+    this process received are closed once sent: the peer holds its own.
+    """
+    space = socket.CMSG_SPACE(RELAY_MAX_FDS * FD_SIZE)
+    try:
+        while True:
+            data, ancillary, flags, _ = source.recvmsg(RELAY_CHUNK, space, socket.MSG_CMSG_CLOEXEC)
+            fds = received_fds(ancillary)
+            try:
+                if flags & socket.MSG_CTRUNC:
+                    log(f"{label}: one message carried more than {RELAY_MAX_FDS} descriptors; closing the connection")
+                    return
+                if not data:
+                    return
+                if fds:
+                    sent = sink.sendmsg([data], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", fds))])
+                else:
+                    sent = sink.send(data)
+                if sent < len(data):
+                    sink.sendall(data[sent:])
+            finally:
+                for fd in fds:
+                    os.close(fd)
+    except OSError as error:
+        if error.errno not in (errno.ECONNRESET, errno.EPIPE, errno.EBADF, errno.ENOTCONN):
+            log(f"{label}: {error}")
+    finally:
+        # Either side ending ends the X connection: wake the other direction too.
+        for end in (source, sink):
+            try:
+                end.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+
+def serve(client: socket.socket, target: str) -> None:
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        server.connect("\0" + target)
+    except OSError as error:
+        log(f"cannot reach the X server at @{target}: {error}")
+        client.close()
+        server.close()
+        return
+    back = threading.Thread(target=pump, args=(server, client, "server to client"), daemon=True)
+    back.start()
+    pump(client, server, "client to server")
+    back.join()
+    client.close()
+    server.close()
+
+
+def relay(listen_path: str, target: str) -> int:
+    """Bind the socket file and join each connection to the abstract socket.
+
+    The file is left in place on exit (SIGTERM ends the process): the supervisor
+    removes it only while its inode is still the one this relay bound.
+    """
+    os.umask(0o077)
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        listener.bind(listen_path)
+        os.chmod(listen_path, 0o600)
+        listener.listen(64)
+    except OSError as error:
+        log(f"cannot listen on {listen_path}: {error}")
+        return 1
+    while True:
+        try:
+            client, _ = listener.accept()
+        except InterruptedError:
+            continue
+        threading.Thread(target=serve, args=(client, target), daemon=True).start()
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args[:1] == ["--relay"]:
+        if len(args) != 3:
+            log("usage: curiosity-x11-socket-bridge --relay SOCKET_FILE ABSTRACT_NAME")
+            return 2
+        return relay(args[1], args[2])
     supervisor = Supervisor()
 
     def on_signal(signum: int, _frame: object) -> None:

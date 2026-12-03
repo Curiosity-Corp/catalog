@@ -101,7 +101,9 @@
           - curl
           - sudo
           - libnotify-bin
-          - socat
+          # The tray icon (curiosity-pia-tray): GTK 3 through PyGObject.
+          - python3-gi
+          - gir1.2-gtk-3.0
         state: present
 
     - name: Install the packages of the routed apps
@@ -122,6 +124,9 @@
         - /etc/curiosity/pia-tunnel
         - /usr/share/curiosity
         - /usr/share/curiosity/pia-tunnel
+        - /usr/local/share/curiosity
+        - /usr/local/share/curiosity/pia-tray
+        - /usr/local/share/applications
 
     - name: Install PIA's WireGuard API certificate authority
       ansible.builtin.copy:
@@ -146,6 +151,40 @@
         owner: root
         group: root
         mode: "0755"
+
+    # devices/overview#97: the tunnel gets a face in the session. The tray icon
+    # shows connected or disconnected and the region, and drives the manager's
+    # pause, resume and set-region through the sudo rules; "PIA VPN" in the app
+    # menu, the Openbox menu and the panel starts it or opens its menu.
+    - name: Install the PIA tray icon
+      ansible.builtin.copy:
+        src: curiosity-pia-tray
+        dest: /usr/local/bin/curiosity-pia-tray
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the PIA tray icon images
+      ansible.builtin.copy:
+        src: "pia-tray/{{ item }}"
+        dest: "/usr/local/share/curiosity/pia-tray/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - curiosity-pia-connected.svg
+        - curiosity-pia-disconnected.svg
+
+    - name: Install the PIA VPN menu entry and the tray icon's autostart entry
+      ansible.builtin.copy:
+        src: "pia-tray/{{ item.src }}"
+        dest: "{{ item.dest }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - {src: curiosity-pia-vpn.desktop, dest: /usr/local/share/applications/curiosity-pia-vpn.desktop}
+        - {src: curiosity-pia-tray-autostart.desktop, dest: /etc/xdg/autostart/curiosity-pia-tray.desktop}
 
     # catalog#198: a tunnelled app reaches the X server only through its socket
     # file, since abstract sockets stay in the host network namespace. When the
@@ -462,5 +501,9 @@
           '/usr/share/curiosity/pia-tunnel/ca.rsa.4096.crt',
           '/usr/local/sbin/curiosity-pia-tunnel',
           '/usr/local/bin/curiosity-pia-run',
+          '/usr/local/bin/curiosity-pia-tray',
+          '/usr/local/share/curiosity/pia-tray',
+          '/usr/local/share/applications/curiosity-pia-vpn.desktop',
+          '/etc/xdg/autostart/curiosity-pia-tray.desktop',
         ] + (workstation_pia_tunnel_app_definitions.values() | map(attribute='managed_policies', default=[]) | flatten | map(attribute='path') | list) }}
       notify: Reload systemd

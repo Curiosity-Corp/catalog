@@ -1,17 +1,23 @@
 """X socket bridge for apps in the PIA namespace (catalog#198, devices/overview#97).
 
 The supervisor is imported and driven tick by tick against a temporary socket
-directory, a fake /proc/net/unix and fake loginctl and socat executables, so the
-tests prove what it starts, when it steps aside and which files it removes,
-without an X server. The unit, tasks and handler are checked as text.
+directory, a fake /proc/net/unix and a fake loginctl, and it starts its real
+relay, so the tests prove what it starts, when it steps aside and which files
+it removes without an X server. A fake X server on its own abstract name proves
+the relay carries bytes and passed file descriptors both ways (the GPU path that
+socat broke, devices/overview#97). The unit, tasks and handler are checked as text.
 """
 
+import array
 import importlib.machinery
 import importlib.util
 import os
+import socket
 import stat
 import sys
-import time
+import tempfile
+import threading
+import uuid
 from pathlib import Path
 
 import pytest
@@ -40,23 +46,6 @@ def _load():
 
 bridge = _load()
 
-FAKE_SOCAT = """#!{python}
-import os, signal, socket, sys, time
-listen = sys.argv[1]
-assert listen.startswith("UNIX-LISTEN:") and listen.endswith(",fork,mode=0600,unlink-close=0"), listen
-assert sys.argv[2].startswith("ABSTRACT-CONNECT:/tmp/.X11-unix/X"), sys.argv[2]
-path = listen[len("UNIX-LISTEN:"):].split(",")[0]
-with open(os.environ["FAKE_LOG"], "a") as log:
-    log.write(" ".join(sys.argv[1:]) + "\\n")
-s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-s.bind(path)
-os.chmod(path, 0o600)
-s.listen(1)
-signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # unlink-close=0: leave the file
-while True:
-    time.sleep(1)
-"""
-
 FAKE_LOGINCTL = """#!/bin/sh
 if [ "$1" = list-sessions ]; then cat "$FAKE_SESSIONS"; exit 0; fi
 if [ "$1" = show-session ]; then cat "$FAKE_SESSION_DIR/$2"; exit 0; fi
@@ -68,9 +57,6 @@ exit 1
 def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    socat = bin_dir / "socat"
-    socat.write_text(FAKE_SOCAT.format(python=sys.executable))
-    socat.chmod(0o755)
     loginctl = bin_dir / "loginctl"
     loginctl.write_text(FAKE_LOGINCTL)
     loginctl.chmod(0o755)
@@ -81,16 +67,15 @@ def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     sessions = tmp_path / "sessions"
     session_dir = tmp_path / "session-props"
     session_dir.mkdir()
-    log = tmp_path / "socat.log"
-    log.write_text("")
 
     monkeypatch.setattr(bridge, "X11_DIR", x11)
     monkeypatch.setattr(bridge, "PROC_NET_UNIX", proc)
+    monkeypatch.setattr(bridge, "ABSTRACT_DIR", f"/curiosity-x11-test-{uuid.uuid4().hex}")
     monkeypatch.setattr(bridge, "SAFE_PATH", f"{bin_dir}:/usr/bin:/bin")
     # The fakes read their fixtures from the environment the supervisor hands down.
     real_run = bridge.subprocess.run
     real_popen = bridge.subprocess.Popen
-    extra = {"FAKE_SESSIONS": str(sessions), "FAKE_SESSION_DIR": str(session_dir), "FAKE_LOG": str(log)}
+    extra = {"FAKE_SESSIONS": str(sessions), "FAKE_SESSION_DIR": str(session_dir)}
     monkeypatch.setattr(bridge.subprocess, "run", lambda *a, env=None, **k: real_run(*a, env={**(env or {}), **extra}, **k))
     monkeypatch.setattr(bridge.subprocess, "Popen", lambda *a, env=None, **k: real_popen(*a, env={**(env or {}), **extra}, **k))
 
@@ -105,7 +90,7 @@ def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         pass
 
     h = Host()
-    h.x11, h.proc, h.log, h.set_sessions = x11, proc, log, set_sessions
+    h.x11, h.proc, h.set_sessions = x11, proc, set_sessions
     supervisor = bridge.Supervisor()
     h.supervisor = supervisor
     yield h
@@ -125,19 +110,17 @@ def test_bridges_a_missing_socket_file_as_the_session_user_after_two_ticks(host)
     host.supervisor.tick()
     info = (host.x11 / "X0").lstat()
     assert stat.S_ISSOCK(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o600 and info.st_uid == os.getuid()
-    assert host.log.read_text().split() == [
-        f"UNIX-LISTEN:{host.x11 / 'X0'},fork,mode=0600,unlink-close=0",
-        "ABSTRACT-CONNECT:/tmp/.X11-unix/X0",
-    ]
+    process = host.supervisor.bridges[0].process
+    assert process.args[-3:] == ["--relay", str(host.x11 / "X0"), f"{bridge.ABSTRACT_DIR}/X0"]
     host.supervisor.tick()
-    assert list(host.supervisor.bridges) == [0] and host.log.read_text().count("\n") == 1
+    assert list(host.supervisor.bridges) == [0] and host.supervisor.bridges[0].process is process
 
 
 def test_never_touches_a_path_that_exists(host) -> None:
     (host.x11 / "X0").write_text("")  # anything at the path, even a plain file
     for _ in range(3):
         host.supervisor.tick()
-    assert host.supervisor.bridges == {} and host.log.read_text() == ""
+    assert host.supervisor.bridges == {}
     assert (host.x11 / "X0").read_text() == ""
 
 
@@ -198,6 +181,84 @@ def test_stop_all_removes_only_its_own_files(host) -> None:
     assert not (host.x11 / "X0").exists()
 
 
+def _fds(ancillary) -> list[int]:
+    fds: list[int] = []
+    for level, kind, data in ancillary:
+        if level == socket.SOL_SOCKET and kind == socket.SCM_RIGHTS:
+            fds.extend(array.array("i", data[: len(data) - len(data) % 4]))
+    return fds
+
+
+def _recv_exact(sock: socket.socket, size: int) -> tuple[bytes, list[int]]:
+    data, fds = b"", []
+    while len(data) < size:
+        chunk, ancillary, _, _ = sock.recvmsg(size - len(data), socket.CMSG_SPACE(16 * 4))
+        assert chunk, "connection closed early"
+        data += chunk
+        fds += _fds(ancillary)
+    return data, fds
+
+
+def test_the_relay_carries_bytes_and_file_descriptors_both_ways(host) -> None:
+    """DRI3, Present and MIT-SHM pass descriptors over the X connection; a byte-only
+    relay drops them and GPU clients draw a blank window (devices/overview#97)."""
+    x_server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    x_server.bind(f"\0{bridge.ABSTRACT_DIR}/X0")
+    x_server.listen(1)
+    big = os.urandom(3 * 1024 * 1024)  # more than one relay chunk
+    seen: dict[str, object] = {}
+
+    def fake_x_server() -> None:
+        conn, _ = x_server.accept()
+        with conn:
+            data, fds = _recv_exact(conn, 4)
+            seen["request"], seen["inode"] = data, os.fstat(fds[0]).st_ino
+            for fd in fds:
+                os.close(fd)
+            seen["big"] = _recv_exact(conn, len(big))[0] == big
+            with tempfile.TemporaryFile() as reply_file:
+                reply_file.write(b"from the server")
+                reply_file.flush()
+                conn.sendmsg([b"pong"], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [reply_file.fileno()]))])
+                seen["reply_inode"] = os.fstat(reply_file.fileno()).st_ino
+                conn.sendall(big)
+                conn.recv(1)  # hold the file open until the client has read the reply
+
+    server_thread = threading.Thread(target=fake_x_server, daemon=True)
+    server_thread.start()
+    host.supervisor.tick()
+    host.supervisor.tick()
+    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    client.settimeout(20)
+    client.connect(str(host.x11 / "X0"))
+    with tempfile.TemporaryFile() as request_file, client:
+        client.sendmsg([b"ping"], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [request_file.fileno()]))])
+        client.sendall(big)
+        data, fds = _recv_exact(client, 4)
+        assert data == b"pong" and len(fds) == 1
+        os.lseek(fds[0], 0, os.SEEK_SET)
+        assert os.read(fds[0], 64) == b"from the server"
+        reply_inode = os.fstat(fds[0]).st_ino
+        os.close(fds[0])
+        assert _recv_exact(client, len(big))[0] == big
+        client.sendall(b"x")
+        server_thread.join(10)
+        assert seen["request"] == b"ping" and seen["inode"] == os.fstat(request_file.fileno()).st_ino
+        assert seen["big"] is True and seen["reply_inode"] == reply_inode
+    x_server.close()
+
+
+def test_the_relay_closes_the_client_when_the_x_server_is_gone(host) -> None:
+    host.supervisor.tick()
+    host.supervisor.tick()
+    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    client.settimeout(10)
+    client.connect(str(host.x11 / "X0"))  # nothing listens on the abstract name
+    assert client.recv(1) == b""
+    client.close()
+    assert host.supervisor.bridges[0].process.poll() is None  # the relay itself keeps serving
+
+
 def test_script_is_executable_python_with_a_fixed_interpreter() -> None:
     text = BRIDGE.read_text()
     assert text.startswith("#!/usr/bin/python3\n") and BRIDGE.stat().st_mode & stat.S_IXUSR
@@ -218,7 +279,7 @@ def test_unit_runs_in_the_host_network_namespace_with_a_narrow_sandbox() -> None
 def test_tasks_install_and_remove_the_bridge_with_the_tunnel() -> None:
     text = TASKS.read_text()
     install, _, remove = text.partition("Remove the PIA tunnel when no app is routed through it")
-    assert "- socat\n" in install
+    assert "socat" not in text  # a byte-only relay drops the descriptors GPU clients pass
     assert "dest: /usr/local/sbin/curiosity-x11-socket-bridge" in install
     assert "dest: /etc/systemd/system/curiosity-x11-socket-bridge.service" in install
     assert install.count("notify: Restart the X socket bridge") == 2

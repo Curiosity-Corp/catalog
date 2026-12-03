@@ -72,9 +72,13 @@ Applied by `tasks/pia-tunnel.yml` on any desktop host whose hardware profile set
   namespace) gives a running X server its socket file back when something
   removed it (devices/overview#97, after catalog#198). For each display whose
   abstract socket listens while `/tmp/.X11-unix/X<n>` is missing on two checks
-  in a row, it runs `socat UNIX-LISTEN:/tmp/.X11-unix/X<n>,fork,mode=0600,unlink-close=0
-  ABSTRACT-CONNECT:/tmp/.X11-unix/X<n>` as the user of that display's logind
-  session. A socket file lives in the mount namespace, so the tunnelled app
+  in a row, it runs its own relay (`curiosity-x11-socket-bridge --relay`) as
+  the user of that display's logind session: it binds the file (mode 0600) and
+  joins each connection to the abstract socket. The relay carries the file
+  descriptors that X clients and the server pass with the bytes (`SCM_RIGHTS`:
+  DRI3, Present, MIT-SHM). A byte-only forwarder such as `socat` drops them,
+  and a GPU-drawn window (Brave) then stays blank (devices/overview#97,
+  3 December 2026). A socket file lives in the mount namespace, so the tunnelled app
   reaches it from the `pia` namespace and stays inside the VPN. The X server
   sees the session user as the peer, so its access rules (`SI:localuser`, the
   cookie) apply as before, and the file is that user's alone. The bridge never
@@ -194,7 +198,7 @@ listen port. `qbittorrent` has one, so `workstation_pia_tunnel_port_forward` is 
 | `workstation_pia_tunnel_max_handshake_age` | 240 | Seconds without a handshake before the tunnel counts as dead. |
 | `workstation_pia_tunnel_session_max_hours` | 0 | Rebuild at this age (0 = never). |
 | `workstation_pia_tunnel_watchdog_interval` | `1min` | Watchdog period. |
-| `workstation_pia_tunnel_users` | `workstation_dev_users` names | Users the sudoers rule covers: the launcher's `--exec` stage, `curiosity-pia-tunnel status`, and stop/start of the tunnel service. |
+| `workstation_pia_tunnel_users` | `workstation_dev_users` names | Users the sudoers rule covers: the launcher's `--exec` stage, `curiosity-pia-tunnel status`, stop/start of the tunnel service, and the tray icon's `status --json`, `pause`, `resume`, `regions` and `set-region`. |
 
 The feature is mutually exclusive with `pia_vpn` (the PIA desktop app split
 tunnel, see `docs/pia-vpn-and-wifi.md`); the role asserts that.
@@ -244,6 +248,37 @@ design). The next ansible-pull starts the tunnel.
 That is the whole change. Commit it; the next pull wraps the desktop entry and
 the shim. `curiosity-pia-run thunderbird` then runs it in the namespace.
 
+## Tray icon and menu entry
+
+Hosts that route an app get the PIA tray icon (`/usr/local/bin/curiosity-pia-tray`,
+devices/overview#97), started at login from `/etc/xdg/autostart/curiosity-pia-tray.desktop`
+for the users in `workstation_pia_tunnel_users` (other accounts have no sudo
+rule, and the icon exits at once for them). It sits in the panel's system tray:
+a green shield with a tick while the tunnel is connected, a grey shield with a
+cross while it is not, and the tooltip names the region and server. A click
+opens its menu: the state, Connect, Disconnect, Region (Automatic, then PIA's
+regions; only port-forwarding regions while `workstation_pia_tunnel_port_forward`
+is on) and Check now.
+
+"PIA VPN" (`/usr/local/share/applications/curiosity-pia-vpn.desktop`) is in the
+app menu (rofi), the Openbox menu and the tint2 panel's launcher, after the
+routed apps. It starts the icon, or opens the menu of the one that runs.
+
+The icon is only a front end to the tunnel manager, through the sudoers rule:
+
+* `curiosity-pia-tunnel status --json` every 15 seconds.
+* Disconnect is `pause`: it records the choice in `/run/curiosity-pia-tunnel/paused`
+  and removes the tunnel. The namespace stays closed, so tunnelled apps go
+  offline (fail-closed), and the watchdog, `ensure` at boot and ansible-pull
+  leave it off. A reboot clears the choice and the tunnel comes back.
+* Connect is `resume` (also `up`): it removes the record and builds the tunnel.
+* Region is `set-region <id>` or `set-region auto`: the manager checks the id
+  against PIA's region list (`regions`), keeps it in
+  `/var/lib/curiosity-pia-tunnel/region.json` (root-only, it overrides
+  `workstation_pia_tunnel_region` until changed) and moves the tunnel there.
+
+No second VPN client is involved, so nothing can route around the namespace.
+
 ## Operate and verify
 
 ```sh
@@ -252,6 +287,8 @@ sudo ip netns exec pia curl -s https://www.privateinternetaccess.com/api/client/
 curl -s https://www.privateinternetaccess.com/api/client/v2/ip   # the normal IP, for comparison
 journalctl -u curiosity-pia-tunnel -u curiosity-pia-tunnel-watchdog
 journalctl -u curiosity-x11-socket-bridge         # when it bridged a missing X socket, and when it stepped aside
+sudo curiosity-pia-tunnel status --json          # what the tray icon reads
+sudo curiosity-pia-tunnel regions                # the regions the tray offers
 ```
 
 Fail-closed check: `sudo -n systemctl stop curiosity-pia-tunnel.service` leaves the

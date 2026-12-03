@@ -1,0 +1,308 @@
+#!/usr/bin/python3
+"""PIA tray icon: whether the PIA tunnel is up and where, with Connect, Disconnect and Region.
+
+The icon in the panel's system tray is green with a tick while the tunnel is
+connected and grey with a slash while it is not; its tooltip names the region.
+Clicking it opens a menu with the state, Connect, Disconnect and a Region
+submenu (Automatic, then PIA's regions).
+
+It is a front end to the tunnel manager only (curiosity-pia-tunnel, through the
+exact sudo rules in /etc/sudoers.d/curiosity-pia-tunnel): `status --json`,
+`pause`, `resume`, `regions` and `set-region`. It never runs a VPN client
+of its own, so the fail-closed namespace design (docs/pia-tunnel.md) holds:
+Disconnect removes the tunnel and leaves the namespace closed, and tunnelled
+apps go offline instead of reaching the home line.
+
+One instance per user: a second start (the "PIA VPN" menu or panel entry)
+asks the running icon to open its menu, or becomes the icon when none runs.
+Users without the sudo rule get no icon (the autostart entry exits quietly).
+devices/overview#97.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import warnings
+from pathlib import Path
+from typing import Callable
+
+TUNNEL = "/usr/local/sbin/curiosity-pia-tunnel"
+ICON_DIR = Path(os.environ.get("CURIOSITY_PIA_TRAY_ICONS", "/usr/local/share/curiosity/pia-tray"))
+POLL_SECONDS = 15
+STATUS_TIMEOUT = 30
+ACTION_TIMEOUT = 600
+
+
+def tunnel_argv(*args: str) -> list[str]:
+    """The sudo call for one manager command; -n so a missing rule fails instead of prompting."""
+    return ["sudo", "-n", TUNNEL, *args]
+
+
+def run_tunnel(*args: str, timeout: int = STATUS_TIMEOUT) -> tuple[int, str, str]:
+    try:
+        proc = subprocess.run(tunnel_argv(*args), capture_output=True, text=True, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired:
+        return 124, "", f"the tunnel manager did not answer within {timeout}s"
+    except OSError as exc:
+        return 127, "", f"cannot run sudo: {exc}"
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def allowed() -> bool:
+    """True when this user's sudo rules let the tray read the tunnel state."""
+    try:
+        proc = subprocess.run(
+            ["sudo", "-n", "-l", TUNNEL, "status", "--json"], capture_output=True, timeout=STATUS_TIMEOUT, check=False
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+    return proc.returncode == 0
+
+
+def parse_status(code: int, stdout: str, stderr: str) -> dict[str, object]:
+    """The manager's JSON state, or a disconnected state that says why it is unknown."""
+    try:
+        report = json.loads(stdout)
+    except json.JSONDecodeError:
+        report = None
+    if isinstance(report, dict) and isinstance(report.get("connected"), bool):
+        return report
+    reason = last_line(stderr) or f"the tunnel manager exited with {code}"
+    return {"connected": False, "paused": False, "reason": reason, "unknown": True}
+
+
+def last_line(text: str) -> str:
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    line = lines[-1] if lines else ""
+    return line.removeprefix("curiosity-pia-tunnel: ").removeprefix("error: ")
+
+
+def describe(report: dict[str, object]) -> tuple[str, str, str]:
+    """(icon file stem, one-line state for the menu, tooltip)."""
+    if report.get("connected"):
+        where = str(report.get("region_name") or report.get("region") or "unknown region")
+        line = f"Connected: {where}"
+        tooltip = f"PIA VPN connected\n{where}"
+        if report.get("server_ip"):
+            tooltip += f" ({report['server_ip']})"
+        return "curiosity-pia-connected", line, tooltip
+    if report.get("paused"):
+        return "curiosity-pia-disconnected", "Disconnected (switched off)", "PIA VPN disconnected\nTunnelled apps are offline"
+    reason = str(report.get("reason") or "not connected")
+    return "curiosity-pia-disconnected", "Disconnected", f"PIA VPN disconnected\n{reason}"
+
+
+def region_label(region: dict[str, object]) -> str:
+    name = str(region.get("name") or region.get("id"))
+    return f"{name} (virtual)" if region.get("geo") else name
+
+
+def lock_path() -> Path:
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime and Path(runtime).is_dir():
+        return Path(runtime) / "curiosity-pia-tray.lock"
+    return Path(f"/tmp/curiosity-pia-tray-{os.getuid()}.lock")
+
+
+def claim_instance(path: Path) -> int | None:
+    """Hold the per-user lock and record our pid; None when another instance holds it."""
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        return None
+    os.ftruncate(fd, 0)
+    os.write(fd, f"{os.getpid()}\n".encode())
+    return fd
+
+
+def wake_running(path: Path) -> bool:
+    """Ask the instance that holds the lock to open its menu."""
+    try:
+        pid = int(path.read_text().strip())
+        os.kill(pid, signal.SIGUSR1)
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def notify(summary: str, body: str) -> None:
+    try:
+        subprocess.run(["notify-send", "--app-name=PIA VPN", summary, body], timeout=10, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(f"curiosity-pia-tray: {summary}: {body} (no notification: {exc})", file=sys.stderr)
+
+
+class Tray:
+    def __init__(self, Gtk, GLib) -> None:  # noqa: N803 - the gi modules
+        self.Gtk, self.GLib = Gtk, GLib
+        self.report: dict[str, object] = {"connected": False, "reason": "checking"}
+        self.regions: list[dict[str, object]] = []
+        self.busy = ""
+        self.icon = Gtk.StatusIcon()
+        self.icon.set_title("PIA VPN")
+        self.icon.connect("activate", lambda *_: self.popup())
+        self.icon.connect("popup-menu", lambda *_: self.popup())
+        self.show()
+        self.refresh()
+        GLib.timeout_add_seconds(POLL_SECONDS, self.refresh)
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self._woken)
+        for stop in (signal.SIGTERM, signal.SIGINT):
+            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, stop, self._quit)
+
+    # -- state -------------------------------------------------------------
+
+    def background(self, work: Callable[[], object], done: Callable[[object], None]) -> None:
+        def thread() -> None:
+            result = work()
+            self.GLib.idle_add(lambda: done(result) and False)
+
+        threading.Thread(target=thread, daemon=True).start()
+
+    def refresh(self) -> bool:
+        self.background(lambda: parse_status(*run_tunnel("status", "--json")), self._got_status)
+        return True
+
+    def _got_status(self, report: object) -> None:
+        if isinstance(report, dict):
+            self.report = report
+        self.show()
+
+    def show(self) -> None:
+        stem, _line, tooltip = describe(self.report)
+        if self.busy:
+            tooltip = f"PIA VPN: {self.busy}"
+        self.icon.set_from_file(str(ICON_DIR / f"{stem}.svg"))
+        self.icon.set_tooltip_text(tooltip)
+        self.icon.set_visible(True)
+
+    def act(self, label: str, *args: str) -> None:
+        if self.busy:
+            return
+        self.busy = label
+        self.show()
+
+        def done(result: object) -> None:
+            code, _out, err = result if isinstance(result, tuple) else (1, "", "")
+            self.busy = ""
+            if code != 0:
+                notify("PIA VPN", f"{label} failed: {last_line(err) or f'exit {code}'}")
+            self.refresh()
+
+        self.background(lambda: run_tunnel(*args, timeout=ACTION_TIMEOUT), done)
+
+    def load_regions(self) -> None:
+        def work() -> object:
+            code, out, _err = run_tunnel("regions", timeout=60)
+            try:
+                rows = json.loads(out) if code == 0 else []
+            except json.JSONDecodeError:
+                rows = []
+            return [row for row in rows if isinstance(row, dict) and isinstance(row.get("id"), str)]
+
+        self.background(work, lambda rows: setattr(self, "regions", rows) if rows else None)
+
+    # -- menu --------------------------------------------------------------
+
+    def _item(self, menu, label: str, callback=None, sensitive: bool = True):
+        item = self.Gtk.MenuItem(label=label)
+        item.set_sensitive(sensitive and callback is not None)
+        if callback is not None:
+            item.connect("activate", lambda *_: callback())
+        menu.append(item)
+        return item
+
+    def build_menu(self):
+        Gtk = self.Gtk
+        menu = Gtk.Menu()
+        _stem, line, _tooltip = describe(self.report)
+        self._item(menu, f"PIA VPN: {self.busy}" if self.busy else line)
+        menu.append(Gtk.SeparatorMenuItem())
+        connected = bool(self.report.get("connected"))
+        idle = not self.busy
+        self._item(menu, "Connect", lambda: self.act("Connecting", "resume"), idle and not connected)
+        self._item(menu, "Disconnect", lambda: self.act("Disconnecting", "pause"), idle and not self.report.get("paused"))
+        region_item = Gtk.MenuItem(label="Region")
+        region_item.set_sensitive(idle)
+        region_item.set_submenu(self.build_regions())
+        menu.append(region_item)
+        menu.append(Gtk.SeparatorMenuItem())
+        self._item(menu, "Check now", self.refresh)
+        menu.show_all()
+        return menu
+
+    def build_regions(self):
+        Gtk = self.Gtk
+        menu = Gtk.Menu()
+        chosen = str(self.report.get("region_setting") or "")
+        group = None
+        choices = [{"id": "auto", "name": "Automatic (fastest)"}, *self.regions]
+        for region in choices:
+            item = Gtk.RadioMenuItem.new_with_label_from_widget(group, region_label(region))
+            group = group or item
+            item.set_active(region["id"] == chosen)
+            item.connect("toggled", self._pick_region, str(region["id"]))
+            menu.append(item)
+        if not self.regions:
+            self._item(menu, "Loading the region list...")
+            self.load_regions()
+        return menu
+
+    def _pick_region(self, item, region: str) -> None:
+        if item.get_active() and region != self.report.get("region_setting"):
+            self.act(f"Moving to {region}", "set-region", region)
+
+    def popup(self) -> None:
+        self.menu = self.build_menu()  # kept on self so it is not collected while shown
+        self.menu.popup(None, None, None, None, 0, self.Gtk.get_current_event_time())
+
+    def _woken(self) -> bool:
+        self.popup()
+        return True
+
+    def _quit(self) -> bool:
+        self.Gtk.main_quit()
+        return False
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    autostart = "--autostart" in args
+    if not allowed():
+        if not autostart:
+            notify("PIA VPN", "This account may not control the PIA tunnel.")
+        return 0
+    path = lock_path()
+    fd = claim_instance(path)
+    if fd is None:
+        return 0 if wake_running(path) else 1
+    warnings.filterwarnings("ignore", category=DeprecationWarning)
+    try:
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import GLib, Gtk
+    except (ImportError, ValueError) as exc:
+        print(f"curiosity-pia-tray: GTK 3 for Python is missing ({exc}); install python3-gi and gir1.2-gtk-3.0",
+              file=sys.stderr)
+        return 1
+    if not Gtk.init_check(None)[0]:
+        print("curiosity-pia-tray: cannot open the display", file=sys.stderr)
+        return 1
+    tray = Tray(Gtk, GLib)
+    if not autostart:
+        GLib.timeout_add(800, lambda: tray.popup() and False)
+    Gtk.main()
+    os.close(fd)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,12 @@
+[Desktop Entry]
+# Managed by Curiosity-Corp/catalog (tasks/pia-tunnel.yml). Do not edit.
+Type=Application
+Name=PIA VPN
+GenericName=VPN status and region
+Comment=See whether the PIA tunnel is connected; connect, disconnect or change its region
+Exec=/usr/local/bin/curiosity-pia-tray
+Icon=/usr/local/share/curiosity/pia-tray/curiosity-pia-connected.svg
+Terminal=false
+StartupNotify=false
+Categories=Network;Settings;
+Keywords=VPN;PIA;tunnel;region;privacy;

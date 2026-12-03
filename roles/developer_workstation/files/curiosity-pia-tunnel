@@ -145,6 +145,9 @@ class Config:
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise TunnelError(f"configuration {path} is incomplete or invalid: {exc!r}") from exc
+        override = read_region_override()
+        if override is not None:
+            cfg = dataclasses.replace(cfg, region=override)
         cfg.validate()
         return cfg
 
@@ -573,6 +576,20 @@ def state_path() -> Path:
     return STATE_DIR / "state.json"
 
 
+def pause_path() -> Path:
+    """Present while the user switched the tunnel off (tray Disconnect); gone at reboot."""
+    return STATE_DIR / "paused"
+
+
+def region_override_path() -> Path:
+    """The region the user picked in the tray, kept across reboots."""
+    return PERSIST_DIR / "region.json"
+
+
+def is_paused() -> bool:
+    return pause_path().exists()
+
+
 def read_state() -> dict[str, object] | None:
     try:
         value = json.loads(state_path().read_text())
@@ -939,6 +956,10 @@ def down(cfg: Config, destroy: bool) -> None:
 
 
 def ensure(cfg: Config, retries: int) -> None:
+    if is_paused():
+        ensure_netns(cfg)
+        log("tunnel switched off by the user (Connect in the PIA tray icon, or `resume`, turns it on)")
+        return
     healthy, reason = health(cfg)
     if healthy:
         log(f"tunnel healthy ({reason})")
@@ -979,9 +1000,24 @@ def bind(cfg: Config) -> None:
     log(f"forwarded port {port} bound")
 
 
-def status(cfg: Config) -> int:
+def status(cfg: Config, as_json: bool = False) -> int:
     healthy, reason = health(cfg)
     state = read_state() or {}
+    if is_paused():
+        reason = "switched off by the user"
+    if as_json:
+        report: dict[str, object] = {
+            "connected": healthy,
+            "reason": reason,
+            "paused": is_paused(),
+            "region_setting": cfg.region,
+        }
+        if healthy:
+            for key in ("region", "region_name", "server_ip"):
+                if key in state:
+                    report[key] = state[key]
+        print(json.dumps(report, sort_keys=True))
+        return 0 if healthy else 1
 
     def row(label: str, value: object) -> None:
         print(f"{label + ':':<16}{value}")
@@ -1001,6 +1037,60 @@ def status(cfg: Config) -> int:
     return 0 if healthy else 1
 
 
+def read_region_override() -> str | None:
+    """The tray's region choice, or None when there is none or it is unusable."""
+    value = read_json(region_override_path())
+    region = value.get("region") if value else None
+    if isinstance(region, str) and (region == "auto" or REGION_RE.match(region)):
+        return region
+    return None
+
+
+def list_regions(cfg: Config) -> list[dict[str, object]]:
+    """The regions the tunnel can use: one row per region, port-forward capable only when needed."""
+    rows: dict[str, dict[str, object]] = {}
+    for server in fetch_servers():
+        if cfg.port_forward and not server.port_forward:
+            continue
+        rows.setdefault(server.region_id, {"id": server.region_id, "name": server.region_name or server.region_id,
+                                           "geo": server.geo})
+    return sorted(rows.values(), key=lambda row: str(row["name"]).lower())
+
+
+def pause(cfg: Config) -> None:
+    """Switch the tunnel off until `resume`: the namespace stays closed (fail-closed)."""
+    with Lock():
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        atomic_write(pause_path(), f"{int(time.time())}\n", 0o644)
+        down(cfg, destroy=False)
+    log("tunnel switched off; tunnelled apps are offline until it is switched on again")
+
+
+def resume(cfg: Config) -> None:
+    pause_path().unlink(missing_ok=True)
+    log("tunnel switched on")
+    ensure(cfg, 3)
+
+
+def set_region(cfg: Config, region: str) -> None:
+    """Keep `region` (a PIA region id or auto) for the tunnel and move the tunnel there now."""
+    if region != "auto":
+        if not REGION_RE.match(region):
+            raise TunnelError(f"invalid PIA region {region!r}")
+        known = {str(row["id"]) for row in list_regions(cfg)}
+        if region not in known:
+            extra = " with port forwarding" if cfg.port_forward else ""
+            raise TunnelError(f"PIA offers no online region {region!r}{extra}; `regions` lists them")
+    persist_json(region_override_path(), {"region": region})
+    cfg = dataclasses.replace(cfg, region=region)
+    log(f"region set to {region}")
+    if is_paused():
+        log("the tunnel is switched off; it uses the new region when it is switched on")
+        return
+    with Lock():
+        up(cfg)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1011,7 +1101,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_ensure.add_argument("--retries", type=int, default=1)
     sub.add_parser("needs-renewal", help="exit 0 when the tunnel must be rebuilt")
     sub.add_parser("bind", help="(re)acquire and re-bind the forwarded port")
-    sub.add_parser("status", help="print the tunnel state")
+    p_status = sub.add_parser("status", help="print the tunnel state")
+    p_status.add_argument("--json", action="store_true", help="one JSON object (for the tray icon)")
+    sub.add_parser("pause", help="switch the tunnel off until resume (the namespace stays closed)")
+    sub.add_parser("resume", help="switch the tunnel on again")
+    sub.add_parser("regions", help="list the regions the tunnel can use, as JSON")
+    p_region = sub.add_parser("set-region", help="use a PIA region id (or auto) from now on")
+    p_region.add_argument("region")
     return parser
 
 
@@ -1023,6 +1119,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         cfg = Config.load()
         if args.command == "up":
+            pause_path().unlink(missing_ok=True)
             with Lock():
                 up(cfg)
         elif args.command == "down":
@@ -1031,13 +1128,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.command == "ensure":
             ensure(cfg, max(1, args.retries))
         elif args.command == "needs-renewal":
+            if is_paused():
+                log("switched off by the user; nothing to renew")
+                return 1
             healthy, reason = health(cfg)
             log(f"{'healthy' if healthy else 'needs renewal'}: {reason}")
             return 1 if healthy else 0
         elif args.command == "bind":
             bind(cfg)
         elif args.command == "status":
-            return status(cfg)
+            return status(cfg, args.json)
+        elif args.command == "pause":
+            pause(cfg)
+        elif args.command == "resume":
+            resume(cfg)
+        elif args.command == "regions":
+            print(json.dumps(list_regions(cfg)))
+        elif args.command == "set-region":
+            set_region(cfg, args.region)
     except TunnelError as exc:
         print(f"curiosity-pia-tunnel: error: {exc}", file=sys.stderr)
         # ExecCondition= treats 1-254 as "skip quietly"; 255 makes the watchdog fail loudly.
