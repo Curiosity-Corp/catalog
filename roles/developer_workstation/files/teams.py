@@ -1,7 +1,8 @@
 # teams.py - Microsoft Teams integration for WeeChat via Microsoft Graph API
 # Uses device code flow with delegated permissions for multi-tenant support
 # Follows the patterns established by wee_most.py (Mattermost plugin)
-# License: GPL3
+# SPDX-FileCopyrightText: 2026 Curiosity Research Corporation
+# SPDX-License-Identifier: GPL-3.0-only
 
 import calendar
 import json
