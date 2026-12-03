@@ -585,6 +585,59 @@ WirePlumber 0.5 `monitor.alsa.rules`; Intel `media-driver` (intel-media-26.3.5),
 Bennett's `alsa-scarlett-gui` (1.0beta9) and scarlett2 driver; the
 v4l2loopback releases; Ubuntu 26.04 package archive.
 
+## Removing the vendored subtree
+
+The vendored StreamStack subtree at `roles/developer_workstation/files/streamstack` goes only when no host
+installs from it. Its removal is one MR: the subtree, the readers listed below, and the `galaxy.yml`,
+`THIRD_PARTY.md` and `REUSE.toml` lines for it, all in the same change. That MR also settles catalog#166
+(the evidence screenshots) and catalog#170 (the demo cards): both files live in the subtree.
+
+### The gate
+
+Every host must be on apt before anything is deleted. The role default is `vendored`, so a host that sets
+nothing still fails the gate. Read each host back as catalog#210 did, from the host's own
+`/etc/ansible/local-vars.yml` and the fleet inventory, and paste the output into the MR:
+
+```bash
+grep -n streamstack_source /etc/ansible/local-vars.yml   # host setting, if any
+git grep -n streamstack_source origin/main -- inventory  # in the internal inventory repository
+dpkg-query -W -f='${Version}\n' streamstack             # the apt build prints its version
+ls /usr/local/lib/streamstack 2>/dev/null | head         # the vendored install prints nothing
+```
+
+The gate passes when every host reads `apt`, the package prints a version, and nothing is left under
+`/usr/local/lib/streamstack`.
+
+### Paths to delete
+
+- `roles/developer_workstation/files/streamstack/`, the whole subtree.
+- `roles/developer_workstation/files/streamstack-apt-public.gpg` stays. It sits outside the subtree and the
+  apt path reads it.
+
+### Readers to remove with it
+
+Find them with `git grep -n -e 'files/streamstack' -e '"streamstack"' -- . ':!roles/developer_workstation/files/streamstack'`
+and remove each one in the same MR:
+
+- `roles/developer_workstation/tasks/streamstack-apt.yml`: the one-time task that removes the vendored
+  WirePlumber drop-ins from `/etc/wireplumber`. The gate shows no host still has them, so the task goes.
+- Every task in `roles/developer_workstation/tasks/streamstack.yml` that copies from the subtree, and the
+  vendored clean-up that is dead once the gate passes.
+- `.ansible-lint`: the exclude for the subtree path.
+- `NOTICE`: the StreamStack attribution names the subtree path; point it at the StreamStack project.
+- `ci/dependency-register.yml`: the StreamStack entry keeps its record, but its `source`, `licence_source`
+  and evidence links point at the StreamStack project, not at the subtree README and LICENSE.
+
+### Lines to remove
+
+- `galaxy.yml`: the `build_ignore` line for `roles/developer_workstation/files/streamstack/docs/evidence`.
+- `THIRD_PARTY.md`: the table rows for the subtree, its generated assets and its demo cards, and the bullet
+  under "Left out of the built collection" that names `docs/evidence`.
+- `REUSE.toml`: each `[[annotations]]` block whose path is under `roles/developer_workstation/files/streamstack/`
+  (`git grep -n "files/streamstack/" -- REUSE.toml` lists them). Keep the block for `streamstack-apt-public.gpg`.
+
+This page's "Where it lives" section and the vendored rows of its tables are rewritten in the same MR.
+
 ## Notes
 
 - If `streamstack doctor` reports a loopback device with the wrong name,
