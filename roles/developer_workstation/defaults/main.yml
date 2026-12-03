@@ -206,7 +206,7 @@ workstation_latest_github_repositories:
   kubeseal: bitnami/sealed-secrets
   sops: getsops/sops
   age: FiloSottile/age
-  sunshine: LizardByte/Sunshine
+  sunshine: SunshineStream/Sunshine
   litra: timrogers/litra-rs
   deno: denoland/deno
   bun: oven-sh/bun

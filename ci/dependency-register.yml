@@ -1641,7 +1641,7 @@ entries:
     upstream: SunshineStream (GitHub project)
     source: https://github.com/SunshineStream/Sunshine
     declarations:
-      github-release:sunshine: LizardByte/Sunshine
+      github-release:sunshine: SunshineStream/Sunshine
     licence: GPL-3.0
     licence_source: https://github.com/SunshineStream/Sunshine/blob/master/LICENSE
     owner: role-maintainer
@@ -1649,11 +1649,10 @@ entries:
     verification: vendor-signature
     security_critical: false
     support:
-      status: moved
-      evidence: https://github.com/LizardByte/Sunshine
+      status: maintained
+      evidence: https://github.com/SunshineStream/Sunshine
       checked: '2026-11-26'
-    replacement: Point workstation_latest_github_repositories at SunshineStream/Sunshine.
-    alert_tracked_in: https://git.developerdojo.org/Curiosity-Corp/catalog/-/issues/171
+    replacement: Pin the last good release, or the distribution's package where one exists.
   - name: talos
     upstream: siderolabs (GitHub project)
     source: https://github.com/siderolabs/talos

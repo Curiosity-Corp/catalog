@@ -12,6 +12,16 @@ TASKS = yaml.safe_load(
     (ROOT / "roles/developer_workstation/tasks/streaming.yml").read_text()
 )
 
+
+def test_sunshine_release_uses_current_upstream() -> None:
+    defaults = yaml.safe_load(
+        (ROOT / "roles/developer_workstation/defaults/main.yml").read_text()
+    )
+    register = yaml.safe_load((ROOT / "ci/dependency-register.yml").read_text())
+    sunshine = next(entry for entry in register["entries"] if entry["name"] == "sunshine")
+    assert defaults["workstation_latest_github_repositories"]["sunshine"] == "SunshineStream/Sunshine"
+    assert sunshine["declarations"]["github-release:sunshine"] == "SunshineStream/Sunshine"
+
 CURRENT_ASSETS = [
     "sunshine_2026.914.233613-1+debiantrixie_amd64.deb",
     "sunshine_2026.914.233613-1+debiantrixie_arm64.deb",
