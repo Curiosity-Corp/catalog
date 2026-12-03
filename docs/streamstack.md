@@ -594,13 +594,14 @@ installs from it. Its removal is one MR: the subtree, the readers listed below, 
 
 ### The gate
 
-Every host must be on apt before anything is deleted. The role default is `vendored`, so a host that sets
-nothing still fails the gate. Read each host back as catalog#210 did, from the host's own
+Every host must be on apt before anything is deleted: `workstation_streamstack_source: apt` in its host
+settings. The role default is `workstation_streamstack_source: vendored`, so a host that sets nothing still
+fails the gate. Read each host back as catalog#210 did, from the host's own
 `/etc/ansible/local-vars.yml` and the fleet inventory, and paste the output into the MR:
 
 ```bash
-grep -n streamstack_source /etc/ansible/local-vars.yml   # host setting, if any
-git grep -n streamstack_source origin/main -- inventory  # in the internal inventory repository
+grep -n workstation_streamstack_source /etc/ansible/local-vars.yml   # host setting, if any
+git grep -n workstation_streamstack_source origin/main -- inventory  # in the internal inventory repository
 dpkg-query -W -f='${Version}\n' streamstack             # the apt build prints its version
 ls /usr/local/lib/streamstack 2>/dev/null | head         # the vendored install prints nothing
 ```
