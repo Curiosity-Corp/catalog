@@ -193,6 +193,12 @@ def test_scripts_are_executable_and_valid_shell(name: str) -> None:
         assert result.returncode == 0, result.stdout
 
 
+def test_patch_records_its_base_kernel() -> None:
+    patch = (I915 / "i915-pcon-frl-444.patch").read_text()
+    header = patch.split("--- a/", 1)[0]
+    assert "Base kernel: Ubuntu 7.0.0-42" in header
+
+
 def test_the_patch_touches_only_intel_dp_and_applies_with_p1() -> None:
     patch = (I915 / "i915-pcon-frl-444.patch").read_text()
     files = {line.split()[1] for line in patch.splitlines() if line.startswith(("--- ", "+++ "))}

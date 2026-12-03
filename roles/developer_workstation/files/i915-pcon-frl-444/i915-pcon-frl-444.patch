@@ -1,3 +1,6 @@
+Base kernel: Ubuntu 7.0.0-42
+Base evidence: catalog commit 75c970e3ba5898c26c031a89018219a27eaf80ad
+
 --- a/drivers/gpu/drm/i915/display/intel_dp.c
 +++ b/drivers/gpu/drm/i915/display/intel_dp.c
 @@ -30,6 +30,8 @@
