@@ -520,12 +520,13 @@ def _ansible_environment() -> jinja2.Environment:
 
 ROUTED = {"brave-browser": {"display_name": "Brave", "desktop_ids": ["brave-browser.desktop", "com.brave.Browser.desktop"]}}
 BRAVE_ENTRY = "/usr/local/share/applications/brave-browser.desktop"
+PIA_VPN_ENTRY = "/usr/local/share/applications/curiosity-pia-vpn.desktop"
 
 
 def test_routed_apps_become_panel_launcher_icons_by_default() -> None:
     expression = _defaults()["workstation_minimal_desktop_tint2_launcher_apps"]
     render = _ansible_environment().from_string(expression).render
-    assert render(workstation_pia_tunnel_apps=["brave-browser"], workstation_pia_tunnel_app_definitions=ROUTED) == str([BRAVE_ENTRY])
+    assert render(workstation_pia_tunnel_apps=["brave-browser"], workstation_pia_tunnel_app_definitions=ROUTED) == str([BRAVE_ENTRY, PIA_VPN_ENTRY])
     assert render(workstation_pia_tunnel_apps=[], workstation_pia_tunnel_app_definitions=ROUTED) == "[]"
     # An unknown name is the PIA task's assert to report, not a crash here.
     assert render(workstation_pia_tunnel_apps=["nope"], workstation_pia_tunnel_app_definitions=ROUTED) == "[]"
@@ -591,5 +592,7 @@ def test_openbox_menu_starts_routed_apps_through_the_tunnel() -> None:
 
     routed = commands(workstation_pia_tunnel_apps=["brave-browser"], workstation_pia_tunnel_app_definitions=ROUTED)
     for menu_id in ("apps-menu", "root-menu"):
-        assert routed[menu_id][:2] == ["firefox", "/usr/local/bin/curiosity-pia-run brave-browser"]
-    assert not any("curiosity-pia-run" in command for items in commands().values() for command in items)
+        assert routed[menu_id][:3] == [
+            "firefox", "/usr/local/bin/curiosity-pia-run brave-browser", "/usr/local/bin/curiosity-pia-tray"
+        ]
+    assert not any("curiosity-pia" in command for items in commands().values() for command in items)

@@ -13,6 +13,11 @@
     <action name="Execute"><command>/usr/local/bin/curiosity-pia-run {{ app }}</command></action>
   </item>
 {% endfor %}
+{% if workstation_pia_tunnel_apps | default([]) | select('in', workstation_pia_tunnel_app_definitions | default({})) | list %}
+  <item label="PIA VPN">
+    <action name="Execute"><command>/usr/local/bin/curiosity-pia-tray</command></action>
+  </item>
+{% endif %}
   <item label="Terminal">
     <action name="Execute"><command>lxterminal</command></action>
   </item>
@@ -69,6 +74,11 @@
     <action name="Execute"><command>/usr/local/bin/curiosity-pia-run {{ app }}</command></action>
   </item>
 {% endfor %}
+{% if workstation_pia_tunnel_apps | default([]) | select('in', workstation_pia_tunnel_app_definitions | default({})) | list %}
+  <item label="PIA VPN">
+    <action name="Execute"><command>/usr/local/bin/curiosity-pia-tray</command></action>
+  </item>
+{% endif %}
   <item label="Terminal">
     <action name="Execute"><command>lxterminal</command></action>
   </item>

@@ -1,0 +1,12 @@
+[Desktop Entry]
+# Managed by Curiosity-Corp/catalog (tasks/pia-tunnel.yml). Do not edit.
+# The PIA tray icon for every session; it exits at once for an account the
+# tunnel's sudo rules do not list.
+Type=Application
+Name=PIA VPN tray icon
+Comment=Shows whether the PIA tunnel is connected, with connect, disconnect and region
+Exec=/usr/local/bin/curiosity-pia-tray --autostart
+Icon=/usr/local/share/curiosity/pia-tray/curiosity-pia-connected.svg
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

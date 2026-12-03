@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PIA tray icon (curiosity-pia-tray). Managed by Curiosity-Corp/catalog. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <path d="M32 4 L56 13 V30 C56 45 45.5 55.5 32 60 C18.5 55.5 8 45 8 30 V13 Z" fill="#2e9e44" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M20 32 L28.5 41 L45 23" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

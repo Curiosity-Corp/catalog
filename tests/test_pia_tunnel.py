@@ -263,12 +263,19 @@ def test_sudoers_is_limited_to_the_exec_stage_and_the_tunnel_switch() -> None:
         "ALL=(root) NOPASSWD: /usr/local/sbin/curiosity-pia-tunnel status, "
         "/usr/bin/systemctl stop curiosity-pia-tunnel.service, /usr/bin/systemctl start curiosity-pia-tunnel.service"
     )
-    # Exact arguments only: no `down --destroy`, no other unit, no wildcard outside --exec.
+    tray = "ALL=(root) NOPASSWD: " + ", ".join(
+        f"/usr/local/sbin/curiosity-pia-tunnel {args}"
+        for args in ("status --json", "pause", "resume", "regions", "set-region *")
+    )
+    # Exact arguments only: no `down --destroy`, no other unit, and a wildcard
+    # only for --exec and the one region argument the manager validates.
     assert rules == [
         "mrh ALL=(root) NOPASSWD: /usr/local/bin/curiosity-pia-run --exec *",
         f"mrh {switch}",
+        f"mrh {tray}",
         "second ALL=(root) NOPASSWD: /usr/local/bin/curiosity-pia-run --exec *",
         f"second {switch}",
+        f"second {tray}",
     ]
 
 
@@ -760,6 +767,85 @@ def test_status_values_line_up_in_one_column(rig: Rig) -> None:
     assert len(lines) >= 8
     columns = {len(line) - len(line.split(":", 1)[1].lstrip()) for line in lines}
     assert len(columns) == 1, lines
+
+
+def test_status_json_is_one_object_without_secrets(rig: Rig) -> None:
+    rig.run("up")
+    ok = rig.run("status", "--json")
+    report = json.loads(ok.stdout)
+    assert ok.returncode == 0
+    assert report["connected"] is True and report["paused"] is False
+    assert report["region"] == "us_chicago" and report["server_ip"] == "203.0.113.9"
+    assert TOKEN not in ok.stdout and PASSWORD not in ok.stdout
+    stale = rig.run("status", "--json", FAKE_HANDSHAKE_AGE="9999")
+    assert stale.returncode == 1 and json.loads(stale.stdout)["connected"] is False
+    assert "server_ip" not in json.loads(stale.stdout)
+
+
+def test_pause_keeps_the_namespace_closed_and_the_watchdog_leaves_it_off(rig: Rig) -> None:
+    rig.run("up")
+    assert rig.run("pause").returncode == 0
+    assert (rig.netns_run / "pia").exists(), "the namespace stays: apps lose the network, never leak"
+    assert not (rig.fake / "ns-link").exists() and (rig.state / "paused").exists()
+    assert rig.run("needs-renewal").returncode == 1, "the watchdog must not switch it back on"
+    links = rig.read("ip.calls").count("link add")
+    assert rig.run("ensure").returncode == 0
+    assert rig.read("ip.calls").count("link add") == links, "ensure (boot, ansible-pull) keeps it off"
+    report = json.loads(rig.run("status", "--json").stdout)
+    assert report == {**report, "connected": False, "paused": True, "reason": "switched off by the user"}
+
+
+def test_resume_and_up_switch_the_tunnel_back_on(rig: Rig) -> None:
+    rig.run("up")
+    rig.run("pause")
+    assert rig.run("resume").returncode == 0
+    assert not (rig.state / "paused").exists() and (rig.fake / "ns-link").exists()
+    assert rig.run("needs-renewal").returncode == 1
+    rig.run("pause")
+    assert rig.run("up").returncode == 0 and not (rig.state / "paused").exists()
+
+
+def test_regions_lists_each_usable_region_once(tmp_path: Path) -> None:
+    for name in ("plain", "pf"):
+        (tmp_path / name).mkdir()
+    plain = Rig(tmp_path / "plain")
+    ids = [row["id"] for row in json.loads(plain.run("regions").stdout)]
+    assert "us_chicago" in ids and "nl_amsterdam" in ids
+    assert "dead" not in ids and "no_wg" not in ids and len(ids) == len(set(ids))
+    forwarding = Rig(tmp_path / "pf", region="nl_amsterdam", port_forward=True)
+    assert [row["id"] for row in json.loads(forwarding.run("regions").stdout)] == ["nl_amsterdam"]
+
+
+def test_set_region_moves_the_tunnel_and_survives_the_next_run(rig: Rig) -> None:
+    rig.run("up")
+    assert rig.run("set-region", "nl_amsterdam").returncode == 0
+    assert json.loads((rig.persist / "region.json").read_text()) == {"region": "nl_amsterdam"}
+    assert (rig.persist / "region.json").stat().st_mode & 0o777 == 0o600
+    assert json.loads((rig.state / "state.json").read_text())["region"] == "nl_amsterdam"
+    assert json.loads(rig.run("status", "--json").stdout)["region_setting"] == "nl_amsterdam"
+
+
+def test_set_region_refuses_an_unknown_or_unsafe_region_and_keeps_the_tunnel(rig: Rig) -> None:
+    rig.run("up")
+    for bad in ("atlantis", "../etc", "dead"):
+        result = rig.run("set-region", bad)
+        assert result.returncode == 1 and bad in result.stderr
+    assert not (rig.persist / "region.json").exists()
+    assert json.loads((rig.state / "state.json").read_text())["region"] == "us_chicago"
+
+
+def test_set_region_while_switched_off_only_stores_the_choice(rig: Rig) -> None:
+    rig.run("up")
+    rig.run("pause")
+    assert rig.run("set-region", "nl_amsterdam").returncode == 0
+    assert not (rig.fake / "ns-link").exists() and (rig.state / "paused").exists()
+
+
+def test_a_damaged_region_choice_falls_back_to_the_configured_region(rig: Rig) -> None:
+    rig.persist.mkdir()
+    (rig.persist / "region.json").write_text('{"region": "../../x"}')
+    assert rig.run("up").returncode == 0
+    assert json.loads((rig.state / "state.json").read_text())["region"] == "us_chicago"
 
 
 def test_the_tunnel_manager_refuses_to_run_as_a_normal_user(rig: Rig) -> None:

@@ -6,7 +6,12 @@
 # stop removes only the tunnel: the namespace stays closed, so tunnelled apps go
 # offline and never fall back to the home line (the fail-closed check in
 # docs/pia-tunnel.md), and the watchdog brings it back within its interval.
+# The PIA tray icon (curiosity-pia-tray) uses the second rule: the state as JSON,
+# switching the tunnel off (pause, which the watchdog honours) and on (resume),
+# the region list and a region choice. `set-region` takes one argument, which
+# the manager checks against PIA's region list; every other argument is exact.
 {% for user in workstation_pia_tunnel_users %}
 {{ user }} ALL=(root) NOPASSWD: /usr/local/bin/curiosity-pia-run --exec *
 {{ user }} ALL=(root) NOPASSWD: /usr/local/sbin/curiosity-pia-tunnel status, /usr/bin/systemctl stop curiosity-pia-tunnel.service, /usr/bin/systemctl start curiosity-pia-tunnel.service
+{{ user }} ALL=(root) NOPASSWD: /usr/local/sbin/curiosity-pia-tunnel status --json, /usr/local/sbin/curiosity-pia-tunnel pause, /usr/local/sbin/curiosity-pia-tunnel resume, /usr/local/sbin/curiosity-pia-tunnel regions, /usr/local/sbin/curiosity-pia-tunnel set-region *
 {% endfor %}
