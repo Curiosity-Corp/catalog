@@ -480,7 +480,7 @@ policy:
       tests/test_python_research.py tests/test_monitor_sleep_pointer.py tests/test_screen_lock_toggle.py tests/test_xscreensaver_single_key.py tests/test_apt_vendor_channels.py tests/test_preflight_tags.py
       tests/test_no_log_policy.py tests/test_argument_specs.py tests/test_ansible_pull_poll.py
       tests/test_agent_cpu_policy.py tests/test_hypersystem_desktop.py
-      tests/test_galaxy_fetch_isolation.py tests/test_fetch_collections_retry.py
+      tests/test_galaxy_fetch_isolation.py tests/test_fetch_collections_retry.py tests/test_third_party_left_out.py
       tests/test_module_tmpdir.py tests/test_variable_names.py tests/test_capabilities.py
       tests/test_aide_scope.py tests/test_ci_draft_lane.py tests/test_release_evidence.py tests/test_supply_chain_scans.py
 
