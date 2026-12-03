@@ -1,5 +1,6 @@
 # Managed by Ansible (roles/developer_workstation, minimal desktop). Local edits
-# are overwritten on the next run.
+# are overwritten on the next run, and a change reloads the running panel
+# (SIGUSR1, handler "Reload the tint2 panels"), so no logout is needed.
 #
 # Layout "bottom": dark 32px bottom bar with the desktop-name taskbar, system
 # tray, clock and a "Screens off" button. Select it with workstation_minimal_desktop_tint2_layout or a per-user
