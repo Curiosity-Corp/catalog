@@ -2099,8 +2099,11 @@ workstation_streamstack_enabled: "{{ (workstation_hardware_profiles.get(workstat
 # that serves the repository (workstation_streamstack_apt_gitlab_host) and the root-only
 # apt credentials file scripts/bootstrap-streamstack-apt.sh writes.
 workstation_streamstack_source: vendored
+# The StreamStack package version the apt source installs (pinned; used only when workstation_streamstack_source is apt).
 workstation_streamstack_apt_release: "0.0.33"
+# The GitLab host that serves the StreamStack apt repository; required when workstation_streamstack_source is apt.
 workstation_streamstack_apt_gitlab_host: ""
+# The GitLab project ID that holds the StreamStack apt repository package registry (used only when workstation_streamstack_source is apt).
 workstation_streamstack_apt_project_id: 2122
 # Empty until the host is set, so the public configuration check (an empty
 # *_url or an https URL) passes on every host that does not opt in.
@@ -2111,6 +2114,7 @@ workstation_streamstack_apt_repo_url: >-
 # StreamStack's packaging/apt-public.asc dearmored; its fingerprint is pinned by
 # tests/test_streamstack_apt.py) and is installed here for signed-by.
 workstation_streamstack_apt_keyring: /etc/apt/keyrings/streamstack.gpg
+# The root-only file holding the apt repository deploy token, written by scripts/bootstrap-streamstack-apt.sh (used only when workstation_streamstack_source is apt).
 workstation_streamstack_apt_auth_file: /etc/apt/auth.conf.d/streamstack.conf
 workstation_streamstack_camera_video_nr: 42
 workstation_streamstack_camera_label: Canon EOS 50D
