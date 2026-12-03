@@ -26,8 +26,9 @@
     replace: "<doubleClickTime>{{ workstation_minimal_desktop_double_click_ms }}</doubleClickTime>"
 
 # A template so opt-in apps add their entries (Jellyfin, jellyfin-desktop.yml;
-# the Media submenu, media-folder.yml). Openbox reads it at its next start or
-# "Reconfigure Openbox"; the role does not touch a running session.
+# the Media submenu, media-folder.yml). A change reconfigures the running
+# Openbox (SIGUSR2, the menu's "Reconfigure Openbox"), so a new entry shows
+# without a logout; windows are not touched.
 - name: Deploy Openbox menu.xml
   ansible.builtin.template:
     src: minimal-desktop-menu.xml.j2
@@ -35,6 +36,7 @@
     owner: "{{ dw_user.name }}"
     group: "{{ dw_user.name }}"
     mode: "0644"
+  notify: Reconfigure the running Openbox sessions
 
 - name: Deploy Openbox autostart
   ansible.builtin.copy:

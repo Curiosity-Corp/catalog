@@ -93,7 +93,8 @@ def test_one_instance_per_user_and_a_second_start_wakes_the_first(tmp_path: Path
          "import importlib.machinery, signal, sys, time\n"
          f"m = importlib.machinery.SourceFileLoader('t', {str(TRAY)!r}).load_module()\n"
          f"fd = m.claim_instance(__import__('pathlib').Path({str(lock)!r}))\n"
-         "signal.signal(signal.SIGUSR1, lambda *_: (print('woken', flush=True), sys.exit(0)))\n"
+         # os.write in the handler: a print could re-enter the one below (catalog CI flake).
+         "signal.signal(signal.SIGUSR1, lambda *_: (__import__('os').write(1, b'woken\\n'), __import__('os')._exit(0)))\n"
          "print('held' if fd is not None else 'free', flush=True)\n"
          "time.sleep(30)\n"],
         stdout=subprocess.PIPE, text=True,

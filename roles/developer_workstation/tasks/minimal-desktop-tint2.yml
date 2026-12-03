@@ -33,6 +33,7 @@
     owner: "{{ dw_user.name }}"
     group: "{{ dw_user.name }}"
     mode: "0644"
+  notify: Reload the tint2 panels
   when:
     - workstation_minimal_desktop_display_scale | float <= 1
     - workstation_minimal_desktop_tint2_launcher_apps | length == 0
@@ -92,4 +93,5 @@
       {{ _minimal_desktop_tint2_source
       | regex_replace('(?m)^panel_size = 100% [0-9]+$', 'panel_size = 100% ' ~ _minimal_desktop_tint2_panel_height)
       | regex_replace('(?m)^launcher_icon_size = [0-9]+$', 'launcher_icon_size = ' ~ _minimal_desktop_tint2_launcher_size) }}
+  notify: Reload the tint2 panels
   when: (workstation_minimal_desktop_display_scale | float > 1) or (workstation_minimal_desktop_tint2_launcher_apps | length > 0)

@@ -596,3 +596,19 @@ def test_openbox_menu_starts_routed_apps_through_the_tunnel() -> None:
             "firefox", "/usr/local/bin/curiosity-pia-run brave-browser", "/usr/local/bin/curiosity-pia-tray"
         ]
     assert not any("curiosity-pia" in command for items in commands().values() for command in items)
+
+
+def test_a_changed_panel_or_menu_reaches_the_running_session_without_a_logout() -> None:
+    """devices/overview#97: the PIA VPN launcher stayed hidden until the next login."""
+    tint2 = _tasks("minimal-desktop-tint2.yml")
+    for name in ("Deploy the selected tint2 panel layout", "scaled for the display"):
+        assert _named(tint2, name)["notify"] == "Reload the tint2 panels"
+    openbox = _tasks("minimal-desktop-openbox.yml")
+    assert _named(openbox, "Deploy Openbox menu.xml")["notify"] == "Reconfigure the running Openbox sessions"
+    handlers = {h["name"]: h for h in yaml.safe_load((ROLE / "handlers/main.yml").read_text())}
+    # SIGUSR1 reloads tint2's config and SIGUSR2 is Openbox's reconfigure; the
+    # other signals restart them, which these must never do.
+    assert handlers["Reload the tint2 panels"]["ansible.builtin.command"] == "pkill --signal USR1 --exact tint2"
+    assert handlers["Reconfigure the running Openbox sessions"]["ansible.builtin.command"] == "pkill --signal USR2 --exact openbox"
+    for name in ("Reload the tint2 panels", "Reconfigure the running Openbox sessions"):
+        assert handlers[name]["failed_when"].endswith(".rc > 1")
