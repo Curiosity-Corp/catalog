@@ -387,7 +387,7 @@ debian13-vm-run:
   # Stays on 3.13, the system Python of Debian 13: trixie's python3-apt ships
   # apt_pkg built for CPython 3.13 only, and this job stands in for a Debian 13
   # laptop. renovate.json holds every -trixie tag at 3.13 (catalog#184).
-  image: public.ecr.aws/docker/library/python:3.13-trixie@sha256:f25cbd3f7c73c28bdcab476c93c93a2ec90970a8f5b8a7810533654207822390
+  image: public.ecr.aws/docker/library/python:3.13-trixie@sha256:0bb0e853c470a5226d6c32322c4acf37db1d13ec430f053b1967fa1b29e8210c
   tags:
     - cpu-heavy
   # Under TCG the first full apply alone took about two hours (job 3209499).
@@ -428,7 +428,7 @@ quickstart-check-preview:
   # Stays on 3.13, the system Python of Debian 13: trixie's python3-apt ships
   # apt_pkg built for CPython 3.13 only, and this job stands in for a Debian 13
   # laptop. renovate.json holds every -trixie tag at 3.13 (catalog#184).
-  image: public.ecr.aws/docker/library/python:3.13-trixie@sha256:f25cbd3f7c73c28bdcab476c93c93a2ec90970a8f5b8a7810533654207822390
+  image: public.ecr.aws/docker/library/python:3.13-trixie@sha256:0bb0e853c470a5226d6c32322c4acf37db1d13ec430f053b1967fa1b29e8210c
   script:
     - scripts/quickstart_check_preview.sh
   artifacts:
@@ -493,7 +493,7 @@ policy:
 # must stay monitored. Ubuntu 26.04 is the fleet's workstation release.
 aide-config-check:
   stage: test
-  image: public.ecr.aws/docker/library/ubuntu:26.04@sha256:2431ef40ba297198424288808116592542a461063c4abe97e2bbe048582b8d49
+  image: public.ecr.aws/docker/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
   timeout: 15m
   rules:
     - *t1_skip
