@@ -483,6 +483,12 @@ policy:
       tests/test_galaxy_fetch_isolation.py tests/test_fetch_collections_retry.py
       tests/test_module_tmpdir.py tests/test_variable_names.py tests/test_capabilities.py
       tests/test_aide_scope.py tests/test_ci_draft_lane.py tests/test_release_evidence.py tests/test_supply_chain_scans.py
+      tests/test_authd_broker_conf.py tests/test_bitwarden_browser_extensions.py tests/test_browser_video_decode.py
+      tests/test_chromium_removed_extensions.py tests/test_conditionals_are_boolean.py tests/test_cpu_thermal_log.py
+      tests/test_crash_diagnostics.py tests/test_display_chain_evidence.py tests/test_display_integrity.py
+      tests/test_logitech_g604.py tests/test_openbox_session_target.py tests/test_pia_tunnel.py
+      tests/test_tv_locate.py tests/test_workstation_timezone.py tests/test_x11_socket_bridge.py
+      tests/test_ziti_safe_restart.py tests/test_zram_swap.py tests/test_ci_test_coverage.py
 
 # catalog#185: prove roles/developer_workstation/files/aide/zz_workstation_excludes
 # with the distribution's own AIDE, as security.yml requires. The script
