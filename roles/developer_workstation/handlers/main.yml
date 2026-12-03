@@ -44,6 +44,24 @@
     state: restarted
     daemon_reload: true
 
+# A changed panel layout or Openbox menu reaches the running sessions without a
+# logout (devices/overview#97: the PIA VPN launcher stayed invisible until the
+# next login). tint2 re-reads its tint2rc on SIGUSR1 and Openbox its rc.xml and
+# menu.xml on SIGUSR2 (its "Reconfigure"); neither restarts, and windows and
+# the tray stay as they are. Exit 1 means no such process runs (a host at the
+# greeter), which is fine.
+- name: Reload the tint2 panels
+  ansible.builtin.command: pkill --signal USR1 --exact tint2
+  register: _tint2_reload
+  changed_when: _tint2_reload.rc == 0
+  failed_when: _tint2_reload.rc > 1
+
+- name: Reconfigure the running Openbox sessions
+  ansible.builtin.command: pkill --signal USR2 --exact openbox
+  register: _openbox_reconfigure
+  changed_when: _openbox_reconfigure.rc == 0
+  failed_when: _openbox_reconfigure.rc > 1
+
 - name: Refresh the local desktop entry cache
   ansible.builtin.command: update-desktop-database /usr/local/share/applications
   changed_when: true
