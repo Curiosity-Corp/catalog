@@ -2,10 +2,12 @@
 //! touching the system's apt state: lists and caches go to a private directory.
 
 use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 use std::sync::LazyLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use regex::Regex;
@@ -154,6 +156,36 @@ pub fn choose_provider(simulation: &str, name: &str, providers: &[String]) -> Op
     brought_in.or(only).cloned()
 }
 
+/// Wall-clock limit on one `apt-get update` run. A healthy run against the
+/// fleet's archives finishes well inside it; a stalled mirror would otherwise
+/// hold the job to its one-hour timeout (catalog#197). Worst case with the
+/// retries below: four runs of this, plus the backoff.
+pub const UPDATE_DEADLINE: Duration = Duration::from_secs(300);
+
+/// apt's own per-connection timeout (`Acquire::http::Timeout` and `https`), in seconds.
+pub const HTTP_TIMEOUT_SECONDS: u32 = 30;
+
+/// How often the probe checks whether an `update` run has finished.
+const POLL: Duration = Duration::from_millis(500);
+
+/// What the probe appends to an `update` output it stopped at the deadline.
+const DEADLINE_MARKER: &str = "apt-get update did not finish";
+
+/// Output lines that report a failed fetch or connection; the host named on
+/// one of them is the archive that failed. Matched case-insensitively.
+const FAILURE_LINE_MARKERS: &[&str] = &[
+    "failed to fetch",
+    "err:",
+    "could not",
+    "connection",
+    "timed out",
+    "temporary failure",
+    "unable to connect",
+];
+
+static HOST: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"https?://([^/\s:\]]+)").expect("valid regex"));
+
 /// How many times `update` runs before the probe gives up on a mirror.
 pub const UPDATE_ATTEMPTS: u32 = 4;
 
@@ -181,6 +213,7 @@ const TRANSIENT_MARKERS: &[&str] = &[
     "connection refused",
     "timed out",
     "timeout",
+    "apt-get update did not finish",
 ];
 
 /// What apt prints when it could not fetch an index. `apt-get update` reports
@@ -237,6 +270,7 @@ pub fn update_with_retry(
     mut sleep: impl FnMut(Duration),
     attempts: u32,
     backoff: Duration,
+    sources: &[String],
 ) -> Result<()> {
     let attempts = attempts.max(1);
     let mut wait = backoff;
@@ -252,6 +286,12 @@ pub fn update_with_retry(
             result.status.clone()
         };
         let said = tail(result.output.as_bytes());
+        let hosts = named_hosts(&result.output, sources).join(", ");
+        let hosts = if hosts.is_empty() {
+            "none named".to_owned()
+        } else {
+            hosts
+        };
         if !is_transient_update_failure(&result.output) {
             bail!(
                 "apt-get update failed ({status}) on attempt {attempt} of {attempts}, \
@@ -261,7 +301,7 @@ pub fn update_with_retry(
         if attempt == attempts {
             bail!(
                 "apt-get update failed ({status}) on all {attempts} attempts; \
-                 the archive stayed unreachable or inconsistent: {said}"
+                 the archive stayed unreachable or inconsistent (archive host: {hosts}): {said}"
             );
         }
         eprintln!(
@@ -328,15 +368,13 @@ impl Apt {
     /// Download the package lists of the configured archives, riding out a
     /// mirror resync or a network hiccup (see [`update_with_retry`]).
     pub fn update(&self) -> Result<()> {
-        let retries = format!("Acquire::Retries={ACQUIRE_RETRIES}");
+        let sources = configured_archive_hosts()?;
         update_with_retry(
-            || {
-                self.run("apt-get", &["-qq", "-o", &retries, "update"])
-                    .map(UpdateRun::from)
-            },
+            || self.run_update(),
             std::thread::sleep,
             UPDATE_ATTEMPTS,
             UPDATE_BACKOFF,
+            &sources,
         )?;
         let lists = self.directory.join("lists");
         if self.package_indexes()? == 0 {
@@ -347,6 +385,79 @@ impl Apt {
             );
         }
         Ok(())
+    }
+
+    /// One `apt-get update`, stopped at [`UPDATE_DEADLINE`]. Its output goes to
+    /// files in the private directory rather than pipes: apt's transport helpers
+    /// inherit the descriptors, so a pipe would stay open after apt is killed.
+    fn run_update(&self) -> Result<UpdateRun> {
+        let retries = format!("Acquire::Retries={ACQUIRE_RETRIES}");
+        let http_timeout = format!("Acquire::http::Timeout={HTTP_TIMEOUT_SECONDS}");
+        let https_timeout = format!("Acquire::https::Timeout={HTTP_TIMEOUT_SECONDS}");
+        let stdout_path = self.directory.join("update.stdout");
+        let stderr_path = self.directory.join("update.stderr");
+        let stdout = File::create(&stdout_path)
+            .with_context(|| format!("cannot write {}", stdout_path.display()))?;
+        let stderr = File::create(&stderr_path)
+            .with_context(|| format!("cannot write {}", stderr_path.display()))?;
+        let mut child = Command::new("apt-get")
+            .args(self.options())
+            .args([
+                "-qq",
+                "-o",
+                retries.as_str(),
+                "-o",
+                http_timeout.as_str(),
+                "-o",
+                https_timeout.as_str(),
+                "-o",
+                "APT::Update::Error-Mode=any",
+                "update",
+            ])
+            .env("DEBIAN_FRONTEND", "noninteractive")
+            .env("LC_ALL", "C")
+            .stdin(Stdio::null())
+            .stdout(stdout)
+            .stderr(stderr)
+            .spawn()
+            .context("cannot run apt-get; is this a Debian-family system?")?;
+        let started = Instant::now();
+        let finished = loop {
+            if let Some(status) = child.try_wait().context("cannot check on apt-get")? {
+                break Some(status);
+            }
+            if started.elapsed() >= UPDATE_DEADLINE {
+                break None;
+            }
+            std::thread::sleep(POLL);
+        };
+        let (exit, stopped) = match finished {
+            Some(status) => (status, false),
+            None => {
+                child
+                    .kill()
+                    .context("cannot stop apt-get at its deadline")?;
+                let status = child.wait().context("cannot reap apt-get")?;
+                (status, true)
+            }
+        };
+        let mut output = read_text(&stdout_path)?;
+        output.push_str(&read_text(&stderr_path)?);
+        if stopped {
+            output.push_str(&format!(
+                "\n{DEADLINE_MARKER} within {}s; stopped\n",
+                UPDATE_DEADLINE.as_secs()
+            ));
+        }
+        Ok(UpdateRun {
+            success: exit.success() && !stopped,
+            status: if stopped {
+                format!("stopped at its {}s deadline", UPDATE_DEADLINE.as_secs())
+            } else {
+                exit.to_string()
+            },
+            output,
+        })
     }
 
     /// The package indexes in the private lists directory.
@@ -407,6 +518,82 @@ impl Apt {
             ),
         }
     }
+}
+
+/// The archive hosts apt named on the output lines that report a failed fetch
+/// or connection. When the output names none (a run stopped at its deadline),
+/// the hosts of the sources this system is configured with.
+pub fn named_hosts(output: &str, configured: &[String]) -> Vec<String> {
+    let mut hosts: Vec<String> = Vec::new();
+    for line in output.lines() {
+        let lower = line.to_lowercase();
+        if !FAILURE_LINE_MARKERS
+            .iter()
+            .any(|marker| lower.contains(marker))
+        {
+            continue;
+        }
+        for captures in HOST.captures_iter(line) {
+            let host = &captures[1];
+            if !hosts.iter().any(|known| known.as_str() == host) {
+                hosts.push(host.to_owned());
+            }
+        }
+    }
+    if hosts.is_empty() {
+        configured.to_vec()
+    } else {
+        hosts
+    }
+}
+
+/// The archive hosts in this system's apt sources (`sources.list` and
+/// `sources.list.d`), named when a failed run names none.
+fn configured_archive_hosts() -> Result<Vec<String>> {
+    let mut files = vec![PathBuf::from("/etc/apt/sources.list")];
+    let directory = Path::new("/etc/apt/sources.list.d");
+    match std::fs::read_dir(directory) {
+        Ok(entries) => {
+            for entry in entries {
+                let entry =
+                    entry.with_context(|| format!("cannot read {}", directory.display()))?;
+                files.push(entry.path());
+            }
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(error).with_context(|| format!("cannot read {}", directory.display()));
+        }
+    }
+    let mut hosts: Vec<String> = Vec::new();
+    for file in files {
+        if !file.is_file() {
+            continue;
+        }
+        let text = read_text(&file)?;
+        for line in text.lines() {
+            let line = line.trim_start();
+            if !(line.starts_with("deb ")
+                || line.starts_with("deb-src ")
+                || line.starts_with("URIs:"))
+            {
+                continue;
+            }
+            for captures in HOST.captures_iter(line) {
+                let host = &captures[1];
+                if !hosts.iter().any(|known| known.as_str() == host) {
+                    hosts.push(host.to_owned());
+                }
+            }
+        }
+    }
+    Ok(hosts)
+}
+
+/// A file's text, lossily decoded; an unreadable file is an error that names it.
+fn read_text(path: &Path) -> Result<String> {
+    let bytes = std::fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// dpkg's architecture name (`amd64`, `arm64`).
@@ -603,6 +790,7 @@ jq:
             |wait| waits.push(wait),
             attempts,
             Duration::from_secs(10),
+            &[],
         );
         (result, made, waits)
     }
@@ -673,6 +861,61 @@ jq:
         assert!(message.contains("an index was not fetched"), "{message}");
         assert!(
             message.contains("Could not resolve 'archive.ubuntu.com'"),
+            "{message}"
+        );
+    }
+
+    /// What §apt-get update§ prints when the probe stopped it at its deadline.
+    const DEADLINE_RUN: &str = "apt-get update did not finish within 300s; stopped\n";
+
+    #[test]
+    fn a_run_stopped_at_its_deadline_is_transient() {
+        assert!(is_transient_update_failure(DEADLINE_RUN));
+    }
+
+    #[test]
+    fn named_hosts_are_the_failed_fetches_or_else_the_configured_sources() {
+        let configured = ["archive.ubuntu.com".to_owned()];
+        assert_eq!(
+            named_hosts(UNREACHABLE_2204, &configured),
+            ["archive.ubuntu.com"]
+        );
+        let connect = "Err:1 https://security.ubuntu.com/ubuntu noble-security InRelease\n  Could not connect to security.ubuntu.com:443\n";
+        assert_eq!(named_hosts(connect, &[]), ["security.ubuntu.com"]);
+        assert_eq!(
+            named_hosts(DEADLINE_RUN, &configured),
+            ["archive.ubuntu.com"]
+        );
+        assert!(named_hosts(DEADLINE_RUN, &[]).is_empty());
+    }
+
+    #[test]
+    fn a_run_stopped_at_its_deadline_is_retried_then_names_the_hosts() {
+        let sources = [
+            "archive.ubuntu.com".to_owned(),
+            "security.ubuntu.com".to_owned(),
+        ];
+        let stopped = UpdateRun {
+            success: false,
+            status: "stopped at its 300s deadline".into(),
+            output: DEADLINE_RUN.into(),
+        };
+        let mut made = 0;
+        let result = update_with_retry(
+            || {
+                made += 1;
+                Ok(stopped.clone())
+            },
+            |_| {},
+            2,
+            Duration::from_secs(1),
+            &sources,
+        );
+        let message = result.unwrap_err().to_string();
+        assert_eq!(made, 2);
+        assert!(message.contains("on all 2 attempts"), "{message}");
+        assert!(
+            message.contains("archive host: archive.ubuntu.com, security.ubuntu.com"),
             "{message}"
         );
     }
@@ -760,6 +1003,7 @@ jq:
             |_| panic!("must not wait"),
             4,
             Duration::from_secs(10),
+            &[],
         );
         assert_eq!(made, 1);
         assert!(

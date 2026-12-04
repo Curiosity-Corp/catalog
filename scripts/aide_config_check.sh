@@ -23,19 +23,38 @@ OUT="${AIDE_CHECK_OUT:-$REPO/aide-config-check}"
 
 die() { echo "aide_config_check: $*" >&2; exit 1; }
 
+# An apt run that does not finish within this many seconds is stopped; the job
+# allows 15 minutes. AIDE_APT_DEADLINE overrides it, for the test of this script.
+APT_DEADLINE="${AIDE_APT_DEADLINE:-300}"
+
+# The archive hosts a failed apt run names: the URIs in its log, else the hosts
+# of the sources it is configured with (a run stopped at the deadline prints none).
+archive_hosts() {
+  local hosts
+  hosts="$(grep -oE 'https?://[^/[:space:]:]+' "$1" 2>/dev/null | sed -E 's#^https?://##' | sort -u || true)"
+  if [ -z "$hosts" ]; then
+    hosts="$(grep -hE '^[[:space:]]*(deb|deb-src|URIs:)' /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null \
+      | grep -oE 'https?://[^/[:space:]:]+' | sed -E 's#^https?://##' | sort -u || true)"
+  fi
+  printf '%s' "${hosts:-none named}" | tr '\n' ' '
+}
+
 [ -r "$EXCLUDES" ] || die "missing $EXCLUDES"
 rm -rf "$WORK"
 mkdir -p "$WORK/apt/lists/partial" "$WORK/apt/cache/archives/partial" "$WORK/root" "$OUT"
 
 # --- AIDE from the distribution archive, without root ------------------------
 apt_user=(-o "Dir::State::Lists=$WORK/apt/lists" -o "Dir::Cache=$WORK/apt/cache"
-          -o Debug::NoLocking=1 -o APT::Get::Assume-Yes=true -o Acquire::Retries=3)
-apt-get "${apt_user[@]}" update >"$OUT/apt.log" 2>&1 \
-  || die "apt-get update failed: $(tail -n 5 "$OUT/apt.log")"
+          -o Debug::NoLocking=1 -o APT::Get::Assume-Yes=true -o Acquire::Retries=3
+          -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o APT::Update::Error-Mode=any)
+# Bounded, so a stalled archive stops at the deadline and not at the job's timeout;
+# Error-Mode=any makes apt exit non-zero when any source failed (catalog#197).
+timeout --kill-after=30 "${APT_DEADLINE}" apt-get "${apt_user[@]}" update >"$OUT/apt.log" 2>&1 \
+  || die "apt-get update failed or stopped after ${APT_DEADLINE}s; archive host(s): $(archive_hosts "$OUT/apt.log"); last output: $(tail -n 5 "$OUT/apt.log" | tr '\n' ' ')"
 # --download-only resolves against this container's dpkg status, so only what
 # the image lacks is fetched; dpkg-deb unpacks each package into $WORK/root.
-apt-get "${apt_user[@]}" install --download-only --no-install-recommends aide aide-common \
-  >>"$OUT/apt.log" 2>&1 || die "downloading aide failed: $(tail -n 5 "$OUT/apt.log")"
+timeout --kill-after=30 "${APT_DEADLINE}" apt-get "${apt_user[@]}" install --download-only --no-install-recommends aide aide-common \
+  >>"$OUT/apt.log" 2>&1 || die "downloading aide failed or stopped after ${APT_DEADLINE}s; archive host(s): $(archive_hosts "$OUT/apt.log"): $(tail -n 5 "$OUT/apt.log")"
 shopt -s nullglob
 debs=("$WORK"/apt/cache/archives/*.deb)
 [ "${#debs[@]}" -gt 0 ] || die "apt-get downloaded no packages"

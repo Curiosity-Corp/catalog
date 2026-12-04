@@ -482,7 +482,7 @@ policy:
       tests/test_agent_cpu_policy.py tests/test_hypersystem_desktop.py
       tests/test_galaxy_fetch_isolation.py tests/test_fetch_collections_retry.py tests/test_third_party_left_out.py
       tests/test_module_tmpdir.py tests/test_variable_names.py tests/test_capabilities.py
-      tests/test_aide_scope.py tests/test_ci_draft_lane.py tests/test_release_evidence.py tests/test_supply_chain_scans.py
+      tests/test_aide_scope.py tests/test_apt_fail_fast.py tests/test_ci_draft_lane.py tests/test_release_evidence.py tests/test_supply_chain_scans.py
 
 # catalog#185: prove roles/developer_workstation/files/aide/zz_workstation_excludes
 # with the distribution's own AIDE, as security.yml requires. The script

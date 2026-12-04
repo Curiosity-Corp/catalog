@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- CI apt fetches fail fast and name the unreachable archive host (catalog#197). `apt-get update` in the aide-config-check job, the Debian quickstart and Debian 13 VM runs now runs with `APT::Update::Error-Mode=any` and a 30-second HTTP timeout, so a source that cannot be fetched fails the run instead of exiting 0. The catalog-tools package probe (platform-packages) and the aide job also stop an update that runs past five minutes, retry it with backoff, and name the archive host in the failure (`archive host: <host>`) rather than reporting a missing package. `tests/test_apt_fail_fast.py` runs the aide job against an apt stub.
+
 ### Added
 
 - PIA tray icon and menu entry (devices/overview#97, `docs/pia-tunnel.md#tray-icon-and-menu-entry`): hosts that route an app through the PIA tunnel get `curiosity-pia-tray`, a GTK system tray icon started at login that shows connected (green) or disconnected (grey) with the region in its tooltip, and a menu with Connect, Disconnect and Region. "PIA VPN" is added to the app menu, the Openbox menu and the tint2 launcher. The icon only drives the tunnel manager through new exact sudo rules: `status --json`, `pause` (the tunnel goes, the namespace stays closed, and the watchdog, `ensure` and ansible-pull leave it off until `resume` or a reboot), `resume`, `regions` and `set-region` (checked against PIA's list, kept root-only in `/var/lib/curiosity-pia-tunnel/region.json`). `tests/test_pia_tray.py`, `tests/test_pia_tunnel.py`.
