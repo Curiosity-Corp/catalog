@@ -141,10 +141,6 @@ SINK_FLAP_SAME = 3
 # tv_mac, at most once per this many seconds. Only input wakes it: a TV turned
 # off with nobody at the keyboard stays off.
 TV_WAKE_GAP = 60
-# Problems that are only the sink being asleep. With the TV in standby or off
-# these are the expected state, not a broken picture: the verdict reads
-# tv-standby / tv-off, so BROKEN counts only real faults (catalog#222).
-SINK_ASLEEP = {"output-disconnected", "kernel-disconnected", "link-lost", "no-mode", "dpms-off"}
 
 
 def log(message: str, **fields: Any) -> None:
@@ -458,15 +454,16 @@ class Assessment:
     facts: dict[str, Any]
 
     def summary(self, tv: str | None = None) -> str:
-        """tv: the debounced TV power state, when known."""
-        facts = " ".join(f"{k}={v}" for k, v in sorted(self.facts.items()))
-        if self.ok:
-            head = "ok"
-        elif tv in TV_NOT_ON and set(self.problems) <= SINK_ASLEEP:
-            head = f"tv-{tv} " + ",".join(self.problems)
-        else:
-            head = "BROKEN " + ",".join(self.problems)
-        return f"{head} {facts}".strip()
+        """tv: the TV power API's reading, when known. It is logged as a fact
+        and never softens the verdict: the TV reports standby while its screen
+        is on and losing picture, so a lost picture is BROKEN whatever that
+        API says (catalog#222)."""
+        facts = dict(self.facts)
+        if tv:
+            facts["tv_api"] = tv
+        facts_text = " ".join(f"{k}={v}" for k, v in sorted(facts.items()))
+        head = "ok" if self.ok else "BROKEN " + ",".join(self.problems)
+        return f"{head} {facts_text}".strip()
 
 
 def assess(cfg: Config, deep: bool = False) -> Assessment:

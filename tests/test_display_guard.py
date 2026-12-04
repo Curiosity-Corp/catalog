@@ -1552,12 +1552,15 @@ def test_no_wake_without_a_tv_mac(env: Path, tmp_path: Path, monkeypatch: pytest
 # names the TV state so the three-day check counts only real faults.
 
 
-def test_a_disconnect_with_the_tv_asleep_reads_tv_standby_not_broken() -> None:
+def test_a_lost_picture_is_broken_whatever_the_tv_api_says() -> None:
+    # The CEO sees the TV on with no picture while its API reads standby:
+    # the API reading is a logged fact, never a reason to soften BROKEN.
     result = guard.Assessment(ok=False, problems=["output-disconnected", "kernel-disconnected"], facts={})
-    assert result.summary(tv="standby").startswith("tv-standby ")
-    assert result.summary(tv="off").startswith("tv-off ")
-    assert result.summary(tv="on").startswith("BROKEN output-disconnected")
-    assert result.summary().startswith("BROKEN output-disconnected")
+    for tv in ("standby", "off", "on"):
+        line = result.summary(tv=tv)
+        assert line.startswith("BROKEN output-disconnected,kernel-disconnected")
+        assert f"tv_api={tv}" in line
+    assert result.summary() == "BROKEN output-disconnected,kernel-disconnected"
 
 
 def test_a_wrong_mode_with_the_tv_asleep_is_still_broken() -> None:
