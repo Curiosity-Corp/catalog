@@ -174,3 +174,17 @@ def test_a_collector_sample_with_its_own_dpms_off_is_planned() -> None:
                 "summary": {"lane_lock": "cccc"}}]
     events = proof.dropouts(proof.parse_guard(lines), records)
     assert [e.when.isoformat() for e in events] == ["2026-12-05T17:00:00+00:00"]
+
+
+def test_no_api_url_writes_the_verdict_and_says_not_posted(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    token = tmp_path / "token"
+    token.write_text("x\n")
+    result = {"pass": False, "need": 3, "days": []}
+    assert proof.post(result, token_file=token, project="Curiosity-Corp/catalog", issue=222, api="") is False
+    assert "not posted: no GitLab API URL configured" in capsys.readouterr().out
+
+
+def test_the_service_takes_the_api_url_from_the_inventory() -> None:
+    service = SERVICE.read_text()
+    assert "workstation_display_proof_gitlab_api" in service
+    assert "developerdojo" not in (SCRIPT.read_text() + service).lower()

@@ -204,6 +204,9 @@ def post(result: dict[str, Any], token_file: Path, project: str, issue: int, api
     if not token:
         log("not posted: credential absent", token_file=token_file)
         return False
+    if not api:
+        log("not posted: no GitLab API URL configured")
+        return False
     url = f"{api}/projects/{urllib.parse.quote(project, safe='')}/issues/{issue}/notes"
     body = json.dumps({"body": note_body(result, host or socket.gethostname())}).encode()
     request = urllib.request.Request(url, data=body, method="POST", headers={
@@ -233,7 +236,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--token-file", type=Path, default=Path("/etc/curiosity/display-proof-gitlab-token"))
     ap.add_argument("--project", default="Curiosity-Corp/catalog")
     ap.add_argument("--issue", type=int, default=222)
-    ap.add_argument("--api", default="https://git.developerdojo.org/api/v4")
+    # The GitLab API URL comes from the host's private inventory (the public role
+    # names no private host); without it the verdict is written and not posted.
+    ap.add_argument("--api", default="")
     args = ap.parse_args(argv)
 
     now = dt.datetime.now().astimezone()
