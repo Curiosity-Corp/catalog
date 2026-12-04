@@ -1,0 +1,29 @@
+# Managed by curiosity.workstation (tasks/display-proof.yml). Do not edit.
+# Daily model-free picture-dropout check of {{ workstation_minimal_desktop_display_guard.output }} (catalog#222).
+# Reads the guard journal and /var/lib/curiosity-display-chain/history.jsonl,
+# writes /var/lib/curiosity-display-proof/{latest.json,history.jsonl} and posts
+# a red result on the catalog issue when the token file is present and the
+# host's private inventory sets workstation_display_proof_gitlab_api.
+[Unit]
+Description=Curiosity display proof: picture dropouts on {{ workstation_minimal_desktop_display_guard.output }} over the last three days
+Documentation=file:///usr/local/sbin/curiosity-display-proof
+ConditionVirtualization=!container
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/curiosity-display-proof --days 3 --post --token-file {{ workstation_display_proof_token_file | default('/etc/curiosity/display-proof-gitlab-token') }}{% if workstation_display_proof_gitlab_api | default('') %} --api {{ workstation_display_proof_gitlab_api }}{% endif %}
+# Exit 1 is a red verdict, already logged and posted, not a unit failure.
+SuccessExitStatus=1
+SyslogIdentifier=curiosity-display-proof
+StateDirectory=curiosity-display-proof
+StateDirectoryMode=0755
+UMask=0022
+Nice=10
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+MemoryMax=128M
+TimeoutStartSec=120

@@ -83,6 +83,13 @@ def read_text(path: Path, limit: int = DEBUGFS_MAX_BYTES) -> str:
         return handle.read(limit).decode("utf-8", "replace")
 
 
+def connector_dpms(connector: Path) -> str | None:
+    try:
+        return read_text(connector / "dpms", 64).strip() or None
+    except OSError:
+        return None
+
+
 def card_pci_address(connector: Path) -> str | None:
     card = connector.name.split("-", 1)[0]
     device = SYSFS_DRM / card / "device"
@@ -272,6 +279,9 @@ def collect(output: str, trigger: str = "timer") -> dict[str, object]:
         "trigger": trigger,
         "connector": connector.name,
         "status": status,
+        # DPMS of the connector at this sample (catalog#222): a link down with
+        # the screen blanked is planned, with it On it is a picture dropout.
+        "dpms": connector_dpms(connector),
         "pci": pci,
         "aux": aux_node.name,
         "kernel": os.uname().release,

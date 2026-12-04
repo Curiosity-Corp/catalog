@@ -1,0 +1,11 @@
+# Managed by curiosity.workstation (tasks/display-proof.yml). Do not edit.
+[Unit]
+Description=Check the last three days for picture dropouts, daily (catalog#222)
+
+[Timer]
+OnCalendar=*-*-* 06:30:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target
