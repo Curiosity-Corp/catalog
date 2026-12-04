@@ -232,3 +232,18 @@ def test_debian13_laptop_jobs_use_debian13_python() -> None:
     assert "enabled" not in rule and "matchUpdateTypes" not in rule, (
         "the rule must not stop digest updates of the 3.13 tags"
     )
+
+
+def test_streamstack_doc_has_the_subtree_removal_gate() -> None:
+    doc = (ROOT / "docs/streamstack.md").read_text()
+    assert doc.count("## Removing the vendored subtree") == 1
+    section = doc.split("## Removing the vendored subtree", 1)[1].split("\n## ", 1)[0]
+    for needle in (
+        "workstation_streamstack_source",
+        "dpkg-query",
+        "galaxy.yml",
+        "THIRD_PARTY.md",
+        "REUSE.toml",
+        "files/streamstack-apt-public.gpg",
+    ):
+        assert needle in section, needle
