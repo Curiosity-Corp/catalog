@@ -70,6 +70,7 @@ import os
 import re
 import select
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -133,6 +134,16 @@ BUSY = 3
 SINK_FLAP_COUNT = 5
 SINK_FLAP_WINDOW = 120
 SINK_FLAP_SAME = 3
+# catalog#222: after the DPMS blank the TV drops to standby or off and nothing
+# turned it back on; input un-blanked X but the TV stayed dark 20-379 min
+# (dm45s2 2026-12-01..04). Input while the TV is not on sends Wake-on-LAN to
+# tv_mac, at most once per this many seconds. Only input wakes it: a TV turned
+# off with nobody at the keyboard stays off.
+TV_WAKE_GAP = 60
+# Problems that are only the sink being asleep. With the TV in standby or off
+# these are the expected state, not a broken picture: the verdict reads
+# tv-standby / tv-off, so BROKEN counts only real faults (catalog#222).
+SINK_ASLEEP = {"output-disconnected", "kernel-disconnected", "link-lost", "no-mode", "dpms-off"}
 
 
 def log(message: str, **fields: Any) -> None:
@@ -445,9 +456,16 @@ class Assessment:
     problems: list[str]
     facts: dict[str, Any]
 
-    def summary(self) -> str:
+    def summary(self, tv: str | None = None) -> str:
+        """tv: the debounced TV power state, when known."""
         facts = " ".join(f"{k}={v}" for k, v in sorted(self.facts.items()))
-        return f"{'ok' if self.ok else 'BROKEN ' + ','.join(self.problems)} {facts}".strip()
+        if self.ok:
+            head = "ok"
+        elif tv in TV_NOT_ON and set(self.problems) <= SINK_ASLEEP:
+            head = f"tv-{tv} " + ",".join(self.problems)
+        else:
+            head = "BROKEN " + ",".join(self.problems)
+        return f"{head} {facts}".strip()
 
 
 def assess(cfg: Config, deep: bool = False) -> Assessment:
@@ -726,7 +744,7 @@ def repair(cfg: Config, reason: str, force: bool = False, since: float | None = 
             # person can still run repair --reason manual-force.
             log("wake with the pinned mode up and the link locked; not re-applying", reason=reason)
             force = False
-        log("assessed", reason=reason, forced=force, verdict=result.summary())
+        log("assessed", reason=reason, forced=force, verdict=result.summary(tv=state.get("tv_power")))
         if result.ok and not force:
             state["healthy_at"] = time.time()
             save_state(state)
@@ -807,6 +825,30 @@ def tv_power(host: str, mac: str = "") -> str:
         return "off"
     device = data.get("device", {}) if isinstance(data, dict) else {}
     return "standby" if str(device.get("PowerState", "on")).lower() == "standby" else "on"
+
+
+def magic_packet(mac: str) -> bytes:
+    return b"\xff" * 6 + bytes.fromhex(mac.replace(":", "")) * 16
+
+
+def wake_tv(mac: str) -> bool:
+    """Broadcast Wake-on-LAN to the TV (Samsung: Power On with Mobile). True if sent."""
+    seam = os.environ.get("CURIOSITY_DISPLAY_GUARD_WOL_FILE")
+    if seam:  # test seam: one line per send
+        with open(seam, "a", encoding="utf-8") as out:
+            out.write(mac + "\n")
+        return True
+    packet = magic_packet(mac)
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            for _ in range(3):  # Wi-Fi drops broadcasts; a few copies cost nothing
+                for port in (9, 7):
+                    sock.sendto(packet, ("255.255.255.255", port))
+    except OSError as exc:
+        log("tv wake failed", error=exc)
+        return False
+    return True
 
 
 def idle_ms() -> int | None:
@@ -973,6 +1015,7 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
     x_up = False
     x_disconnected = False
     last_tv_poll = 0.0
+    last_tv_wake = 0.0
     tv: str | None = None
     flap = SinkFlap()
     state = load_state()
@@ -1007,7 +1050,13 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
         sink = read_text(f"{conn}/status") if conn else None
         dpms = read_text(f"{conn}/dpms") if conn else None
         previous_tv = detector.tv
-        events = detector.feed(tv, sink, dpms, idle_ms())
+        idle = idle_ms()
+        events = detector.feed(tv, sink, dpms, idle)
+        if cfg.tv_mac and detector.tv in TV_NOT_ON and idle is not None \
+                and idle < WakeDetector.ACTIVE_BELOW_MS and now - last_tv_wake >= TV_WAKE_GAP:
+            last_tv_wake = now
+            if wake_tv(cfg.tv_mac):
+                log("tv wake sent: input while the TV is " + detector.tv, tv_mac=cfg.tv_mac, idle_ms=idle)
         if detector.tv != previous_tv:
             log("tv power", state=detector.tv, previous=previous_tv)
             state = load_state()
@@ -1099,7 +1148,7 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
         else:
             bad_ticks += 1
             if bad_ticks >= 2:  # a second consecutive sample: not a modeset in flight
-                log("watchdog: output is broken", verdict=result.summary())
+                log("watchdog: output is broken", verdict=result.summary(tv=detector.tv))
                 repair(cfg, "watchdog")
                 bad_ticks = 0
         sleep(interval)

@@ -1465,3 +1465,101 @@ def test_a_manual_force_still_reapplies_a_healthy_output(env: Path, monkeypatch:
     monkeypatch.setattr(guard, "run", x.run)
     assert guard.repair(_cfg(), "manual-force") == 0
     assert x.offs() == 1
+
+
+# --- catalog#222: input with the TV asleep wakes the TV ------------------------------
+# dm45s2 2026-12-01..04: after the 60-min DPMS blank the TV drops to standby or
+# off, and nothing turned it back on when the CEO came back: input un-blanked X
+# (dpms-on) but the TV stayed dark 20 to 379 minutes. Input while the TV is not
+# on now sends Wake-on-LAN to the TV's MAC, rate-limited.
+
+MAC = "70:09:71:93:5a:20"
+
+
+def test_the_magic_packet_is_six_ff_then_sixteen_macs() -> None:
+    packet = guard.magic_packet(MAC)
+    assert packet == b"\xff" * 6 + bytes.fromhex("700971935a20") * 16
+
+
+def test_wake_tv_test_seam_records_each_send(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    seam = tmp_path / "wol"
+    monkeypatch.setenv("CURIOSITY_DISPLAY_GUARD_WOL_FILE", str(seam))
+    assert guard.wake_tv(MAC) is True
+    assert seam.read_text().split() == [MAC]
+
+
+def _wake_watch(env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tv_state: str,
+                idle: "list[int | None]", ticks: int = 30) -> list[str]:
+    _kernel_connector(env)
+    x = FakeX(("7680x4320", "60"))
+    monkeypatch.setattr(guard, "run", x.run)
+    tv = tmp_path / "tv"
+    tv.write_text(tv_state + "\n")
+    wol = tmp_path / "wol"
+    monkeypatch.setenv("CURIOSITY_DISPLAY_GUARD_TV_FILE", str(tv))
+    monkeypatch.setenv("CURIOSITY_DISPLAY_GUARD_WOL_FILE", str(wol))
+    clock = Clock(monkeypatch, ticks=ticks)
+    monkeypatch.setattr(guard, "idle_ms", lambda: idle[min(clock.tick, len(idle) - 1)])
+    cfg = _cfg()
+    cfg.tv_mac = MAC
+    _watch(cfg)
+    return wol.read_text().split() if wol.exists() else []
+
+
+def test_input_while_the_tv_is_in_standby_sends_one_wake(
+    env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Away an hour, then keys pressed for 30 s (six ticks of fresh input).
+    idle = [3_600_000] * 4 + [500] * 6 + [60_000] * 20
+    assert _wake_watch(env, tmp_path, monkeypatch, "standby", idle) == [MAC]
+
+
+def test_input_with_the_tv_still_asleep_is_retried_after_the_gap(
+    env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Someone keeps pressing keys for two minutes and the TV never answers.
+    idle = [3_600_000] * 2 + [500] * 28
+    sent = _wake_watch(env, tmp_path, monkeypatch, "standby", idle)
+    assert 2 <= len(sent) <= 1 + (28 * 5) // guard.TV_WAKE_GAP
+
+
+def test_no_wake_without_input(env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The CEO turned the TV off and walked away: never turn it back on by itself.
+    assert _wake_watch(env, tmp_path, monkeypatch, "standby", [3_600_000]) == []
+
+
+def test_no_wake_with_the_tv_on(env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _wake_watch(env, tmp_path, monkeypatch, "on", [500]) == []
+
+
+def test_no_wake_without_a_tv_mac(env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _kernel_connector(env)
+    monkeypatch.setattr(guard, "run", FakeX(("7680x4320", "60")).run)
+    tv = tmp_path / "tv"
+    tv.write_text("standby\n")
+    wol = tmp_path / "wol"
+    monkeypatch.setenv("CURIOSITY_DISPLAY_GUARD_TV_FILE", str(tv))
+    monkeypatch.setenv("CURIOSITY_DISPLAY_GUARD_WOL_FILE", str(wol))
+    Clock(monkeypatch, ticks=10)
+    monkeypatch.setattr(guard, "idle_ms", lambda: 500)
+    _watch()
+    assert not wol.exists()
+
+
+# --- catalog#222: a TV in standby is not a BROKEN picture -----------------------------
+# 1122 of 1178 BROKEN verdicts on dm45s2 (Nov 28 - Dec 4) were output-disconnected
+# with the TV in standby or off: the sink is asleep, not the link. The verdict
+# names the TV state so the three-day check counts only real faults.
+
+
+def test_a_disconnect_with_the_tv_asleep_reads_tv_standby_not_broken() -> None:
+    result = guard.Assessment(ok=False, problems=["output-disconnected", "kernel-disconnected"], facts={})
+    assert result.summary(tv="standby").startswith("tv-standby ")
+    assert result.summary(tv="off").startswith("tv-off ")
+    assert result.summary(tv="on").startswith("BROKEN output-disconnected")
+    assert result.summary().startswith("BROKEN output-disconnected")
+
+
+def test_a_wrong_mode_with_the_tv_asleep_is_still_broken() -> None:
+    result = guard.Assessment(ok=False, problems=["output-disconnected", "wrong-mode"], facts={})
+    assert result.summary(tv="standby").startswith("BROKEN ")
