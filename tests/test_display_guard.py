@@ -38,21 +38,30 @@ def _load() -> ModuleType:
 
 guard = _load()
 
+# catalog#222 (ADR 0012): choice 1 of the 8K low-refresh order, CVT-RB1 7680x4320 at
+# 30 Hz, 1030.25 MHz: 24.73 Gbps at 8 bpc RGB, 95.4% of the HBR3 x4 payload, no DSC.
+RB1_NAME = "7680x4320_30rb1"
+RB1_MODELINE = f"{RB1_NAME} 1030.25 7680 7728 7760 7840 4320 4323 4328 4381 +hsync -vsync"
+
 
 class FakeX:
     """A tiny stand-in for X + the helper: records every command the guard runs."""
 
-    def __init__(self, active: tuple[str, str] | None, listed_8k60: bool = True, recovers: bool = True) -> None:
-        self.active = active  # (mode, rate) or None
+    def __init__(
+        self, active: tuple[str, str] | None, listed_8k60: bool = True, recovers: bool = True, rb1: bool = False
+    ) -> None:
+        self.active = active  # (mode, rate) or None; the mode may be a named user mode
         self.listed_8k60 = listed_8k60
         self.recovers = recovers
+        self.rb1 = rb1  # DP-4 lists the CVT-RB1 8K30 user mode (catalog#222)
         self.calls: list[list[str]] = []
 
     def render(self) -> str:
         rates = "60.00 " if self.listed_8k60 else ""
         if self.active:
             mode, rate = self.active
-            head = f"DP-4 connected primary {mode}+0+0 (normal left inverted right x axis y axis) 1872mm x 1053mm\n"
+            size = mode.split("_")[0]
+            head = f"DP-4 connected primary {size}+0+0 (normal left inverted right x axis y axis) 1872mm x 1053mm\n"
         else:
             head = "DP-4 connected (normal left inverted right x axis y axis)\n"
         lines = [head]
@@ -64,6 +73,9 @@ class FakeX:
             lines.append(f"   7680x4320     {rates}30.00\n")
         is_4k = bool(self.active and self.active[0] == "3840x2160")
         lines.append("   3840x2160     60.00*+\n" if is_4k else "   3840x2160     60.00 +\n")
+        if self.rb1:
+            star = "*" if self.active and self.active[0] == RB1_NAME else " "
+            lines.append(f"   {RB1_NAME}  30.00{star}\n")
         lines.append("DP-3 connected (normal left inverted right x axis y axis)\n   7680x4320     30.00\n")
         return "Screen 0: minimum 320 x 200, current 7680 x 4320, maximum 16384 x 16384\n" + "".join(lines)
 
@@ -75,12 +87,16 @@ class FakeX:
             self.active = None
             return 0, ""
         if cmd[0] == guard.HELPER:
-            if self.listed_8k60 and self.recovers:
+            if self.rb1 and self.recovers:
+                self.active = (RB1_NAME, "30")
+            elif self.listed_8k60 and self.recovers:
                 self.active = ("7680x4320", "60")
             return 0, ""
         if cmd[:2] == ["xrandr", "--output"] and "--mode" in cmd:
             if cmd[cmd.index("--mode") + 1] == "7680x4320" and self.listed_8k60 and self.recovers:
                 self.active = ("7680x4320", "60")
+            if cmd[cmd.index("--mode") + 1] == RB1_NAME and self.rb1 and self.recovers:
+                self.active = (RB1_NAME, "30")
             return 0, ""
         if cmd[:2] == ["xset", "q"]:
             return 0, "DPMS is Disabled"
@@ -641,15 +657,25 @@ def test_profile_pins_the_tv_mac() -> None:
 PROP = "Screen 0: minimum 16 x 16, current 7680 x 4320, maximum 32767 x 32767\n"
 
 
-def _run_helper(query: str, conf: str | None, outputs: str = "DP-4\nDP-3\n") -> list[str]:
+def _run_helper(
+    query: str, conf: str | None, outputs: str = "DP-4\nDP-3\n", query_after_addmode: str | None = None
+) -> list[str]:
+    """Run the helper against a fake xrandr; query_after_addmode is what --query
+    prints once an --addmode has run (X then lists the added user mode)."""
     with tempfile.TemporaryDirectory(prefix="guard-helper-") as temp_dir:
         root = Path(temp_dir)
         (root / "bin").mkdir()
         (root / "query").write_text(query)
+        if query_after_addmode is not None:
+            (root / "query2").write_text(query_after_addmode)
         fake = root / "bin/xrandr"
         fake.write_text(
             "#!/bin/sh\n"
-            'if [ "$1" = "--query" ]; then cat "$FAKE_ROOT/query"; exit 0; fi\n'
+            'if [ "$1" = "--query" ]; then\n'
+            '    if [ -e "$FAKE_ROOT/added" ] && [ -e "$FAKE_ROOT/query2" ]; then cat "$FAKE_ROOT/query2"; exit 0; fi\n'
+            '    cat "$FAKE_ROOT/query"; exit 0\n'
+            'fi\n'
+            'if [ "$1" = "--addmode" ]; then : >"$FAKE_ROOT/added"; fi\n'
             'printf "%s\\n" "$*" >>"$FAKE_ROOT/calls"\n'
         )
         fake.chmod(0o755)
@@ -712,10 +738,13 @@ def test_scripts_are_executable_and_valid() -> None:
     subprocess.run(["sh", "-n", str(HELPER)], check=True)
 
 
-def test_deskmeet_profile_pins_dp4_8k60_consistently_with_console_video() -> None:
+def test_deskmeet_profile_pin_and_console_video_agree_on_output_and_size() -> None:
+    # ADR 0012: X runs the CVT-RB1 8K30 pin; the console keeps the TV's own CTA
+    # 8K60 (VIC 199), because the kernel video= argument cannot name a custom
+    # timing. Output and resolution still agree; only the refresh differs.
     profile = DEFAULTS["workstation_hardware_profiles"]["deskmeet-b760"]
     pin = profile["display_guard"]
-    assert profile["console_video"] == f"{pin['output']}:{pin['mode']}@{pin['rate']}"
+    assert profile["console_video"] == f"{pin['output']}:{pin['mode']}@60"
     assert profile["display_outputs"][0] == pin["output"]
     assert pin["lane_count"] == 4 and pin["tv_host"]
     for name, other in DEFAULTS["workstation_hardware_profiles"].items():
@@ -726,6 +755,9 @@ def test_deskmeet_profile_pins_dp4_8k60_consistently_with_console_video() -> Non
 def test_guard_files_units_and_triggers_are_installed() -> None:
     conf = _task("Pin the display output and mode")["ansible.builtin.copy"]
     assert "output={{ workstation_minimal_desktop_display_guard.output }}" in conf["content"]
+    assert "modeline={{ workstation_minimal_desktop_display_guard.modeline | default('') }}" in conf["content"]
+    checks = " ".join(_task("Validate the display guard settings")["ansible.builtin.assert"]["that"])
+    assert "workstation_minimal_desktop_display_guard.modeline" in checks
     udev = _task("udev trigger")["ansible.builtin.copy"]["content"]
     assert 'ENV{HOTPLUG}=="1"' in udev and "curiosity-display-guard@hotplug.service" in udev
     sleep_hook = _task("resume hook")["ansible.builtin.copy"]
@@ -1027,13 +1059,28 @@ def test_an_echo_that_finds_the_picture_broken_still_repairs(env: Path, monkeypa
     assert x.active == ("7680x4320", "60")
 
 
-def test_deskmeet_pins_8k60_on_dp4() -> None:
-    """catalog#194: 7680x4320@30 never trained through the DP-4 converter (the sink
-    dropped hotplug every ~10 s, no picture); 8K60 with DSC holds. Pin and console agree."""
+def test_deskmeet_pins_8k30_cvt_rb1_on_dp4() -> None:
+    """catalog#222 (ADR 0012, choice 1): 7680x4320 stays, the refresh drops to 30 Hz
+    over CVT-RB1, which carries 8 bpc RGB inside HBR3 x4 without DSC. It is not the
+    CTA VIC 196 8K30 of catalog#194 (that one needs 28.51 Gbps and went out at
+    6 bpc): the pin names its own modeline, so X can never pick VIC 196 for it."""
     profile = DEFAULTS["workstation_hardware_profiles"]["deskmeet-b760"]
     pin = profile["display_guard"]
-    assert (pin["output"], pin["mode"], pin["rate"]) == ("DP-4", "7680x4320", 60)
+    assert (pin["output"], pin["mode"], pin["rate"]) == ("DP-4", "7680x4320", 30)
+    assert pin["modeline"] == RB1_MODELINE
+    name, clock, *timing = pin["modeline"].split()
+    assert name.startswith(pin["mode"] + "_")
+    hdisp, _, _, htotal, vdisp, _, _, vtotal = (int(t) for t in timing[:8])
+    assert f"{hdisp}x{vdisp}" == pin["mode"]
+    refresh = float(clock) * 1e6 / (htotal * vtotal)
+    assert round(refresh) == pin["rate"]
+    # 8 bpc RGB fits the DP payload (810000 kHz x 10 x 4 lanes x 0.8 / 8) with no DSC
+    assert float(clock) * 1e6 * 24 < 25.92e9
+    # ... and 10 bpc does not, so i915 settles on 8 bpc for it, never 6
+    assert float(clock) * 1e6 * 30 > 25.92e9
     assert profile["console_video"] == "DP-4:7680x4320@60"
+    adr = (ROOT / "docs/decisions/0012-dm45s2-8k-low-refresh.md").read_text()
+    assert RB1_MODELINE in adr
 
 
 PIN30 = "output=DP-4\nmode=7680x4320\nrate=30\n"
@@ -1465,3 +1512,166 @@ def test_a_manual_force_still_reapplies_a_healthy_output(env: Path, monkeypatch:
     monkeypatch.setattr(guard, "run", x.run)
     assert guard.repair(_cfg(), "manual-force") == 0
     assert x.offs() == 1
+
+
+# --- catalog#222 (ADR 0012): an 8K30 pin by CVT-RB1 modeline ----------------------
+# VIC 196 (CTA 8K30, 1188 MHz) needs 28.51 Gbps at 8 bpc RGB, more than HBR3 x4
+# carries, so i915 sends it at 6 bpc. CVT-RB1 8K30 (1030.25 MHz) fits at 8 bpc with
+# no DSC. X names a user mode after its modeline, so the pin is the name: matching
+# on 7680x4320@30 alone would accept VIC 196.
+
+PIN_RB1 = f"output=DP-4\nmode=7680x4320\nrate=30\nmodeline={RB1_MODELINE}\n"
+DP4_WITHOUT_RB1 = PROP + (
+    "DP-4 connected primary 7680x4320+0+0 (normal left inverted right x axis y axis)\n"
+    "   7680x4320     60.00*   30.00\n   3840x2160     60.00 +\n"
+    "DP-3 connected (normal left inverted right x axis y axis)\n   7680x4320     30.00\n"
+)
+DP4_WITH_RB1 = PROP + (
+    "DP-4 connected primary 7680x4320+0+0 (normal left inverted right x axis y axis)\n"
+    "   7680x4320     60.00*   30.00\n   3840x2160     60.00 +\n"
+    f"   {RB1_NAME}  30.00\n"
+    "DP-3 connected (normal left inverted right x axis y axis)\n   7680x4320     30.00\n"
+)
+
+
+def _rb1_cfg() -> "guard.Config":
+    return guard.Config(output="DP-4", mode="7680x4320", rate=30.0, tv_host="", modeline=RB1_MODELINE)
+
+
+def test_helper_applies_a_listed_rb1_pin_by_name() -> None:
+    calls = _run_helper(DP4_WITH_RB1, PIN_RB1)
+    assert calls[0] == f"--output DP-4 --mode {RB1_NAME} --primary --output DP-3 --off"
+    assert not any(c.startswith("--newmode") for c in calls)
+
+
+def test_helper_creates_and_adds_the_rb1_mode_when_x_does_not_list_it() -> None:
+    calls = _run_helper(DP4_WITHOUT_RB1, PIN_RB1, query_after_addmode=DP4_WITH_RB1)
+    assert calls[:3] == [
+        f"--newmode {RB1_MODELINE}",
+        f"--addmode DP-4 {RB1_NAME}",
+        f"--output DP-4 --mode {RB1_NAME} --primary --output DP-3 --off",
+    ]
+
+
+def test_helper_never_applies_the_cta_8k30_for_an_rb1_pin() -> None:
+    # X refuses the added mode: VIC 196 at 30 Hz is listed, but it is not the pin.
+    calls = _run_helper(DP4_WITHOUT_RB1, PIN_RB1)
+    assert not any("--mode 7680x4320 " in c for c in calls), calls
+    assert f"pinned mode {RB1_NAME} is not listed for DP-4" in calls[-1]
+
+
+def test_helper_does_not_count_an_unattached_user_mode_as_listed() -> None:
+    # xrandr --query prints user modes not added to any output after the outputs,
+    # with no refresh column; such a mode cannot be applied to DP-4 yet.
+    query = DP4_WITHOUT_RB1 + f"  {RB1_NAME} (0x1c5) 1030.250MHz +HSync -VSync\n"
+    calls = _run_helper(query, PIN_RB1, query_after_addmode=DP4_WITH_RB1)
+    assert f"--addmode DP-4 {RB1_NAME}" in calls
+    assert f"--output DP-4 --mode {RB1_NAME} --primary --output DP-3 --off" in calls
+
+
+def test_helper_ignores_an_invalid_modeline_and_keeps_the_size_and_rate_pin() -> None:
+    conf = "output=DP-4\nmode=7680x4320\nrate=30\nmodeline=3840x2160_30 1 2 3\n"
+    calls = _run_helper(DP4_WITHOUT_RB1, conf)
+    assert calls[0] == "--output DP-4 --mode 7680x4320 --rate 30.00 --primary --output DP-3 --off"
+    assert "ignoring invalid modeline" in calls[-1]
+    assert not any(c.startswith(("--newmode", "--addmode")) for c in calls)
+
+
+def test_load_config_reads_the_modeline(env: Path) -> None:
+    conf = Path(guard.CONF_PATH)
+    conf.write_text(f"output=DP-4\nmode=7680x4320\nrate=30\nmodeline={RB1_MODELINE.replace(' ', '   ', 2)}\n")
+    cfg = guard.load_config(str(conf))
+    assert cfg.modeline == RB1_MODELINE
+    assert cfg.mode_name == RB1_NAME
+    assert cfg.size == (7680, 4320)
+    plain = Path(guard.CONF_PATH).with_name("plain.conf")
+    plain.write_text("output=DP-4\nmode=7680x4320\nrate=60\n")
+    cfg = guard.load_config(str(plain))
+    assert cfg.modeline == "" and cfg.mode_name == "7680x4320"
+
+
+@pytest.mark.parametrize(
+    ("rate", "modeline"),
+    [
+        ("30", "3840x2160_30 1030.25 7680 7728 7760 7840 4320 4323 4328 4381 +hsync -vsync"),  # another size
+        ("30", f"{RB1_NAME} 1030.25 7680 7728 7760 7840 4320 4323 4328 +hsync -vsync"),  # a field short
+        ("30", f"{RB1_NAME} 1030.25 3840 7728 7760 7840 4320 4323 4328 4381 +hsync -vsync"),  # 3840 wide
+        ("60", RB1_MODELINE),  # a 30 Hz timing under a 60 Hz pin
+    ],
+)
+def test_load_config_refuses_a_modeline_that_disagrees_with_the_pin(env: Path, rate: str, modeline: str) -> None:
+    conf = Path(guard.CONF_PATH)
+    conf.write_text(f"output=DP-4\nmode=7680x4320\nrate={rate}\nmodeline={modeline}\n")
+    with pytest.raises(SystemExit, match="invalid modeline"):
+        guard.load_config(str(conf))
+
+
+def test_parse_xrandr_keeps_mode_names() -> None:
+    text = DP4_WITH_RB1.replace(f"{RB1_NAME}  30.00", f"{RB1_NAME}  30.00*").replace("60.00*", "60.00")
+    text += f"  {RB1_NAME}_old (0x1c6) 1030.250MHz +HSync -VSync\n"
+    outputs = guard.parse_xrandr(text)
+    dp4 = outputs["DP-4"]
+    assert dp4.names[RB1_NAME] == [30.0]
+    assert dp4.names["7680x4320"] == [60.0, 30.0]
+    assert dp4.current_name == RB1_NAME and dp4.current == (7680, 4320, 30.0)
+    # an unattached user mode has no refresh column and belongs to no output
+    assert all(f"{RB1_NAME}_old" not in o.names for o in outputs.values())
+
+
+def test_an_rb1_pin_is_ok_only_on_the_rb1_mode(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _kernel_connector(env)
+    monkeypatch.setattr(guard, "run", FakeX((RB1_NAME, "30"), rb1=True).run)
+    result = guard.assess(_rb1_cfg())
+    assert result.ok, result.summary()
+    assert result.facts["mode"] == f"{RB1_NAME}@30" and result.facts["target_listed"] == 1
+    # VIC 196: the same size and rate, but the 6 bpc CTA timing, not the pin
+    monkeypatch.setattr(guard, "run", FakeX(("7680x4320", "30"), rb1=True).run)
+    assert "wrong-mode" in guard.assess(_rb1_cfg()).problems
+    monkeypatch.setattr(guard, "run", FakeX(("7680x4320", "60"), rb1=True).run)
+    assert "wrong-mode" in guard.assess(_rb1_cfg()).problems
+    # not added to the output yet: not listed, so the ladder will not turn it off
+    monkeypatch.setattr(guard, "run", FakeX(("7680x4320", "60")).run)
+    assert guard.assess(_rb1_cfg()).facts["target_listed"] == 0
+
+
+def test_an_rb1_repair_applies_only_the_rb1_mode(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _kernel_connector(env)
+    _retrain_node(env)
+    x = FakeX(("7680x4320", "30"), rb1=True)
+    monkeypatch.setattr(guard, "run", x.run)
+    assert guard.repair(_rb1_cfg(), "tv-wake") == 0
+    assert x.active == (RB1_NAME, "30")
+    assert x.applied_modes() <= {RB1_NAME}
+
+
+def test_an_rb1_reapply_falls_back_to_the_mode_name(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    x = FakeX(("7680x4320", "30"), rb1=True)
+
+    def run(cmd: list[str], cfg: "guard.Config", timeout: float = 60) -> tuple[int, str]:
+        if cmd[0] == guard.HELPER:  # the helper left the display alone
+            x.calls.append(list(cmd))
+            return 0, ""
+        return x.run(cmd, cfg, timeout)
+
+    monkeypatch.setattr(guard, "run", run)
+    guard.stage_reapply(_rb1_cfg())
+    assert ["xrandr", "--output", "DP-4", "--mode", RB1_NAME, "--primary"] in x.calls
+    assert x.applied_modes() == {RB1_NAME}
+    assert x.active == (RB1_NAME, "30")
+
+
+def test_an_rb1_pin_change_is_logged_with_the_mode_name(
+    env: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _kernel_connector(env)
+    _retrain_node(env)
+    conf = Path(guard.CONF_PATH)
+    conf.write_text(_conf("60"))
+    x = FakeX(("7680x4320", "60"), rb1=True)
+    monkeypatch.setattr(guard, "run", x.run)
+    Clock(monkeypatch, ticks=40, on_tick=lambda t: t == 6 and conf.write_text(PIN_RB1))
+    _watch(guard.load_config(guard.CONF_PATH))
+    out = capsys.readouterr().out
+    assert f"old=DP-4:7680x4320@60 new=DP-4:{RB1_NAME}@30" in out
+    assert x.active == (RB1_NAME, "30")
+    assert x.applied_modes() <= {RB1_NAME}

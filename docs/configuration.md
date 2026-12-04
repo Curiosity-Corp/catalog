@@ -387,7 +387,10 @@ needed, and `--destdir DIR` builds and verifies without touching `/lib/modules`.
 Since 2026-10-27 `deskmeet-b760` drives its TV primarily from the A380's DP-4
 over a different DP-to-HDMI 2.1 cable at 7680x4320@60 with DSC (10 bpp
 compressed, RGB 4:4:4, 12 bpc uncompressed, no dithering, Broadcast RGB Full).
-The PCON settings below were tuned for the StarTech/VL605 cable on DP-3, which
+[Decision 0012](decisions/0012-dm45s2-8k-low-refresh.md) (catalog#222) moves
+it to 7680x4320@30 CVT-RB1, RGB 8 bpc with no DSC, through the `display_guard`
+`modeline` key. The carried patch does not act on DP-4, because that PCON reports
+no FRL caps. The PCON settings below were tuned for the StarTech/VL605 cable on DP-3, which
 stays connected as the 8K30 fallback; they are unchanged.
 
 The patched module's parameter `i915.pcon_frl_444` turns the 4:4:4 path on or
@@ -1070,12 +1073,19 @@ A hardware profile can also set `display_outputs` (derived variable
 `workstation_minimal_desktop_display_outputs_preferred`, empty by default): those names are
 written first and the host's `workstation_minimal_desktop_display_outputs` follow without
 repeats, so the profile's connector wins on that hardware and other hosts' files
-do not change. `deskmeet-b760` sets `display_outputs: [DP-4]`, so its 8K60 DSC
-output beats the 8K30 DP-3 fallback when both cables are connected.
+do not change. `deskmeet-b760` sets `display_outputs: [DP-4]`, so its DP-4
+output (8K30 CVT-RB1, decision 0012) beats the 8K30 DP-3 fallback when both
+cables are connected.
 
 A hardware profile can also set `display_guard` (`output`, `mode`, `rate`,
-`lane_count`, `tv_host`, `tv_mac`; derived variable `workstation_minimal_desktop_display_guard`, empty
-by default). It pins that output and mode in `/etc/curiosity/display-guard.conf`
+`lane_count`, `tv_host`, `tv_mac`, `modeline`; derived variable `workstation_minimal_desktop_display_guard`, empty
+by default). `modeline` (optional) is an xrandr modeline for a timing the EDID
+does not list, such as `deskmeet-b760`'s 8K30 CVT-RB1
+([decision 0012](decisions/0012-dm45s2-8k-low-refresh.md)). Its name must start
+with `<mode>_` and its refresh must be within 0.5 Hz of `rate`.
+`curiosity-display-setup` adds it with `xrandr --newmode` and `--addmode`, and
+both tools apply and check it by that name. A profile without it pins the
+EDID mode as before. It pins that output and mode in `/etc/curiosity/display-guard.conf`
 and installs `curiosity-display-guard`: a watch service (TV PowerState edge,
 the sink returning after a disconnect, DPMS, idle wake, the kernel log and a
 slow link/mode watchdog), a drm change udev rule and a resume hook, all running

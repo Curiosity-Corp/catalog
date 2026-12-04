@@ -201,6 +201,11 @@ fallback cable only offers VIC 194-196, 8K24-30 at 1188 MHz).
 **Never use non-CTA timings.** Use only a mode the EDID advertises. Reduced
 blanking (`R`) or custom timings make this TV show "mode not supported" at 8K.
 
+Since [decision 0012](decisions/0012-dm45s2-8k-low-refresh.md), X on DP-4 runs
+an 8K30 CVT-RB1 modeline (RGB 8 bpc, no DSC). The console stays at the CTA 8K60
+mode, so a VT switch into or out of X is a modeset. Whether the TV accepts
+that non-CTA timing at all is what the decision's live test checks first.
+
 **Readable font.** The profile's `console_tuning` mapping turns on this task
 group with `Uni3-Terminus32x16.psf.gz` (16x32 cells, 512 glyphs, 480x135
 characters at 8K) on VT 1-9, and persists it through console-setup
