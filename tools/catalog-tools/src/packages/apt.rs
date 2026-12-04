@@ -2,9 +2,9 @@
 //! touching the system's apt state: lists and caches go to a private directory.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
 use std::fs::File;
 use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
@@ -434,7 +434,9 @@ impl Apt {
         let (exit, stopped) = match finished {
             Some(status) => (status, false),
             None => {
-                child.kill().context("cannot stop apt-get at its deadline")?;
+                child
+                    .kill()
+                    .context("cannot stop apt-get at its deadline")?;
                 let status = child.wait().context("cannot reap apt-get")?;
                 (status, true)
             }
@@ -880,7 +882,10 @@ jq:
         );
         let connect = "Err:1 https://security.ubuntu.com/ubuntu noble-security InRelease\n  Could not connect to security.ubuntu.com:443\n";
         assert_eq!(named_hosts(connect, &[]), ["security.ubuntu.com"]);
-        assert_eq!(named_hosts(DEADLINE_RUN, &configured), ["archive.ubuntu.com"]);
+        assert_eq!(
+            named_hosts(DEADLINE_RUN, &configured),
+            ["archive.ubuntu.com"]
+        );
         assert!(named_hosts(DEADLINE_RUN, &[]).is_empty());
     }
 
