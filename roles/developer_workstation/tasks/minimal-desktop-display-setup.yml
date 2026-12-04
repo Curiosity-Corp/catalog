@@ -278,6 +278,19 @@
   register: _display_guard_pin
   when: workstation_minimal_desktop_display_guard_enabled | bool
 
+# The guard never defines a user mode itself: it refuses a pinned modeline the
+# output does not list ("pinned mode not listed by the output"). When the pin
+# changes, run the installed setup in the same run so the named timing exists
+# before the guard is restarted (dm45s2, 2026-12-04: rate 30 landed, the mode did
+# not, and the guard stayed BROKEN). Idempotent: it re-sets the same mode.
+- name: Light the pinned display mode when the pin changed
+  ansible.builtin.command: /usr/local/bin/curiosity-display-setup
+  register: _display_guard_setup
+  changed_when: false
+  when:
+    - workstation_minimal_desktop_display_guard_enabled | bool
+    - _display_guard_pin is changed
+
 - name: Install the display guard units
   ansible.builtin.copy:
     dest: "/etc/systemd/system/{{ item.name }}"
