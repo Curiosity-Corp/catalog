@@ -1563,3 +1563,25 @@ def test_a_disconnect_with_the_tv_asleep_reads_tv_standby_not_broken() -> None:
 def test_a_wrong_mode_with_the_tv_asleep_is_still_broken() -> None:
     result = guard.Assessment(ok=False, problems=["output-disconnected", "wrong-mode"], facts={})
     assert result.summary(tv="standby").startswith("BROKEN ")
+
+
+def test_wol_goes_to_the_tv_network_broadcast_and_the_tv() -> None:
+    addrs = [{"ifname": "enp0s31f6", "addr_info": [{"local": "10.254.77.1", "prefixlen": 30}]},
+             {"ifname": "wlp8s0", "addr_info": [{"local": "192.168.1.12", "prefixlen": 24}]}]
+    assert guard.wol_targets("192.168.1.23", addrs) == ["255.255.255.255", "192.168.1.255", "192.168.1.23"]
+    assert guard.wol_targets("", addrs) == ["255.255.255.255"]
+
+
+def test_the_tv_power_line_carries_dpms_and_idle(
+    env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _kernel_connector(env)
+    monkeypatch.setattr(guard, "run", FakeX(("7680x4320", "60")).run)
+    tv = tmp_path / "tv"
+    tv.write_text("on\n")
+    monkeypatch.setenv("CURIOSITY_DISPLAY_GUARD_TV_FILE", str(tv))
+    Clock(monkeypatch, ticks=6, on_tick=lambda t: t == 3 and tv.write_text("standby\n"))
+    monkeypatch.setattr(guard, "idle_ms", lambda: 1234)
+    _watch()
+    lines = [line for line in capsys.readouterr().out.splitlines() if "tv power state=standby" in line]
+    assert lines and "idle_ms=1234" in lines[0] and "dpms=" in lines[0]

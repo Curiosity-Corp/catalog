@@ -64,6 +64,7 @@ import argparse
 import contextlib
 import ctypes
 import fcntl
+import ipaddress
 import glob
 import json
 import os
@@ -831,24 +832,55 @@ def magic_packet(mac: str) -> bytes:
     return b"\xff" * 6 + bytes.fromhex(mac.replace(":", "")) * 16
 
 
-def wake_tv(mac: str) -> bool:
-    """Broadcast Wake-on-LAN to the TV (Samsung: Power On with Mobile). True if sent."""
+def wol_targets(tv_ip: str, addrs: list[dict[str, Any]]) -> list[str]:
+    """Where to send the magic packet: the limited broadcast, the directed broadcast
+    of the local network that holds the TV (the limited one follows the default
+    route, which a VPN or a second NIC can own) and the TV itself (a Wi-Fi TV in
+    standby can answer ARP from its offload). addrs: `ip -j -4 addr show`."""
+    targets = ["255.255.255.255"]
+    try:
+        tv = ipaddress.ip_address(tv_ip)
+    except ValueError:
+        return targets
+    for link in addrs:
+        for info in link.get("addr_info", []):
+            try:
+                net = ipaddress.ip_interface(f"{info['local']}/{info['prefixlen']}").network
+            except (KeyError, ValueError):
+                continue
+            if tv in net and net.prefixlen < 31:
+                targets.append(str(net.broadcast_address))
+    targets.append(str(tv))
+    return list(dict.fromkeys(targets))
+
+
+def wake_tv(mac: str, tv_host: str = "") -> bool:
+    """Send Wake-on-LAN to the TV (Samsung: Power On with Mobile). True if sent."""
     seam = os.environ.get("CURIOSITY_DISPLAY_GUARD_WOL_FILE")
     if seam:  # test seam: one line per send
         with open(seam, "a", encoding="utf-8") as out:
             out.write(mac + "\n")
         return True
-    packet = magic_packet(mac)
+    tv_ip = tvlocate.resolve_tv_host(tv_host, mac) or ""
+    addrs: list[dict[str, Any]] = []
     try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-            for _ in range(3):  # Wi-Fi drops broadcasts; a few copies cost nothing
+        reply = subprocess.run(["ip", "-j", "-4", "addr", "show"], capture_output=True, text=True, timeout=5)
+        addrs = json.loads(reply.stdout or "[]")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    packet = magic_packet(mac)
+    sent = 0
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        for _ in range(3):  # Wi-Fi drops broadcasts; a few copies cost nothing
+            for target in wol_targets(tv_ip, addrs):
                 for port in (9, 7):
-                    sock.sendto(packet, ("255.255.255.255", port))
-    except OSError as exc:
-        log("tv wake failed", error=exc)
-        return False
-    return True
+                    try:
+                        sock.sendto(packet, (target, port))
+                        sent += 1
+                    except OSError as exc:
+                        log("tv wake packet failed", target=target, error=exc)
+    return sent > 0
 
 
 def idle_ms() -> int | None:
@@ -1055,10 +1087,13 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
         if cfg.tv_mac and detector.tv in TV_NOT_ON and idle is not None \
                 and idle < WakeDetector.ACTIVE_BELOW_MS and now - last_tv_wake >= TV_WAKE_GAP:
             last_tv_wake = now
-            if wake_tv(cfg.tv_mac):
+            if wake_tv(cfg.tv_mac, cfg.tv_host):
                 log("tv wake sent: input while the TV is " + detector.tv, tv_mac=cfg.tv_mac, idle_ms=idle)
         if detector.tv != previous_tv:
-            log("tv power", state=detector.tv, previous=previous_tv)
+            # dpms and idle_ms let curiosity-display-proof tell a standby the
+            # DPMS blank caused from one with the picture meant to be on.
+            log("tv power", state=detector.tv, previous=previous_tv, dpms=dpms or "unknown",
+                idle_ms=idle if idle is not None else "unknown")
             state = load_state()
             state["tv_power"] = detector.tv  # read by the udev hotplug run
             save_state(state)
