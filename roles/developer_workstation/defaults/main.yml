@@ -2073,7 +2073,10 @@ workstation_minimal_desktop_display_outputs_preferred: "{{ (workstation_hardware
 # that output to exactly that mode: curiosity-display-setup never applies a
 # lower one, and the guard (udev hotplug, resume hook, wake detector and
 # watchdog) re-applies it after TV standby/wake, suspend, DPMS, link loss and
-# VT switches. Needs workstation_minimal_desktop_display_setup_enabled.
+# VT switches. Needs workstation_minimal_desktop_display_setup_enabled. The
+# optional modeline key is an xrandr modeline whose name starts with <mode>_
+# and whose refresh is within 0.5 Hz of rate (ADR 0012): display-setup adds it
+# with --newmode/--addmode and both tools apply and check it by name.
 workstation_minimal_desktop_display_guard: "{{ (workstation_hardware_profiles.get(workstation_hardware_profile, {})).get('display_guard', {}) }}"
 workstation_minimal_desktop_display_guard_enabled: "{{ (workstation_minimal_desktop_display_setup_enabled | bool) and (workstation_minimal_desktop_display_guard | length > 0) }}"
 
@@ -2582,9 +2585,10 @@ workstation_hardware_profiles:
     # Curiosity-Corp/catalog-internal#26 "we want the monitor to turn off").
     monitor_off_minutes: 60
     # Samsung 8K TV, two DP -> HDMI 2.1 cables from the Arc A380 (2026-10-27):
-    # - Primary: A380 DP-4 (kernel card2-DP-4) at 7680x4320@60 with DSC
-    #   (10 bpp compressed, RGB 4:4:4, 12 bpc uncompressed, no dithering) and
-    #   Broadcast RGB Full. 8K30 on this cable never trains (catalog#194).
+    # - Primary: A380 DP-4 (kernel card2-DP-4, Synaptics VMM7100 PCON) at
+    #   7680x4320@30 CVT-RB1, RGB 8 bpc, no DSC, Broadcast RGB Full
+    #   (docs/decisions/0012-dm45s2-8k-low-refresh.md, catalog#222). The CTA
+    #   8K30 timing (VIC 196) on this cable never trains (catalog#194).
     # - Fallback: A380 DP-3 over the StarTech (VL605 PCON) cable, 8K30 only;
     #   left connected but switched off while DP-4 is connected.
     # The i915_pcon_frl_444 patch was made for
@@ -2599,9 +2603,10 @@ workstation_hardware_profiles:
     display_outputs:
       - DP-4
     # Every VT comes up at the TV's own CTA 8K60 mode (VIC 199, from the EDID,
-    # 2376 MHz) on DP-4 so VT switches never modeset; X runs that mode. Never
-    # use reduced blanking or custom timings here: the TV answers "mode not
-    # supported". The DP-3 fallback cable only offers 8K30 (VIC 194-196).
+    # 2376 MHz) on DP-4. X runs the 8K30 CVT-RB1 pin below (ADR 0012), so a VT
+    # switch modesets between the two. The kernel video= argument takes only a
+    # mode the EDID lists, so never put reduced blanking or custom timings here.
+    # The DP-3 fallback cable only offers 8K30 (VIC 194-196).
     console_video: "DP-4:7680x4320@60"
     # Keeps DP-4 at exactly this mode through TV standby/wake, suspend, DPMS,
     # link loss and VT switches (curiosity-display-guard). tv_host is the TV's
@@ -2609,17 +2614,24 @@ workstation_hardware_profiles:
     # the active cable keeps the DP link trained while the TV sleeps and the
     # kernel logs nothing when it wakes. Keep in step with workstation_console_video.
     #
-    # Pinned at 7680x4320@60 (CTA VIC 199, 2376 MHz, DSC). Do not pin 8K30 on
-    # DP-4: on 2026-11-30 the 8K30 pin (VIC 196, no DSC) never trained through
-    # this DP -> HDMI 2.1 converter; with the TV on, the sink dropped hotplug
-    # every ~10 s and the TV showed no picture (Curiosity-Corp/catalog#194). The
-    # kernel line 'User-defined mode not supported: "7680x4320": 60' is drm
-    # validating the video= boot argument on each connector probe, not a refused
-    # modeset. If 8K60 stops holding, the next step down is 3840x2160@60 (TMDS).
+    # Pinned at 7680x4320@30 with the CVT-RB1 modeline (1030.25 MHz, RGB 8 bpc
+    # = 24.73 Gbps, 95.4% of HBR3 x4, no DSC; HDMI FRL 32G), per
+    # docs/decisions/0012-dm45s2-8k-low-refresh.md (Atlas, catalog#222). The
+    # CTA 8K30 timing (VIC 196, 1188 MHz) needs 28.51 Gbps at 8 bpc, so i915
+    # sends it at 6 bpc; that pin never trained on this converter on 2026-11-30
+    # (hotplug drops every ~10 s, no picture, catalog#194). The TV may refuse
+    # non-CTA 8K timings ("mode not supported"); the live test walks RB1 30,
+    # RB2 30, RB1 25, RB1 24, then 4:2:0 VIC 196, and this pin follows the
+    # first that holds. If RB1 shows "mode not supported", stop and report the
+    # CTA-only finding to Atlas (ADR 0012). Rollback: rate 60 and no modeline
+    # (CTA VIC 199, 8K60 DSC). The kernel line 'User-defined mode not
+    # supported: "7680x4320": 60' is drm validating the video= boot argument on
+    # each connector probe, not a refused modeset.
     display_guard:
       output: DP-4
       mode: 7680x4320
-      rate: 60
+      rate: 30
+      modeline: "7680x4320_30rb1 1030.25 7680 7728 7760 7840 4320 4323 4328 4381 +hsync -vsync"
       lane_count: 4
       # The TV left 192.168.1.250 for .5, then .5 for .11 (seen 2026-11-04), on
       # DHCP lease changes: the guard finds it by MAC, then by the last address

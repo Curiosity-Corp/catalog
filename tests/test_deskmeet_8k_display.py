@@ -68,7 +68,8 @@ def test_only_the_deskmeet_b760_profile_opts_in() -> None:
     assert deskmeet["i915_pcon_frl_444"] is True
     assert deskmeet["display_scale"] == 2.25
     assert deskmeet["broadcast_rgb"] == "Full"
-    # The 8K60 DSC output (A380 DP-4) wins over the 8K30 PCON fallback (DP-3).
+    # The A380 DP-4 output (8K30 CVT-RB1, decision 0012) wins over the 8K30 PCON
+    # fallback (DP-3).
     assert deskmeet["display_outputs"] == ["DP-4"]
     for name, profile in PROFILES.items():
         if name == "deskmeet-b760":

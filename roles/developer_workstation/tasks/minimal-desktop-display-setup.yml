@@ -219,9 +219,12 @@
       - (workstation_minimal_desktop_display_guard.lane_count | default(4)) | int in [1, 2, 4]
       - (workstation_minimal_desktop_display_guard.tv_host | default('')) is match('^[A-Za-z0-9_.:-]*$')
       - (workstation_minimal_desktop_display_guard.tv_mac | default('')) is match('^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$|^$')
+      - (workstation_minimal_desktop_display_guard.modeline | default('')) is match('^$|^' ~ workstation_minimal_desktop_display_guard.mode ~ '_[A-Za-z0-9_.-]+ [0-9]+([.][0-9]+)?( [0-9]+){8} [+-]hsync [+-]vsync$')
     fail_msg: >-
       display_guard needs output (an xrandr name), mode (WxH), a numeric rate
-      and optionally lane_count (1, 2 or 4), tv_host and tv_mac.
+      and optionally lane_count (1, 2 or 4), tv_host, tv_mac and modeline (an
+      xrandr --newmode line named <mode>_<tag>, single spaces, lowercase sync
+      flags; the guard also checks that its timing is mode at rate).
   when: workstation_minimal_desktop_display_guard_enabled | bool
 
 - name: Create the Curiosity shared library directory
@@ -261,10 +264,12 @@
     mode: "0644"
     content: |
       # Managed by Ansible. The only output and mode curiosity-display-setup and
-      # curiosity-display-guard will apply.
+      # curiosity-display-guard will apply. With a modeline, the mode is that
+      # named timing (ADR 0012), not the output's own one of the same size.
       output={{ workstation_minimal_desktop_display_guard.output }}
       mode={{ workstation_minimal_desktop_display_guard.mode }}
       rate={{ workstation_minimal_desktop_display_guard.rate }}
+      modeline={{ workstation_minimal_desktop_display_guard.modeline | default('') }}
       lane_count={{ workstation_minimal_desktop_display_guard.lane_count | default(4) }}
       tv_host={{ workstation_minimal_desktop_display_guard.tv_host | default('') }}
       tv_mac={{ workstation_minimal_desktop_display_guard.tv_mac | default('') }}

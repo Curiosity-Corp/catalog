@@ -1,6 +1,8 @@
 # 0011: The dm45s2 8K display chain: one design, its weak link and its staged remedy
 
 - Status: proposed
+- Superseded in part by: [0012](0012-dm45s2-8k-low-refresh.md) (decision 1,
+  refresh only: 7680x4320 at 30 Hz CVT-RB1, RGB 8 bpc, no DSC)
 - Date: 2026-12-01
 - Deciders: catalog maintainers (Claude, as owner of the collection's design)
 - Affects: the `dm45s2` host profile; `curiosity-display-chain` collector,

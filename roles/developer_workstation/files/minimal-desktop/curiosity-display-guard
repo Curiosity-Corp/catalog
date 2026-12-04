@@ -7,6 +7,11 @@ Managed by Ansible (curiosity.workstation). Config: /etc/curiosity/display-guard
   output=DP-4          xrandr output to keep alive
   mode=7680x4320       the only mode it will ever apply
   rate=60              refresh rate of that mode
+  modeline=7680x4320_30rb1 1030.25 7680 7728 7760 7840 4320 4323 4328 4381 +hsync -vsync
+                       optional: a timing the output does not list itself (an xrandr
+                       --newmode line whose name starts with <mode>_). The pin is then
+                       that named mode, so the TV's own timing at the same size and
+                       rate does not count; the helper adds it to the output
   lane_count=4         DisplayPort lanes expected to be locked (default 4)
   tv_host=192.168.1.5    optional: LAN address of a Samsung TV (wake detector)
   tv_mac=70:09:71:93:5A:20
@@ -159,11 +164,40 @@ class Config:
     tv_mac: str = ""
     display: str = ":0"
     xauthority: str = ""
+    modeline: str = ""  # optional: "<mode>_<tag> <clock MHz> <8 timings> <hsync> <vsync>"
 
     @property
     def size(self) -> tuple[int, int]:
         width, height = self.mode.split("x")
         return int(width), int(height)
+
+    @property
+    def mode_name(self) -> str:
+        """The X mode name the pin stands for: the modeline's name, or WxH."""
+        return self.modeline.split(" ", 1)[0] if self.modeline else self.mode
+
+    @property
+    def label(self) -> str:
+        return f"{self.output}:{self.mode_name}@{self.rate:g}"
+
+
+def modeline_problem(modeline: str, mode: str, rate: float) -> str | None:
+    """Why a pinned modeline does not describe mode@rate, or None when it does."""
+    match = re.fullmatch(
+        re.escape(mode) + r"_[A-Za-z0-9_.-]+ (\d+(?:\.\d+)?)((?: \d+){8}) [+-]hsync [+-]vsync", modeline
+    )
+    if not match:
+        return f"expected '{mode}_<tag> <clock MHz> <8 timings> [+-]hsync [+-]vsync'"
+    clock = float(match.group(1))
+    hdisp, _, _, htotal, vdisp, _, _, vtotal = (int(t) for t in match.group(2).split())
+    if f"{hdisp}x{vdisp}" != mode:
+        return f"its timing is {hdisp}x{vdisp}, not {mode}"
+    if not hdisp < htotal or not vdisp < vtotal:
+        return "its totals do not exceed the visible size"
+    refresh = clock * 1e6 / (htotal * vtotal)
+    if abs(refresh - rate) >= 0.5:
+        return f"its refresh is {refresh:.3f} Hz, not {rate:g}"
+    return None
 
 
 def conf_identity(path: str) -> tuple[int, int, int] | None:
@@ -200,6 +234,11 @@ def load_config(path: str = CONF_PATH) -> Config:
         raise SystemExit(f"{PROG}: invalid tv_mac in {path}")
     cfg.display = values.get("display", ":0") or ":0"
     cfg.xauthority = values.get("xauthority", "")
+    cfg.modeline = " ".join(values.get("modeline", "").split())
+    if cfg.modeline:
+        problem = modeline_problem(cfg.modeline, cfg.mode, cfg.rate)
+        if problem:
+            raise SystemExit(f"{PROG}: invalid modeline in {path}: {problem}")
     return cfg
 
 
@@ -234,10 +273,15 @@ class XOutput:
     primary: bool = False
     current: tuple[int, int, float] | None = None  # width, height, rate of the '*' mode
     modes: dict[tuple[int, int], list[float]] = field(default_factory=dict)
+    # By X mode name ("7680x4320", or a user mode such as "7680x4320_30rb1"). A
+    # user mode no output has yet is printed without a refresh column and is
+    # not listed here.
+    names: dict[str, list[float]] = field(default_factory=dict)
+    current_name: str | None = None
 
 
 HEADER = re.compile(r"^(\S+) (connected|disconnected)( primary)?(?: (\d+)x(\d+)\+(-?\d+)\+(-?\d+))?")
-MODE_LINE = re.compile(r"^\s+(\d+)x(\d+)\S*\s+(.*)$")
+MODE_LINE = re.compile(r"^\s+((\d+)x(\d+)\S*)\s+(.*)$")
 
 
 def parse_xrandr(text: str) -> dict[str, XOutput]:
@@ -256,16 +300,18 @@ def parse_xrandr(text: str) -> dict[str, XOutput]:
             continue
         mode = MODE_LINE.match(line)
         if mode and current is not None and current.connected:
-            size = (int(mode.group(1)), int(mode.group(2)))
-            for token in mode.group(3).split():
+            size = (int(mode.group(2)), int(mode.group(3)))
+            for token in mode.group(4).split():
                 rate_text = token.rstrip("*+")
                 try:
                     rate = float(rate_text)
                 except ValueError:
                     continue
                 current.modes.setdefault(size, []).append(rate)
+                current.names.setdefault(mode.group(1), []).append(rate)
                 if "*" in token:
                     current.current = (size[0], size[1], rate)
+                    current.current_name = mode.group(1)
     return outputs
 
 
@@ -466,17 +512,28 @@ def assess(cfg: Config, deep: bool = False) -> Assessment:
         problems.append("output-disconnected")
         facts["x"] = "disconnected"
         return Assessment(False, problems, facts)
-    facts["target_listed"] = int(cfg.rate in [r for r in target.modes.get(cfg.size, []) if abs(r - cfg.rate) < 0.5]
-                                 or any(abs(r - cfg.rate) < 0.5 for r in target.modes.get(cfg.size, [])))
+    if cfg.modeline:
+        # A pinned modeline is matched by its name: the TV's own timing at the
+        # same size and rate (CTA VIC 196 for 8K30) is a different signal.
+        facts["target_listed"] = int(cfg.mode_name in target.names)
+    else:
+        facts["target_listed"] = int(any(abs(r - cfg.rate) < 0.5 for r in target.modes.get(cfg.size, [])))
     if not target.active or target.current is None:
         problems.append("no-mode")
     else:
         width, height, rate = target.current
-        facts["mode"] = f"{width}x{height}@{rate:g}"
-        if (width, height) != cfg.size:
-            problems.append("wrong-mode")
-        elif abs(rate - cfg.rate) >= 0.5:
-            problems.append("wrong-rate")
+        if cfg.modeline:
+            facts["mode"] = f"{target.current_name}@{rate:g}"
+            if target.current_name != cfg.mode_name:
+                problems.append("wrong-mode")
+            elif abs(rate - cfg.rate) >= 0.5:
+                problems.append("wrong-rate")
+        else:
+            facts["mode"] = f"{width}x{height}@{rate:g}"
+            if (width, height) != cfg.size:
+                problems.append("wrong-mode")
+            elif abs(rate - cfg.rate) >= 0.5:
+                problems.append("wrong-rate")
     others = [o.name for o in outputs.values() if o.name != cfg.output and o.active]
     if others:
         problems.append("other-output-active")
@@ -563,14 +620,18 @@ def stage_reapply(cfg: Config) -> None:
     rc, out = run(env_helper, cfg, timeout=120)
     log("stage reapply: helper", rc=rc, detail=out[:200])
     after = parse_xrandr(run(["xrandr", "--query"], cfg, timeout=20)[1]).get(cfg.output)
-    if after is None or after.current is None or after.current[:2] != cfg.size:
+    if cfg.modeline:
+        # A pinned modeline is set by its name alone: X keys user modes by name,
+        # and --rate could pick the TV's own timing of the same size.
+        lit = after is not None and after.current_name == cfg.mode_name
+        direct = ["xrandr", "--output", cfg.output, "--mode", cfg.mode_name, "--primary"]
+    else:
+        lit = after is not None and after.current is not None and after.current[:2] == cfg.size
+        direct = ["xrandr", "--output", cfg.output, "--mode", cfg.mode, "--rate", f"{cfg.rate:g}", "--primary"]
+    if not lit:
         # The helper leaves the display alone when it cannot find the mode; make
         # sure the output is not left dark, with the pinned mode and nothing else.
-        rc, out = run(
-            ["xrandr", "--output", cfg.output, "--mode", cfg.mode, "--rate", f"{cfg.rate:g}", "--primary"],
-            cfg,
-            timeout=60,
-        )
+        rc, out = run(direct, cfg, timeout=60)
         log("stage reapply: direct pinned mode", rc=rc, detail=out[:200])
     run(["xset", "dpms", "force", "on"], cfg, timeout=10)
 
@@ -777,7 +838,7 @@ def repair(cfg: Config, reason: str, force: bool = False, since: float | None = 
                 state.pop("cooldown_until", None)
                 state["last_repair_end"] = state["healthy_at"] = time.time()
                 save_state(state)
-                log("recovered", stage=name, reason=reason, mode=f"{cfg.mode}@{cfg.rate:g}")
+                log("recovered", stage=name, reason=reason, mode=f"{cfg.mode_name}@{cfg.rate:g}")
                 return 0
         state["last_repair_end"] = time.time()
         state["cooldown_until"] = time.time() + COOLDOWN_AFTER_FAILURE
@@ -980,7 +1041,7 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
     if any(value is not None for value in stale):
         save_state(state)  # faults and TV state from an earlier run are re-measured, not assumed
     heal_forced_off(cfg, force_check=True)
-    log("watching", output=cfg.output, mode=f"{cfg.mode}@{cfg.rate:g}", tv=cfg.tv_host or "none", tv_mac=cfg.tv_mac or "none")
+    log("watching", output=cfg.output, mode=f"{cfg.mode_name}@{cfg.rate:g}", tv=cfg.tv_host or "none", tv_mac=cfg.tv_mac or "none")
     while True:
         now = time.time()
         seen = conf_identity(CONF_PATH)
@@ -993,7 +1054,7 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
             new = load_config(CONF_PATH)
             if new != cfg:
                 log("config changed on disk; acting on the new pin from now on",
-                    old=f"{cfg.output}:{cfg.mode}@{cfg.rate:g}", new=f"{new.output}:{new.mode}@{new.rate:g}")
+                    old=cfg.label, new=new.label)
                 cfg = new
                 bad_ticks = 0
                 state = load_state()
@@ -1088,7 +1149,7 @@ def watch(cfg: Config, interval: float = 5.0) -> int:
             save_state(state)
             log("FAULT: the sink is not locking: it keeps dropping while the TV is on",
                 returns=len(flap.returns), window=SINK_FLAP_WINDOW, output=cfg.output,
-                mode=f"{cfg.mode}@{cfg.rate:g}")
+                mode=f"{cfg.mode_name}@{cfg.rate:g}")
         elif flapped == "cleared":
             state = load_state()
             state.pop("sink_not_locking_since", None)
