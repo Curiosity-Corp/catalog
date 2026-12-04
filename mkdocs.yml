@@ -97,6 +97,7 @@ nav:
       - 0009 Capabilities in one role: decisions/0009-capabilities-in-one-role.md
       - 0010 Native defaults with a carried-over old name: decisions/0010-native-defaults-with-a-carried-over-old-name.md
       - 0011 dm45s2 display chain: decisions/0011-dm45s2-display-chain.md
+      - 0012 dm45s2 8K low refresh: decisions/0012-dm45s2-8k-low-refresh.md
   - Evidence and templates:
       - Clean-room run template: evidence/clean-room-run-template.md
       - Monthly template: evidence/monthly-template.md
