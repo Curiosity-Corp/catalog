@@ -282,14 +282,15 @@
 # output does not list ("pinned mode not listed by the output"). When the pin
 # changes, run the installed setup in the same run so the named timing exists
 # before the guard is restarted (dm45s2, 2026-12-04: rate 30 landed, the mode did
-# not, and the guard stayed BROKEN). Idempotent: it re-sets the same mode.
-- name: Light the pinned display mode when the pin changed
+# not, and the guard stayed BROKEN). It runs on every converge, not only when the
+# pin changed: the pin is written once, so a pin-changed gate skips the run that
+# must create the mode (the merged gate missed the post-merge converge for this
+# reason). Idempotent: the script skips a mode the output already lists.
+- name: Light the pinned display mode on every converge while the guard is enabled
   ansible.builtin.command: /usr/local/bin/curiosity-display-setup
   register: _display_guard_setup
   changed_when: false
-  when:
-    - workstation_minimal_desktop_display_guard_enabled | bool
-    - _display_guard_pin is changed
+  when: workstation_minimal_desktop_display_guard_enabled | bool
 
 - name: Install the display guard units
   ansible.builtin.copy:
