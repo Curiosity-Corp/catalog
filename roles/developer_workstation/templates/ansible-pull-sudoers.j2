@@ -1,0 +1,7 @@
+# Managed by curiosity.workstation (tasks/ansible-pull-timer.yml). Do not edit.
+# Lets the listed developer accounts start the workstation converge now, and
+# clear its failure state, without a password (catalog#222). Nothing else: not
+# the timer, not the credential file, not any other unit or command.
+{% for user in workstation_dev_users %}
+{{ user.name }} ALL=(root) NOPASSWD: /usr/bin/systemctl start ansible-pull.service, /usr/bin/systemctl start --no-block ansible-pull.service, /usr/bin/systemctl reset-failed ansible-pull.service
+{% endfor %}

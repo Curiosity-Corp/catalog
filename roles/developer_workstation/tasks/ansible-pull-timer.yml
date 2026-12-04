@@ -370,3 +370,15 @@
     - ansible-pull-poll.service
   notify: Reload systemd
   when: not (workstation_ansible_pull_poll_enabled | bool)
+
+# Password-free trigger for the converge (catalog#222). The listed developer
+# accounts may start ansible-pull.service now and clear its failure state; the
+# grant is validated with visudo and kept root-only.
+- name: Allow the listed developer accounts to start the workstation converge
+  ansible.builtin.template:
+    src: ansible-pull-sudoers.j2
+    dest: /etc/sudoers.d/curiosity-ansible-pull
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"
