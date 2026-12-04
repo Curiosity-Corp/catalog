@@ -572,9 +572,16 @@ research-profile-ubuntu2404:
     - export DEBIAN_FRONTEND=noninteractive
     - apt-get update
     - apt-get install -y --no-install-recommends python3 python3-venv
-    - python3 -m venv .ci-venv
+    # ubuntu:24.04 ships Python 3.12, but the locked ansible-core needs >=3.13.
+    # Bootstrap the locked uv alone (its hashed block from ci/requirements.txt),
+    # let uv provision Python 3.13, then install the full hash-locked set.
+    - awk '/^uv==/{p=1; print; next} p && /^[^ #]/{p=0} p' ci/requirements.txt > .uv-requirements.txt
+    - python3 -m venv .uv-venv
+    - .uv-venv/bin/python -m pip install --require-hashes -r .uv-requirements.txt
+    - .uv-venv/bin/uv python install 3.13
+    - .uv-venv/bin/uv venv --seed -p 3.13 .ci-venv
+    - .uv-venv/bin/uv pip install --python .ci-venv/bin/python --require-hashes -r ci/requirements.txt
     - export PATH="$CI_PROJECT_DIR/.ci-venv/bin:$PATH"
-    - python -m pip install --require-hashes -r ci/requirements.txt
   script:
     - python --version
     - python -m pip --version
