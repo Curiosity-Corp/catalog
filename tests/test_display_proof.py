@@ -12,6 +12,7 @@ import datetime as dt
 import importlib.machinery
 import importlib.util
 import json
+import sys
 from pathlib import Path
 from types import ModuleType
 
@@ -33,6 +34,7 @@ def _load() -> ModuleType:
     spec = importlib.util.spec_from_loader("curiosity_display_proof", loader)
     assert spec is not None
     module = importlib.util.module_from_spec(spec)
+    sys.modules[loader.name] = module  # dataclasses resolve annotations through sys.modules
     loader.exec_module(module)
     return module
 
@@ -152,3 +154,23 @@ def test_records_parse_from_a_jsonl_file(tmp_path: Path) -> None:
     f = tmp_path / "h.jsonl"
     f.write_text(json.dumps({"time": "2026-12-05T15:00:00Z", "status": "connected"}) + "\nnot json\n")
     assert len(proof.read_records(f)) == 1
+
+
+def test_each_day_counts_the_tv_power_on_cycles_it_covered() -> None:
+    lines = [g("2026-12-04T23:00:05-05:00", OK_ON),
+             g("2026-12-07T09:00:00-05:00", "tv power state=on previous=off"),
+             g("2026-12-07T13:00:00-05:00", "tv power state=standby previous=on"),
+             g("2026-12-07T18:00:00-05:00", "tv power state=on previous=standby")]
+    result = proof.verdict(proof.parse_guard(lines), [], today=dt.date(2026, 12, 8), tz=TZ, need=3)
+    assert [d["tv_on_cycles"] for d in result["days"]] == [0, 0, 2]
+    assert "TV power-on cycles" in proof.note_body(result, host="dm45s2")
+
+
+def test_a_collector_sample_with_its_own_dpms_off_is_planned() -> None:
+    lines = [g("2026-12-05T09:00:05-05:00", OK_ON)]  # stale: the screen blanked later
+    records = [{"time": "2026-12-05T16:00:00Z", "status": "connected", "dpms": "Off",
+                "summary": {"lane_lock": "cccc"}},
+               {"time": "2026-12-05T17:00:00Z", "status": "connected", "dpms": "On",
+                "summary": {"lane_lock": "cccc"}}]
+    events = proof.dropouts(proof.parse_guard(lines), records)
+    assert [e.when.isoformat() for e in events] == ["2026-12-05T17:00:00+00:00"]

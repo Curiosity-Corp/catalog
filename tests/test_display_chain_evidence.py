@@ -44,6 +44,7 @@ def _fake(root: Path, dpcd: dict[int, int] = DPCD, debugfs: bool = True) -> dict
     connector = drm / "card2-DP-4"
     (connector / "drm_dp_aux3").mkdir(parents=True)
     (connector / "status").write_text("connected\n")
+    (connector / "dpms").write_text("Off\n")
     pci = root / "sys/devices/pci0000:00/0000:03:00.0"
     pci.mkdir(parents=True)
     (drm / "card2").mkdir()
@@ -152,6 +153,9 @@ def test_hotplug_trigger_is_recorded(tmp_path: Path) -> None:
     assert "trigger=hotplug" in result.stdout
     record = json.loads((tmp_path / "state" / "history.jsonl").read_text().splitlines()[-1])
     assert record["trigger"] == "hotplug"
+    # catalog#222: a link down with the screen blanked is planned, so each
+    # sample records the connector's own DPMS state.
+    assert record["dpms"] == "Off"
     assert _run(env, "--output", "DP-4", "--trigger", "cron").returncode == 2
 
 

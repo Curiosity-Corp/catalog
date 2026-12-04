@@ -10,7 +10,9 @@ meant to show one (the last DPMS reading the guard logged is On):
                     (status not connected, or lanes not all locked)
 
 A TV power reading never excuses a dropout: the TV's network API reports
-standby while its screen is on and losing picture, so it is not read here.
+standby while its screen is on and losing picture. Its power-on edges are only
+counted per day (TV power-on cycles), so a clean day shows how many times the
+TV came on.
 
 A day is clean when the guard journal covers all of it and it has no dropout.
 The proof passes when the last N complete local days (default 3) are clean.
@@ -102,6 +104,8 @@ def _dpms_timeline(guard: list[GuardLine]) -> list[tuple[dt.datetime, str]]:
         m = re.search(r"\bdpms=(On|Off|Standby|Suspend)\b", line.text)
         if m:
             out.append((line.when, m.group(1)))
+        elif "event=dpms-on" in line.text:
+            out.append((line.when, "On"))
     return out
 
 
@@ -131,7 +135,10 @@ def dropouts(guard: list[GuardLine], records: list[dict[str, Any]]) -> list[Even
         assert when is not None
         lanes = (rec.get("summary") or {}).get("lane_lock")
         down = rec.get("status") != "connected" or (lanes is not None and lanes != "LLLL")
-        if down and _dpms_at(timeline, when) == "On":
+        # The sample's own DPMS reading wins: the guard logs DPMS only when it
+        # assesses, so its last reading goes stale when the screen blanks.
+        dpms = rec.get("dpms") or _dpms_at(timeline, when)
+        if down and dpms == "On":
             found.append(Event(when, "link-down"))
     found.sort(key=lambda e: e.when)
     return found
@@ -160,10 +167,13 @@ def verdict(guard: list[GuardLine], records: list[dict[str, Any]], today: dt.dat
         start = dt.datetime.combine(day, dt.time(0), tz)
         end = start + dt.timedelta(days=1)
         todays = [e for e in events if start <= e.when < end]
+        tv_on = [g for g in guard if start <= g.when < end
+                 and re.match(r"tv power state=on previous=(?!on\b)", g.text)]
         days.append({
             "day": day.isoformat(),
             "covered": first is not None and first <= start,
             "dropouts": len(todays),
+            "tv_on_cycles": len(tv_on),
             "episodes": episodes(todays),
         })
     passed = all(d["covered"] and d["dropouts"] == 0 for d in days)
@@ -172,11 +182,13 @@ def verdict(guard: list[GuardLine], records: list[dict[str, Any]], today: dt.dat
 
 def note_body(result: dict[str, Any], host: str) -> str:
     state = "GREEN" if result["pass"] else "RED"
-    rows = ["| day | covered | picture dropouts (screen on) | episodes |", "|---|---|---|---|"]
+    rows = ["| day | covered | TV power-on cycles | picture dropouts (screen on) | episodes |",
+            "|---|---|---|---|---|"]
     for d in result["days"]:
         eps = "; ".join(f"{e['start'][11:19]} x{e['count']} ({','.join(e['kinds'])})"
                         for e in d["episodes"][:8]) or "-"
-        rows.append(f"| {d['day']} | {'yes' if d['covered'] else 'no'} | {d['dropouts']} | {eps} |")
+        rows.append(f"| {d['day']} | {'yes' if d['covered'] else 'no'} | {d.get('tv_on_cycles', '-')} "
+                    f"| {d['dropouts']} | {eps} |")
     return (f"**{PROG} on {host}: {state}** - last {result['need']} days, picture dropouts "
             "while the screen is on (DPMS On): BROKEN guard verdicts, guard output-off "
             "repairs and DP link-down samples.\n\n" + "\n".join(rows) +
@@ -246,7 +258,8 @@ def main(argv: list[str] | None = None) -> int:
         log("could not write state", error=exc)
 
     for d in result["days"]:
-        log("day", day=d["day"], covered=d["covered"], dropouts=d["dropouts"], episodes=len(d["episodes"]))
+        log("day", day=d["day"], covered=d["covered"], tv_on_cycles=d["tv_on_cycles"],
+            dropouts=d["dropouts"], episodes=len(d["episodes"]))
     log("verdict", result="pass" if result["pass"] else "red", days=args.days)
     if args.post and (not result["pass"] or first_run):
         post(result, args.token_file, args.project, args.issue, args.api)
