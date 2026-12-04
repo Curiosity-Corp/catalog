@@ -5,4 +5,4 @@
 # requirements.yml for users.
 collections:
   - name: community.general
-    version: "14.0.1"
+    version: "14.1.0"
