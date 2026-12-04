@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""curiosity-display-proof: count picture dropouts on the pinned output (catalog#222).
+
+Model-free and read-only. A *dropout* is a lost picture while the screen is
+meant to show one (the last DPMS reading the guard logged is On):
+
+  guard-broken      a BROKEN guard verdict (any non-ok verdict)
+  guard-output-off  a guard repair stage that switched the output off
+  link-down         a display-chain collector sample with the DP link down
+                    (status not connected, or lanes not all locked)
+
+A TV power reading never excuses a dropout: the TV's network API reports
+standby while its screen is on and losing picture, so it is not read here.
+
+A day is clean when the guard journal covers all of it and it has no dropout.
+The proof passes when the last N complete local days (default 3) are clean.
+With --post, a red result (and the first run) is posted as a note on the
+catalog issue, using a GitLab token read from a root-only file; without that
+file the verdict is still written and the post is skipped with a log line.
+Exit status: 0 pass, 1 not yet / red, 2 usage or read error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import re
+import socket
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Iterable
+
+PROG = "curiosity-display-proof"
+GUARD_UNIT = "curiosity-display-guard"
+EPISODE_GAP = dt.timedelta(seconds=60)
+LINE = re.compile(r"^(\S+) \S+ [^:]+: (?:curiosity-display-guard: )?(.*)$")
+
+
+def log(message: str, **fields: Any) -> None:
+    extra = "".join(f" {k}={v}" for k, v in fields.items())
+    print(f"{PROG}: {message}{extra}", flush=True)
+
+
+@dataclass
+class GuardLine:
+    when: dt.datetime
+    text: str
+
+
+@dataclass
+class Event:
+    when: dt.datetime
+    kind: str
+
+
+def _ts(text: str) -> dt.datetime | None:
+    try:
+        when = dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return when if when.tzinfo else when.astimezone()
+
+
+def parse_guard(lines: Iterable[str]) -> list[GuardLine]:
+    out = []
+    for raw in lines:
+        m = LINE.match(raw.rstrip("\n"))
+        if not m:
+            continue
+        when = _ts(m.group(1))
+        if when is not None:
+            out.append(GuardLine(when, m.group(2)))
+    out.sort(key=lambda g: g.when)
+    return out
+
+
+def read_records(path: Path) -> list[dict[str, Any]]:
+    records = []
+    try:
+        handle = path.open()
+    except OSError:
+        return records
+    with handle:
+        for raw in handle:
+            try:
+                rec = json.loads(raw)
+            except ValueError:
+                continue
+            if isinstance(rec, dict) and _ts(str(rec.get("time", ""))):
+                records.append(rec)
+    return records
+
+
+def _dpms_timeline(guard: list[GuardLine]) -> list[tuple[dt.datetime, str]]:
+    out = []
+    for line in guard:
+        m = re.search(r"\bdpms=(On|Off|Standby|Suspend)\b", line.text)
+        if m:
+            out.append((line.when, m.group(1)))
+    return out
+
+
+def _dpms_at(timeline: list[tuple[dt.datetime, str]], when: dt.datetime) -> str | None:
+    state = None
+    for at, value in timeline:
+        if at > when:
+            break
+        state = value
+    return state
+
+
+def dropouts(guard: list[GuardLine], records: list[dict[str, Any]]) -> list[Event]:
+    timeline = _dpms_timeline(guard)
+    found: list[Event] = []
+    for line in guard:
+        kind = None
+        m = re.search(r"\bverdict=(\S+)", line.text)
+        if line.text.startswith("assessed") and m and m.group(1) != "ok":
+            kind = "guard-broken"
+        elif line.text.startswith("stage reapply: output off"):
+            kind = "guard-output-off"
+        if kind and _dpms_at(timeline, line.when) == "On":
+            found.append(Event(line.when, kind))
+    for rec in records:
+        when = _ts(str(rec["time"]))
+        assert when is not None
+        lanes = (rec.get("summary") or {}).get("lane_lock")
+        down = rec.get("status") != "connected" or (lanes is not None and lanes != "LLLL")
+        if down and _dpms_at(timeline, when) == "On":
+            found.append(Event(when, "link-down"))
+    found.sort(key=lambda e: e.when)
+    return found
+
+
+def episodes(events: list[Event]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    last: dt.datetime | None = None
+    for event in events:
+        if last is None or event.when - last > EPISODE_GAP:
+            out.append({"start": event.when.isoformat(), "count": 0, "kinds": []})
+        out[-1]["count"] += 1
+        if event.kind not in out[-1]["kinds"]:
+            out[-1]["kinds"].append(event.kind)
+        last = event.when
+    return out
+
+
+def verdict(guard: list[GuardLine], records: list[dict[str, Any]], today: dt.date,
+            tz: dt.tzinfo, need: int = 3) -> dict[str, Any]:
+    events = dropouts(guard, records)
+    first = guard[0].when if guard else None
+    days = []
+    for back in range(need, 0, -1):
+        day = today - dt.timedelta(days=back)
+        start = dt.datetime.combine(day, dt.time(0), tz)
+        end = start + dt.timedelta(days=1)
+        todays = [e for e in events if start <= e.when < end]
+        days.append({
+            "day": day.isoformat(),
+            "covered": first is not None and first <= start,
+            "dropouts": len(todays),
+            "episodes": episodes(todays),
+        })
+    passed = all(d["covered"] and d["dropouts"] == 0 for d in days)
+    return {"pass": passed, "need": need, "days": days}
+
+
+def note_body(result: dict[str, Any], host: str) -> str:
+    state = "GREEN" if result["pass"] else "RED"
+    rows = ["| day | covered | picture dropouts (screen on) | episodes |", "|---|---|---|---|"]
+    for d in result["days"]:
+        eps = "; ".join(f"{e['start'][11:19]} x{e['count']} ({','.join(e['kinds'])})"
+                        for e in d["episodes"][:8]) or "-"
+        rows.append(f"| {d['day']} | {'yes' if d['covered'] else 'no'} | {d['dropouts']} | {eps} |")
+    return (f"**{PROG} on {host}: {state}** - last {result['need']} days, picture dropouts "
+            "while the screen is on (DPMS On): BROKEN guard verdicts, guard output-off "
+            "repairs and DP link-down samples.\n\n" + "\n".join(rows) +
+            f"\n\n_Posted by the daily model-free check ({PROG}.timer)._")
+
+
+def post(result: dict[str, Any], token_file: Path, project: str, issue: int, api: str,
+         host: str | None = None) -> bool:
+    try:
+        token = token_file.read_text().strip()
+    except OSError:
+        token = ""
+    if not token:
+        log("not posted: credential absent", token_file=token_file)
+        return False
+    url = f"{api}/projects/{urllib.parse.quote(project, safe='')}/issues/{issue}/notes"
+    body = json.dumps({"body": note_body(result, host or socket.gethostname())}).encode()
+    request = urllib.request.Request(url, data=body, method="POST", headers={
+        "PRIVATE-TOKEN": token, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            log("posted", status=response.status)
+            return True
+    except Exception as exc:  # noqa: BLE001 - one line, never the token
+        log("post failed", error=type(exc).__name__)
+        return False
+
+
+def guard_journal(since: dt.date) -> list[str]:
+    cmd = ["journalctl", "-u", GUARD_UNIT, "-o", "short-iso", "--no-pager", "--since",
+           f"{since.isoformat()} 00:00:00"]
+    return subprocess.run(cmd, capture_output=True, text=True, check=False).stdout.splitlines()
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog=PROG, description=__doc__.split("\n\n")[0])
+    ap.add_argument("--days", type=int, default=3)
+    ap.add_argument("--history", type=Path, default=Path("/var/lib/curiosity-display-chain/history.jsonl"))
+    ap.add_argument("--journal-file", type=Path, help="read guard lines from a file, not journalctl")
+    ap.add_argument("--state-dir", type=Path, default=Path("/var/lib/curiosity-display-proof"))
+    ap.add_argument("--post", action="store_true")
+    ap.add_argument("--token-file", type=Path, default=Path("/etc/curiosity/display-proof-gitlab-token"))
+    ap.add_argument("--project", default="Curiosity-Corp/catalog")
+    ap.add_argument("--issue", type=int, default=222)
+    ap.add_argument("--api", default="https://git.developerdojo.org/api/v4")
+    args = ap.parse_args(argv)
+
+    now = dt.datetime.now().astimezone()
+    tz = now.tzinfo
+    assert tz is not None
+    today = now.date()
+    # One day before the window, so "covered" sees a journal that started earlier.
+    since = today - dt.timedelta(days=args.days + 1)
+    lines = args.journal_file.read_text().splitlines() if args.journal_file else guard_journal(since)
+    result = verdict(parse_guard(lines), read_records(args.history), today=today, tz=tz, need=args.days)
+    result["checked"] = now.isoformat(timespec="seconds")
+
+    first_run = False
+    try:
+        args.state_dir.mkdir(parents=True, exist_ok=True)
+        latest = args.state_dir / "latest.json"
+        first_run = not latest.exists()
+        latest.write_text(json.dumps(result, indent=2) + "\n")
+        with (args.state_dir / "history.jsonl").open("a") as handle:
+            handle.write(json.dumps(result) + "\n")
+    except OSError as exc:
+        log("could not write state", error=exc)
+
+    for d in result["days"]:
+        log("day", day=d["day"], covered=d["covered"], dropouts=d["dropouts"], episodes=len(d["episodes"]))
+    log("verdict", result="pass" if result["pass"] else "red", days=args.days)
+    if args.post and (not result["pass"] or first_run):
+        post(result, args.token_file, args.project, args.issue, args.api)
+    return 0 if result["pass"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,74 @@
+---
+# =============================================================================
+# Display proof (catalog#222): daily, model-free picture-dropout check
+# =============================================================================
+# A host with a display_guard pin on a DisplayPort output gets
+# curiosity-display-proof.timer. Once a day it reads the guard journal and the
+# display chain history (tasks/display-chain-evidence.yml) and counts picture
+# dropouts while the screen is on (DPMS On): BROKEN guard verdicts, guard
+# output-off repairs and DP link-down samples. A TV power reading never excuses
+# one. It passes when the last three complete days are covered and clean, and
+# writes the verdict to /var/lib/curiosity-display-proof/. With a GitLab token
+# in the root-only token file it posts a red result (and its first run) on
+# Curiosity-Corp/catalog#222; without the file it logs "not posted: credential
+# absent" and still writes the verdict. Without a DP pin everything is removed.
+# =============================================================================
+
+- name: Install the display proof daily check
+  when:
+    - workstation_minimal_desktop_display_guard_enabled | bool
+    - (workstation_minimal_desktop_display_guard.output | default('')) is match('^(e)?DP-')
+  block:
+    - name: Install the display proof script
+      ansible.builtin.copy:
+        src: curiosity-display-proof
+        dest: /usr/local/sbin/curiosity-display-proof
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the display proof unit and timer
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - curiosity-display-proof.service
+        - curiosity-display-proof.timer
+      notify: Reload systemd
+
+    - name: Enable and start the display proof timer
+      ansible.builtin.systemd:
+        name: curiosity-display-proof.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+
+- name: Remove the display proof daily check when no DP output is pinned
+  when: >-
+    not (workstation_minimal_desktop_display_guard_enabled | bool)
+    or not ((workstation_minimal_desktop_display_guard.output | default('')) is match('^(e)?DP-'))
+  block:
+    - name: Look for a previously installed display proof timer
+      ansible.builtin.stat:
+        path: /etc/systemd/system/curiosity-display-proof.timer
+      register: _display_proof_timer
+
+    - name: Stop and disable the display proof timer
+      ansible.builtin.systemd:
+        name: curiosity-display-proof.timer
+        state: stopped
+        enabled: false
+      when: _display_proof_timer.stat.exists
+
+    - name: Remove the display proof script, unit and timer
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/curiosity-display-proof.timer
+        - /etc/systemd/system/curiosity-display-proof.service
+        - /usr/local/sbin/curiosity-display-proof
+      notify: Reload systemd
