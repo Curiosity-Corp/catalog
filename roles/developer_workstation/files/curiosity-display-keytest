@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""curiosity-display-keytest: one key press must raise the unlock prompt in 5 s (catalog#222).
+
+One trial per run, on the real display. Run it from a locked, blanked session:
+the script refuses to press anything unless the X server reports DPMS Off
+(the screen is blanked). It sends one harmless key (Shift, no modifiers left
+held) to the display, then polls for the unlock dialog window for up to
+--timeout seconds. It never types into the dialog and never reads a password.
+
+Each run appends one JSON line to --results (default
+/var/lib/curiosity-display-keytest/results.jsonl). The criterion is five
+passing trials across one local day, each under --timeout seconds; `--summary`
+prints that verdict from the results file and exits 0 only when it holds.
+
+Exit status: 0 trial passed (or summary passes), 1 trial failed (or summary
+fails), 2 refused (screen not blanked, no display, tool missing).
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+DEFAULT_RESULTS = Path("/var/lib/curiosity-display-keytest/results.jsonl")
+DEFAULT_DIALOG = "xscreensaver"
+TZ = dt.timezone(dt.timedelta(hours=-5))
+
+
+def dpms_state(xset_q: str) -> str | None:
+    """Return the DPMS state from `xset q` output: On, Off, Standby or Suspend."""
+    m = re.search(r"Monitor is (On|Off|Standby|Suspend)\b", xset_q)
+    if m:
+        return m.group(1)
+    return None
+
+
+def blanked(xset_q: str) -> bool:
+    """A locked, blanked screen is DPMS Off; anything else is refused."""
+    return dpms_state(xset_q) == "Off"
+
+
+def dialog_visible(search_output: str) -> bool:
+    """`xdotool search` prints one window id per match; any id means the dialog is up."""
+    return any(line.strip().isdigit() for line in search_output.splitlines())
+
+
+def judge(elapsed: float | None, timeout: float) -> bool:
+    """A trial passes when the prompt appeared within the timeout (None = never)."""
+    return elapsed is not None and elapsed <= timeout
+
+
+def summarise(records: list[dict[str, Any]], day: dt.date, need: int = 5,
+              timeout: float = 5.0) -> dict[str, Any]:
+    """Pass when `need` trials on `day` passed within `timeout` seconds."""
+    todays = []
+    for r in records:
+        try:
+            when = dt.datetime.fromisoformat(r["when"])
+        except (KeyError, ValueError):
+            continue
+        if when.astimezone(TZ).date() == day:
+            todays.append(r)
+    passed = [r for r in todays if r.get("passed") and float(r.get("elapsed", 1e9)) <= timeout]
+    return {
+        "pass": len(passed) >= need,
+        "day": day.isoformat(),
+        "trials": len(todays),
+        "passed": len(passed),
+        "need": need,
+        "timeout": timeout,
+        "worst_elapsed": max((float(r["elapsed"]) for r in passed), default=None),
+    }
+
+
+def _run(cmd: list[str], env: dict[str, str]) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=10, check=False)
+
+
+def trial(display: str, timeout: float, dialog: str) -> dict[str, Any]:
+    env = {"DISPLAY": display, "PATH": "/usr/bin:/bin"}
+    when = dt.datetime.now(TZ).isoformat(timespec="seconds")
+    q = _run(["xset", "q"], env)
+    if q.returncode != 0:
+        return {"when": when, "refused": "xset q failed on " + display}
+    if not blanked(q.stdout):
+        return {"when": when, "refused": f"screen not blanked (DPMS {dpms_state(q.stdout)})"}
+
+    start = time.monotonic()
+    _run(["xdotool", "key", "--clearmodifiers", "shift"], env)
+    elapsed = None
+    while time.monotonic() - start <= timeout:
+        s = _run(["xdotool", "search", "--name", dialog], env)
+        if dialog_visible(s.stdout):
+            elapsed = time.monotonic() - start
+            break
+        time.sleep(0.1)
+    return {
+        "when": when,
+        "key": "shift",
+        "elapsed": None if elapsed is None else round(elapsed, 2),
+        "passed": judge(elapsed, timeout),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--display", default=":0")
+    ap.add_argument("--timeout", type=float, default=5.0)
+    ap.add_argument("--dialog", default=DEFAULT_DIALOG, help="window name of the unlock dialog")
+    ap.add_argument("--results", type=Path, default=DEFAULT_RESULTS)
+    ap.add_argument("--summary", action="store_true", help="judge today's trials and exit")
+    ap.add_argument("--need", type=int, default=5)
+    args = ap.parse_args(argv)
+
+    if args.summary:
+        records = []
+        if args.results.exists():
+            for line in args.results.read_text().splitlines():
+                if line.strip():
+                    records.append(json.loads(line))
+        verdict = summarise(records, dt.datetime.now(TZ).date(), need=args.need, timeout=args.timeout)
+        print(json.dumps(verdict, sort_keys=True))
+        return 0 if verdict["pass"] else 1
+
+    try:
+        result = trial(args.display, args.timeout, args.dialog)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 2
+    if "refused" in result:
+        print(f"refused: {result['refused']}", file=sys.stderr)
+        return 2
+    args.results.parent.mkdir(parents=True, exist_ok=True)
+    with args.results.open("a") as fh:
+        fh.write(json.dumps(result, sort_keys=True) + "\n")
+    print(json.dumps(result, sort_keys=True))
+    return 0 if result["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
