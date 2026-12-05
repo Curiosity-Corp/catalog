@@ -13,5 +13,5 @@ pyyaml==6.0.4
 reuse==6.3.0
 # reuse's encoding detector; pure Python, so the slim job image needs no libmagic.
 charset-normalizer==3.5.3
-uv==0.13.10
+uv==0.13.12
 yamllint==1.38.0
